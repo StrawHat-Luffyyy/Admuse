@@ -1,0 +1,20 @@
+import Image, { type StaticImageData } from "next/image";
+import { cn } from "@/lib/cn";
+
+type ImageTileProps = {
+  src: StaticImageData | string;
+  alt: string;
+  /** Size hint for the browser, as in next/image. */
+  sizes?: string;
+  priority?: boolean;
+  className?: string;
+};
+
+/** A rounded photo that fills its box. Give it a size or aspect with className. */
+export function ImageTile({ src, alt, sizes = "200px", priority, className }: ImageTileProps) {
+  return (
+    <div className={cn("relative overflow-hidden rounded-md bg-subtle", className)}>
+      <Image src={src} alt={alt} fill sizes={sizes} priority={priority} className="object-cover" />
+    </div>
+  );
+}

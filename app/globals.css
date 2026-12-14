@@ -1,26 +1,108 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+  AdMuse design tokens. The single source of truth for look: no raw colors,
+  fonts, sizes, radii or shadows anywhere else. Values marked "proposed" are
+  not stated in prompt-assets/admuse-design-system.png and were picked by eye.
+  When a name is added here, add it to lib/cn.ts too.
+*/
+
+@theme {
+  /* Tailwind's default palettes and scales are switched off, so only these exist. */
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+
+  /* Color, from the image */
+  --color-cream: #faf6ed;
+  --color-ink: #0b0f1a;
+  --color-mint: #cdefe4;
+  --color-teal: #6ecfc0;
+  --color-yellow: #ffd45c;
+
+  /* Color, proposed: not stated in the image */
+  --color-surface: #fdfbf6; /* panel fill, a touch lighter than cream */
+  --color-line: #2a2e37; /* hairline borders */
+  --color-muted: #5b5f68; /* secondary text, placeholders */
+  --color-subtle: #efebe2; /* Free pill, ghost hover, dividers */
+  --color-danger: #c8433a; /* input errors; the image shows no error color */
+
+  /* Font, from the image (loaded in app/layout.tsx) */
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* Size, from the image */
+  --text-h1: 3rem; /* 48 / Bold */
+  --text-h1--line-height: 1.05;
+  --text-h1--font-weight: 700;
+  --text-h2: 1.5rem; /* 24 / Semibold */
+  --text-h2--line-height: 1.2;
+  --text-h2--font-weight: 600;
+  --text-body: 1rem; /* 16 / Regular */
+  --text-body--line-height: 1.5;
+  --text-body--font-weight: 400;
+
+  /* Size, proposed: not stated in the image */
+  --text-specimen: 9.5rem; /* the "Aa" type specimen */
+  --text-specimen--line-height: 1;
+  --text-specimen--font-weight: 700;
+  --text-hero: 5rem; /* "DESIGN SYSTEM" */
+  --text-hero--line-height: 0.95;
+  --text-hero--font-weight: 700;
+  --text-section: 1.5rem; /* panel titles, caps */
+  --text-section--line-height: 1.1;
+  --text-section--font-weight: 700;
+  --text-eyebrow: 1.25rem; /* "THE VISUAL LANGUAGE OF ADMUSE" */
+  --text-eyebrow--line-height: 1.2;
+  --text-eyebrow--letter-spacing: 0.3em;
+  --text-nav: 1.125rem; /* header links, side menu */
+  --text-nav--line-height: 1.2;
+  --text-nav--letter-spacing: 0.04em;
+  --text-body-sm: 0.875rem; /* card titles, form text */
+  --text-body-sm--line-height: 1.4;
+  --text-label: 0.875rem; /* buttons, pills, caps */
+  --text-label--line-height: 1;
+  --text-label--letter-spacing: 0.02em;
+  --text-caption: 0.75rem; /* hex codes, type specs, card descriptions */
+  --text-caption--line-height: 1.3;
+
+  /* Radius, proposed: not stated in the image */
+  --radius-sm: 0.5rem; /* 8: icon tiles */
+  --radius-md: 0.75rem; /* 12: swatches, image tiles, inputs */
+  --radius-lg: 1rem; /* 16: panels, cards */
+  --radius-xl: 1.5rem; /* 24: hero image, header */
+  --radius-full: 9999px; /* buttons, pills */
+
+  /* Border, proposed */
+  --border-hairline: 1.5px;
+
+  /* Shadow and glow, proposed */
+  --shadow-panel: 0 1px 0 color-mix(in srgb, var(--color-ink) 4%, transparent),
+    0 10px 24px -16px color-mix(in srgb, var(--color-ink) 18%, transparent);
+  --shadow-glow-teal: 0 0 0 3px color-mix(in srgb, var(--color-teal) 45%, transparent),
+    0 0 18px color-mix(in srgb, var(--color-teal) 55%, transparent);
+  --shadow-glow-yellow: 0 8px 22px -8px color-mix(in srgb, var(--color-yellow) 90%, transparent);
+
+  /* Spacing: the image's 8 pt system (8, 16, 24, 32, 48) is Tailwind's default
+     4 px base, so use 2, 4, 6, 8 and 12. */
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@utility border-hairline {
+  border-width: var(--border-hairline);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* The blurred teal streaks in the hero. Size and rotate it where it is used. */
+@utility glow-streak {
+  background: linear-gradient(90deg, transparent, var(--color-teal) 45%, var(--color-mint) 60%, transparent);
+  filter: blur(6px);
+  opacity: 0.85;
+  border-radius: var(--radius-full);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Static copy of the focus look, for the States section of /design-system. */
+@utility focus-glow {
+  box-shadow: var(--shadow-glow-teal);
+  outline: none;
 }

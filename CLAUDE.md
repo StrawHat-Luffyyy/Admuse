@@ -8,14 +8,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state (update as plans land)
 
-- The repo is still the Create Next App scaffold (Next.js 16.5, React 19.3, Tailwind 4 via `@tailwindcss/turbopack`, `cacheComponents` on). None of the `lib/`, `prisma/`, `components/` or `docs/` paths in AGENTS.md exist yet; they are the agreed target layout.
-- Only `dev`, `build`, `start` and `lint` scripts exist. `typecheck` and the `check:*`, `setup:*`, `sweep` and `audit:*` scripts in AGENTS.md are added by the plans that introduce them. There is no test runner.
+- Done: plan 01, the design system (tokens, `components/ui/`, `Logo`, `AppHeader`, and the dev-only `/design-system`). Nothing else exists yet: no auth, `lib/` beyond `cn.ts`, `prisma/` or `docs/`. Those paths in AGENTS.md are the agreed target layout.
+- Scripts: `dev`, `build`, `start`, `lint` and `typecheck`. The `check:*`, `setup:*`, `sweep` and `audit:*` scripts come with the plans that introduce them. There is no test runner.
 - There is no `.nvmrc` yet, despite `nvm use` in AGENTS.md. Use Node 24.
 - `.gitignore` ignores `.env*`, which also hides `.env.example`; add `!.env.example` when that file is created.
+- `app/page.tsx` is still the Create Next App scaffold and has no colors now that the default scales are off. A later plan replaces it.
 - `prompt-assets/*.png` are the designs (studio, pricing, profile, sign-in, sign-up, design system) that UI plans build from.
 - `@/*` maps to the repo root.
+- The browser pane's `preview_start` with a name looks for `.claude/launch.json` in the parent folder, so run `npm run dev` from a background shell and open `http://localhost:3000` with `preview_start` and a `url`.
 
 ## Claude Code mapping for AGENTS.md terms
 
 - "Question panel" means the `AskUserQuestion` tool.
-- "Playwright MCP" for screenshots: use the built-in browser tools (`mcp__Claude_Browser__*`) with `resize_window` at 1440 and 390 px if Playwright isn't connected.
+- Screenshots: the built-in browser tools (`mcp__Claude_Browser__*`) with `resize_window` at 1440 and 390 px.

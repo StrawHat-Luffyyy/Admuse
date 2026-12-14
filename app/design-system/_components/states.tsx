@@ -1,0 +1,135 @@
+import { Bell, Box, Download, Heart, House, Image as ImageIcon, Mail, Sparkles, Zap } from "lucide-react";
+import type { ReactNode } from "react";
+import { AppHeader } from "@/components/app-header";
+import { Logo } from "@/components/logo";
+import { ActionCard } from "@/components/ui/action-card";
+import { AspectToggle } from "@/components/ui/aspect-toggle";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
+import { NavItem } from "@/components/ui/nav-item";
+import { Panel } from "@/components/ui/panel";
+import { PasswordInput } from "@/components/ui/password-input";
+import { Pill } from "@/components/ui/pill";
+import avatar from "@/public/design-system/avatar.png";
+
+function Labeled({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <span className="font-display text-caption text-muted uppercase">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+const BUTTONS = [
+  { variant: "primary", label: "Primary", icon: Sparkles },
+  { variant: "action", label: "Action", icon: Zap },
+  { variant: "secondary", label: "Secondary", icon: Download },
+  { variant: "ghost", label: "Ghost", icon: undefined },
+] as const;
+
+/** Every variant of every component in each state, side by side. */
+export function States() {
+  return (
+    <section aria-labelledby="states-title" className="grid gap-5">
+      <h2 id="states-title" className="font-display text-h1 uppercase">
+        States
+      </h2>
+
+      <Panel title="Buttons">
+        <div className="grid gap-5">
+          {BUTTONS.map(({ variant, label, icon }) => (
+            <div key={variant} className="flex flex-wrap gap-4">
+              <Labeled label="Default"><Button variant={variant} icon={icon}>{label}</Button></Labeled>
+              <Labeled label="Hover"><Button variant={variant} icon={icon} state="hover">{label}</Button></Labeled>
+              <Labeled label="Focus"><Button variant={variant} icon={icon} state="focus">{label}</Button></Labeled>
+              <Labeled label="Active"><Button variant={variant} icon={icon} state="active">{label}</Button></Labeled>
+              <Labeled label="Disabled"><Button variant={variant} icon={icon} disabled>{label}</Button></Labeled>
+              <Labeled label="Loading"><Button variant={variant} icon={icon} loading>{label}</Button></Labeled>
+            </div>
+          ))}
+        </div>
+      </Panel>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Panel title="Icon buttons">
+          <div className="flex flex-wrap gap-5">
+            <Labeled label="Round"><IconButton icon={Bell} label="Notifications" shape="round" /></Labeled>
+            <Labeled label="Default"><IconButton icon={Heart} label="Favorite" /></Labeled>
+            <Labeled label="Hover"><IconButton icon={Heart} label="Favorite" state="hover" /></Labeled>
+            <Labeled label="Focus"><IconButton icon={Heart} label="Favorite" state="focus" /></Labeled>
+            <Labeled label="Pressed"><IconButton icon={Heart} label="Favorite" aria-pressed /></Labeled>
+            <Labeled label="Disabled"><IconButton icon={Heart} label="Favorite" disabled /></Labeled>
+          </div>
+        </Panel>
+
+        <Panel title="Pills and aspect toggle">
+          <div className="grid gap-5">
+            <div className="flex flex-wrap gap-3">
+              <Pill tone="mint" icon={Zap}>Pro</Pill>
+              <Pill tone="subtle">Free</Pill>
+              <Pill tone="outline">New</Pill>
+              <Pill tone="soft" dot>AI enhanced</Pill>
+              <Pill tone="soft" icon={Box}>Generated</Pill>
+              <Pill tone="mint" size="sm">Small</Pill>
+            </div>
+            <Labeled label="Interactive (arrow keys)"><AspectToggle defaultValue="4:5" className="w-72" /></Labeled>
+            <Labeled label="Disabled"><AspectToggle disabled className="w-72" /></Labeled>
+          </div>
+        </Panel>
+
+        <Panel title="Inputs">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Labeled label="Default"><Input icon={Mail} placeholder="Email address" aria-label="Email, default" /></Labeled>
+            <Labeled label="Focus"><Input icon={Mail} placeholder="Email address" aria-label="Email, focus" className="border-teal focus-glow" /></Labeled>
+            <Labeled label="Filled"><Input icon={Mail} defaultValue="maya@studio.co" aria-label="Email, filled" /></Labeled>
+            <Labeled label="Error"><Input icon={Mail} defaultValue="maya@studio" aria-label="Email, error" error="Enter a full email address." /></Labeled>
+            <Labeled label="Disabled"><Input icon={Mail} placeholder="Email address" aria-label="Email, disabled" disabled /></Labeled>
+            <Labeled label="Password (try the eye)"><PasswordInput defaultValue="password" aria-label="Password example" /></Labeled>
+          </div>
+        </Panel>
+
+        <Panel title="Checkboxes">
+          <div className="flex flex-wrap gap-6">
+            <Labeled label="Unchecked"><Checkbox label="Remember me" /></Labeled>
+            <Labeled label="Checked"><Checkbox label="Remember me" defaultChecked /></Labeled>
+            <Labeled label="Focus"><Checkbox label="Remember me" className="focus-glow" /></Labeled>
+            <Labeled label="Disabled"><Checkbox label="Remember me" disabled /></Labeled>
+            <Labeled label="Disabled, checked"><Checkbox label="Remember me" disabled defaultChecked /></Labeled>
+          </div>
+        </Panel>
+
+        <Panel title="Navigation">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Labeled label="Active"><NavItem href="#" icon={House} active className="w-56">Home</NavItem></Labeled>
+            <Labeled label="Default"><NavItem href="#" icon={House} className="w-56">Home</NavItem></Labeled>
+            <Labeled label="Hover"><NavItem href="#" icon={House} state="hover" className="w-56">Home</NavItem></Labeled>
+            <Labeled label="Focus"><NavItem href="#" icon={House} state="focus" className="w-56">Home</NavItem></Labeled>
+          </div>
+        </Panel>
+
+        <Panel title="Cards">
+          <div className="grid gap-4">
+            <Labeled label="Default"><ActionCard href="#" icon={ImageIcon} title="Generate Ad" description="Create product ads with AI." className="w-full max-w-80" /></Labeled>
+            <Labeled label="Hover"><ActionCard href="#" icon={ImageIcon} title="Generate Ad" description="Create product ads with AI." state="hover" className="w-full max-w-80" /></Labeled>
+            <Labeled label="Focus"><ActionCard href="#" icon={ImageIcon} title="Generate Ad" description="Create product ads with AI." state="focus" className="w-full max-w-80" /></Labeled>
+          </div>
+        </Panel>
+      </div>
+
+      <Panel title="Header and logo">
+        <div className="grid gap-5">
+          <Labeled label="Studio active">
+            <AppHeader active="studio" credits={240} avatar={{ src: avatar, alt: "Sample avatar" }} className="w-full" />
+          </Labeled>
+          <div className="flex flex-wrap items-center gap-8">
+            <Labeled label="Logo"><Logo /></Labeled>
+            <Labeled label="Mark only"><Logo markOnly /></Labeled>
+          </div>
+        </div>
+      </Panel>
+    </section>
+  );
+}
