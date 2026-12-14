@@ -12,8 +12,8 @@ export function Logo({ markOnly = false, className }: LogoProps) {
   const gradientId = useId();
 
   return (
-    <span className={cn("inline-flex items-center gap-4 text-ink", className)}>
-      <svg viewBox="0 0 66 32" className="h-8 w-auto shrink-0" aria-hidden={!markOnly} role={markOnly ? "img" : undefined} aria-label={markOnly ? "AdMuse" : undefined}>
+    <span className={cn("inline-flex items-center gap-2 text-ink sm:gap-4", className)}>
+      <svg viewBox="0 0 66 32" className="h-6 w-auto shrink-0 sm:h-8" aria-hidden={!markOnly} role={markOnly ? "img" : undefined} aria-label={markOnly ? "AdMuse" : undefined}>
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="var(--color-mint)" />
@@ -24,7 +24,7 @@ export function Logo({ markOnly = false, className }: LogoProps) {
         <rect x="27" y="1" width="15" height="30" rx="7.5" transform="skewX(-18)" fill="var(--color-teal)" />
         <rect x="48" y="1" width="15" height="30" rx="7.5" transform="skewX(-18)" fill="var(--color-teal)" />
       </svg>
-      {!markOnly && <span className="font-display text-h2 font-bold tracking-tight">AdMuse</span>}
+      {!markOnly && <span className="font-display text-section font-bold tracking-tight sm:text-h2">AdMuse</span>}
     </span>
   );
 }

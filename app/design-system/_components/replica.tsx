@@ -70,12 +70,12 @@ export function Replica() {
         </Panel>
 
         <Panel title="Typography">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-stretch">
-            <span aria-hidden className="shrink-0 pr-2 font-display text-specimen">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-stretch">
+            <span aria-hidden className="shrink-0 font-display text-specimen">
               Aa
             </span>
             <Divider orientation="vertical" className="max-sm:hidden" />
-            <dl className="flex min-w-0 flex-1 flex-col justify-center gap-6">
+            <dl className="flex min-w-48 flex-1 flex-col justify-center gap-6">
               <div>
                 <dt className="font-display text-body font-bold">
                   Space Grotesk <span className="font-normal">(Display)</span>

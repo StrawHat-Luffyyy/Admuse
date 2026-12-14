@@ -39,7 +39,7 @@ export function States() {
       </h2>
 
       <Panel title="Buttons">
-        <div className="grid gap-5 overflow-x-auto">
+        <div className="grid gap-5">
           {BUTTONS.map(({ variant, label, icon }) => (
             <div key={variant} className="flex flex-wrap gap-4">
               <Labeled label="Default"><Button variant={variant} icon={icon}>{label}</Button></Labeled>

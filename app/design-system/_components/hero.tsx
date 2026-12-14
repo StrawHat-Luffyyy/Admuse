@@ -7,7 +7,7 @@ const SECTIONS = ["Components", "Tokens", "Patterns", "Guidelines"];
 
 export function Hero() {
   return (
-    <CornerFrame className="relative grid gap-6 overflow-hidden px-6 py-8 lg:h-65 lg:grid-cols-[1fr_27.75rem_12rem] lg:gap-0 lg:py-1.5 lg:pr-4 lg:pl-0">
+    <CornerFrame className="relative grid grid-cols-[minmax(0,1fr)] gap-6 overflow-hidden px-6 py-8 lg:h-65 lg:grid-cols-[1fr_27.75rem_16.5rem] lg:gap-0 lg:py-1.5 lg:pr-4 lg:pl-0">
       {/* Decoration: a faint circle, a hairline and two teal streaks */}
       <span aria-hidden className="pointer-events-none absolute top-[-1.5rem] left-6 size-84 rounded-full border border-ink/8 max-lg:hidden" />
       <span aria-hidden className="pointer-events-none absolute top-0 left-90 h-px w-130 origin-left rotate-[-28deg] bg-ink/8 max-lg:hidden" />
@@ -33,7 +33,7 @@ export function Hero() {
         className="aspect-[444/245] rounded-xl lg:aspect-auto lg:h-full"
       />
 
-      <div className="relative flex items-center lg:pl-16">
+      <div className="relative flex items-center lg:pl-16 lg:pr-12">
         <nav aria-label="Design system sections" className="w-full">
           <ul className="flex flex-wrap gap-x-6 gap-y-2 font-display text-nav uppercase lg:flex-col lg:gap-y-3">
             {SECTIONS.map((section) => (

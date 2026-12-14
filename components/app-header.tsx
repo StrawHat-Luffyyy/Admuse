@@ -46,7 +46,7 @@ export function AppHeader({ active, credits, avatar, className }: AppHeaderProps
               href={href}
               aria-current={current ? "page" : undefined}
               className={cn(
-                "flex h-11 flex-1 items-center justify-center gap-3 rounded-full px-8 font-display text-nav uppercase transition-colors duration-150 hover:bg-subtle focus-visible:shadow-glow-teal focus-visible:outline-none md:flex-none",
+                "flex h-11 flex-1 items-center justify-center gap-3 rounded-full px-4 sm:px-8 font-display text-nav uppercase transition-colors duration-150 hover:bg-subtle focus-visible:shadow-glow-teal focus-visible:outline-none md:flex-none",
                 current && "bg-ink text-cream hover:bg-line",
               )}
             >
@@ -57,7 +57,7 @@ export function AppHeader({ active, credits, avatar, className }: AppHeaderProps
         })}
       </nav>
 
-      <div className="ml-auto flex items-center gap-3 md:ml-0 md:gap-5">
+      <div className="ml-auto flex items-center gap-2 sm:gap-3 md:ml-0 md:gap-5">
         <CreditsPill credits={credits} className="max-sm:h-9 max-sm:px-3 max-sm:text-label" />
         <IconButton icon={Bell} label="Notifications" shape="round" className="max-sm:hidden" />
         <button

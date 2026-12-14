@@ -20,7 +20,7 @@ export function Panel({ title, note, className, children, ...props }: PanelProps
       {title && (
         <h2 className="mb-5 font-display text-section uppercase">
           {title}
-          {note && <span className="ml-2 font-normal text-nav normal-case">{note}</span>}
+          {note && <span className="ml-2 font-normal text-nav">{note}</span>}
         </h2>
       )}
       {children}
