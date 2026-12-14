@@ -4,3 +4,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 
 | # | Plan | Status |
 |---|------|--------|
+| 01 | [Design system](01-design-system.md) | approved |
