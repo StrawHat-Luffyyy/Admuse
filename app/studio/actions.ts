@@ -1,0 +1,74 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { requireUserId } from "@/lib/auth";
+import { createChat, selectVariation, sendMessage } from "@/lib/data/studio";
+
+// Server actions are public endpoints: every one checks the user first, then
+// validates every argument (bound ones too), then scopes by userId.
+
+import type { ActionState } from "@/lib/action-state";
+
+const prompt = z.string().trim().min(1, "Describe the ad first.").max(500, "Keep it under 500 characters.");
+const id = z.string().min(1).max(100);
+
+function firstError(error: z.ZodError): ActionState {
+  return { error: error.issues[0]?.message ?? "Something is wrong with that request." };
+}
+
+export async function createChatAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const userId = await requireUserId();
+  const parsed = z.object({ prompt }).safeParse({ prompt: formData.get("prompt") });
+  if (!parsed.success) return firstError(parsed.error);
+
+  const chatId = await createChat(userId, parsed.data);
+  refresh();
+  redirect(`/studio/${chatId}`);
+}
+
+const sendInput = z.discriminatedUnion("mode", [
+  z.object({ chatId: id, prompt, mode: z.literal("generate") }),
+  z.object({ chatId: id, prompt, mode: z.literal("edit"), parentId: id }),
+]);
+
+export async function sendMessageAction(chatId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const userId = await requireUserId();
+  const parsed = sendInput.safeParse({
+    chatId,
+    prompt: formData.get("prompt"),
+    mode: formData.get("mode"),
+    parentId: formData.get("parentId") ?? undefined,
+  });
+  if (!parsed.success) return firstError(parsed.error);
+
+  const { chatId: validId, ...input } = parsed.data;
+  const saved = await sendMessage(userId, validId, input);
+  if (!saved) return { error: "That chat or ad isn't available." };
+  refresh();
+  return {};
+}
+
+/** Sends a failed message's prompt again, as a new message. */
+export async function retryAction(chatId: string, text: string): Promise<ActionState> {
+  const userId = await requireUserId();
+  const parsed = z.object({ chatId: id, prompt }).safeParse({ chatId, prompt: text });
+  if (!parsed.success) return firstError(parsed.error);
+
+  const saved = await sendMessage(userId, parsed.data.chatId, { prompt: parsed.data.prompt, mode: "generate" });
+  if (!saved) return { error: "That chat isn't available." };
+  refresh();
+  return {};
+}
+
+export async function selectVariationAction(chatId: string, variationId: string): Promise<ActionState> {
+  const userId = await requireUserId();
+  const parsed = z.object({ chatId: id, variationId: id }).safeParse({ chatId, variationId });
+  if (!parsed.success) return firstError(parsed.error);
+
+  const saved = await selectVariation(userId, parsed.data.chatId, parsed.data.variationId);
+  if (!saved) return { error: "That ad isn't available." };
+  refresh();
+  return {};
+}

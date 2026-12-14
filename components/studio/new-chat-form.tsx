@@ -1,0 +1,96 @@
+"use client";
+
+import { Crop, Pencil, Plus, Sparkles, Zap } from "lucide-react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { Composer } from "@/components/studio/composer";
+import { MessageBubble } from "@/components/studio/message-bubble";
+import { ProductUpload, uploadProblem } from "@/components/studio/product-upload";
+import { Button } from "@/components/ui/button";
+import { Pill } from "@/components/ui/pill";
+import type { ActionState } from "@/lib/action-state";
+
+type NewChatFormProps = {
+  create: (prev: ActionState, formData: FormData) => Promise<ActionState>;
+  maxVariations: number;
+};
+
+/** The empty studio: a product photo and a prompt start a chat. */
+export function NewChatForm({ create, maxVariations }: NewChatFormProps) {
+  const [state, action, pending] = useActionState(create, {});
+  const [photo, setPhoto] = useState<{ url: string; name: string } | null>(null);
+  const [photoError, setPhotoError] = useState<string>();
+  const [prompt, setPrompt] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // Free the previous preview when it is replaced or the page closes.
+  useEffect(() => () => {
+    if (photo) URL.revokeObjectURL(photo.url);
+  }, [photo]);
+
+  function pick(file: File) {
+    const problem = uploadProblem(file);
+    setPhotoError(problem ?? undefined);
+    if (!problem) setPhoto({ url: URL.createObjectURL(file), name: file.name });
+  }
+
+  const ready = photo !== null && prompt.trim().length > 0;
+
+  return (
+    <>
+      <Pill tone="subtle" icon={Zap} className="self-start [&_svg]:fill-teal [&_svg]:text-teal">
+        AI product ad generator
+      </Pill>
+
+      <ol className="mt-6 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pb-4 lg:pr-2">
+        <MessageBubble
+          role="assistant"
+          text={`Upload a product photo and describe the ad. I'll make up to ${maxVariations} variations.`}
+        >
+          <ProductUpload
+            previewUrl={photo?.url ?? null}
+            fileName={photo?.name}
+            error={photoError}
+            onPick={pick}
+            inputRef={fileRef}
+            onChoose={() => fileRef.current?.click()}
+            className="max-w-lg"
+          />
+        </MessageBubble>
+      </ol>
+
+      <form
+        action={action}
+        className="sticky bottom-0 -mx-3 grid shrink-0 gap-3 bg-cream px-3 pt-3 pb-3 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pb-0"
+      >
+        <Composer
+          mode="generate"
+          placeholder="Describe your ad…"
+          onAttach={() => fileRef.current?.click()}
+          onPromptChange={setPrompt}
+          disabled={pending}
+          canSend={ready}
+          error={state.error}
+        />
+        <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:gap-3 lg:mx-0 lg:px-0">
+          <Button type="submit" variant="action" icon={Sparkles} loading={pending} disabled={!ready} className="shrink-0">
+            Generate
+          </Button>
+          <Button variant="secondary" icon={Pencil} disabled className="shrink-0">
+            Edit
+          </Button>
+          <Button variant="secondary" icon={Crop} disabled className="shrink-0">
+            Resize
+          </Button>
+          <Button variant="secondary" icon={Plus} disabled className="shrink-0">
+            New chat
+          </Button>
+        </div>
+        {!ready && (
+          <p className="text-caption text-muted">
+            {photo ? "Now describe the ad." : "Add a product photo to start."}
+          </p>
+        )}
+      </form>
+    </>
+  );
+}

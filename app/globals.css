@@ -85,6 +85,17 @@
     0 0 18px color-mix(in srgb, var(--color-teal) 55%, transparent);
   --shadow-glow-yellow: 0 8px 22px -8px color-mix(in srgb, var(--color-yellow) 90%, transparent);
 
+  /* Motion, proposed: the Generating shimmer (plan 02) */
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  @keyframes shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+
   /* Spacing: the image's 8 pt system (8, 16, 24, 32, 48) is Tailwind's default
      4 px base, so use 2, 4, 6, 8 and 12. */
 }
@@ -99,6 +110,17 @@
   filter: blur(6px);
   opacity: 0.85;
   border-radius: var(--radius-full);
+}
+
+/* The moving highlight on a Generating tile. Pair with animate-shimmer. */
+@utility bg-shimmer {
+  background-image: linear-gradient(
+    100deg,
+    var(--color-subtle) 30%,
+    color-mix(in srgb, var(--color-surface) 85%, var(--color-mint)) 50%,
+    var(--color-subtle) 70%
+  );
+  background-size: 200% 100%;
 }
 
 /* Static copy of the focus look, for the States section of /design-system. */
