@@ -79,9 +79,11 @@
   --border-hairline: 1.5px;
 
   /* Shadow and glow, proposed */
-  --shadow-panel: 0 1px 0 rgb(11 15 26 / 0.04), 0 10px 24px -16px rgb(11 15 26 / 0.18);
-  --shadow-glow-teal: 0 0 0 3px rgb(110 207 192 / 0.45), 0 0 18px rgb(110 207 192 / 0.55);
-  --shadow-glow-yellow: 0 8px 22px -8px rgb(255 212 92 / 0.9);
+  --shadow-panel: 0 1px 0 color-mix(in srgb, var(--color-ink) 4%, transparent),
+    0 10px 24px -16px color-mix(in srgb, var(--color-ink) 18%, transparent);
+  --shadow-glow-teal: 0 0 0 3px color-mix(in srgb, var(--color-teal) 45%, transparent),
+    0 0 18px color-mix(in srgb, var(--color-teal) 55%, transparent);
+  --shadow-glow-yellow: 0 8px 22px -8px color-mix(in srgb, var(--color-yellow) 90%, transparent);
 
   /* Spacing: the image's 8 pt system (8, 16, 24, 32, 48) is Tailwind's default
      4 px base, so use 2, 4, 6, 8 and 12. */
