@@ -12,6 +12,7 @@ const twMerge = extendTailwindMerge({
       text: ["specimen", "hero", "h1", "h2", "section", "eyebrow", "nav", "body", "body-sm", "label", "caption"],
       radius: ["sm", "md", "lg", "xl", "full"],
       shadow: ["panel", "glow-teal", "glow-yellow"],
+      animate: ["shimmer"],
     },
     classGroups: {
       "border-w": [{ border: ["hairline"] }],

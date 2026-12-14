@@ -7,14 +7,16 @@ type ImageTileProps = {
   /** Size hint for the browser, as in next/image. */
   sizes?: string;
   priority?: boolean;
+  /** Serve the file as is, for local previews (blob: URLs) the optimizer can't read. */
+  unoptimized?: boolean;
   className?: string;
 };
 
 /** A rounded photo that fills its box. Give it a size or aspect with className. */
-export function ImageTile({ src, alt, sizes = "200px", priority, className }: ImageTileProps) {
+export function ImageTile({ src, alt, sizes = "200px", priority, unoptimized, className }: ImageTileProps) {
   return (
     <div className={cn("relative overflow-hidden rounded-md bg-subtle", className)}>
-      <Image src={src} alt={alt} fill sizes={sizes} priority={priority} className="object-cover" />
+      <Image src={src} alt={alt} fill sizes={sizes} priority={priority} unoptimized={unoptimized} className="object-cover" />
     </div>
   );
 }

@@ -1,0 +1,28 @@
+"use client";
+
+import { VariationTile } from "@/components/studio/variation-tile";
+
+const DONE = { src: "/sample/perfume-ad-1.png", alt: "Perfume ad", width: 422, height: 572 };
+
+function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <span className="font-display text-caption text-muted uppercase">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+/** The four states of an ad, as the studio shows them. */
+export function VariationDemo() {
+  return (
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <Labeled label="Waiting"><VariationTile variation={{ id: "w", status: "queued" }} index={1} className="aspect-square w-full" /></Labeled>
+      <Labeled label="Generating"><VariationTile variation={{ id: "g", status: "running" }} index={2} className="aspect-square w-full" /></Labeled>
+      <Labeled label="Done, selected">
+        <VariationTile variation={{ id: "d", status: "succeeded", image: DONE }} index={3} selected onSelect={() => {}} className="aspect-square w-full" />
+      </Labeled>
+      <Labeled label="Failed"><VariationTile variation={{ id: "f", status: "failed" }} index={4} onRetry={() => {}} className="aspect-square w-full" /></Labeled>
+    </div>
+  );
+}
