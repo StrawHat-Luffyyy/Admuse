@@ -2,11 +2,13 @@
 // lib/data/studio.ts may import this file. Kept on globalThis so dev hot
 // reload keeps what you added; a server restart reseeds it.
 
-import { seedChats, type StoredChat } from "@/lib/data/sample-data";
+import { SEED_VERSION, seedChats, type StoredChat } from "@/lib/data/sample-data";
 
-const globalStore = globalThis as unknown as { admuseSampleChats?: StoredChat[] };
+const globalStore = globalThis as unknown as { admuseSample?: { version: number; chats: StoredChat[] } };
 
 export function sampleChats(): StoredChat[] {
-  globalStore.admuseSampleChats ??= seedChats(new Date());
-  return globalStore.admuseSampleChats;
+  if (globalStore.admuseSample?.version !== SEED_VERSION) {
+    globalStore.admuseSample = { version: SEED_VERSION, chats: seedChats(new Date()) };
+  }
+  return globalStore.admuseSample.chats;
 }

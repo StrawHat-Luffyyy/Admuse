@@ -71,7 +71,7 @@ export function NewChatForm({ create, maxVariations }: NewChatFormProps) {
           canSend={ready}
           error={state.error}
         />
-        <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:gap-3 lg:mx-0 lg:px-0">
+        <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 lg:pb-0 [&>*]:shrink-0 [&>*]:px-4">
           <Button type="submit" variant="action" icon={Sparkles} loading={pending} disabled={!ready} className="shrink-0">
             Generate
           </Button>

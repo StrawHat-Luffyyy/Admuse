@@ -1,4 +1,4 @@
-import { Bell, Box, Download, Heart, House, Image as ImageIcon, Mail, Sparkles, Zap } from "lucide-react";
+import { Bell, Box, Download, Heart, House, Image as ImageIcon, Mail, Plus, SendHorizontal, Sparkles, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/app-header";
 import { Logo } from "@/components/logo";
@@ -11,6 +11,9 @@ import { Input } from "@/components/ui/input";
 import { NavItem } from "@/components/ui/nav-item";
 import { Panel } from "@/components/ui/panel";
 import { PasswordInput } from "@/components/ui/password-input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SheetDemo } from "@/app/design-system/_components/sheet-demo";
+import { VariationDemo } from "@/app/design-system/_components/variation-demo";
 import { Pill } from "@/components/ui/pill";
 import avatar from "@/public/design-system/avatar.png";
 
@@ -118,6 +121,36 @@ export function States() {
           </div>
         </Panel>
       </div>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Panel title="Ad variation">
+          <VariationDemo />
+        </Panel>
+
+        <Panel title="Loading and sheets">
+          <div className="grid gap-5">
+            <Labeled label="Skeleton"><Skeleton className="h-16 w-72 max-w-full" /></Labeled>
+            <Labeled label="Sheet (left drawer, full screen)"><SheetDemo /></Labeled>
+          </div>
+        </Panel>
+      </div>
+
+      <Panel title="Composer input">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Labeled label="Pill">
+            <Input
+              shape="pill"
+              placeholder="Describe your next edit…"
+              aria-label="Prompt example"
+              leading={<span className="grid size-9 place-items-center" aria-hidden><Plus className="size-5" /></span>}
+              trailing={<IconButton icon={SendHorizontal} label="Send" className="size-9 rounded-full border-0 bg-transparent" />}
+            />
+          </Labeled>
+          <Labeled label="Pill, error">
+            <Input shape="pill" defaultValue="" aria-label="Prompt error example" placeholder="Describe your ad…" error="Describe the ad first." />
+          </Labeled>
+        </div>
+      </Panel>
 
       <Panel title="Header and logo">
         <div className="grid gap-5">

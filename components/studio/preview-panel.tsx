@@ -44,8 +44,8 @@ export function PreviewPanel({
   const download = ready ? current.downloads?.[ratio] : undefined;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5">
-      <div className="flex min-h-0 flex-1 items-start gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
+      <div className="flex items-start gap-3">
         <div className="flex min-h-0 min-w-0 flex-1 justify-center">
           {current ? (
             <VariationTile
@@ -63,7 +63,11 @@ export function PreviewPanel({
       </div>
 
       {siblings.length > 1 && (
-        <div className="grid shrink-0 grid-cols-4 gap-3 pr-7 max-sm:pr-0" role="group" aria-label="Variations">
+        <div
+          role="group"
+          aria-label="Variations"
+          className={cn("grid shrink-0 gap-3 pr-7 max-sm:pr-0", siblings.length > 3 ? "grid-cols-4" : "grid-cols-3")}
+        >
           {siblings.map((variation, i) => (
             <VariationTile
               key={variation.id}
@@ -82,7 +86,7 @@ export function PreviewPanel({
         <AspectToggle value={ratio} onChange={onRatioChange} label="Ad size" disabled={!ready} className="shrink-0 pr-7 max-sm:pr-0" />
       )}
 
-      <div className="flex shrink-0 flex-wrap gap-3">
+      <div className="mt-auto flex shrink-0 flex-wrap gap-3">
         <Button variant="secondary" icon={Pencil} onClick={onEdit} disabled={!ready}>
           Edit
         </Button>

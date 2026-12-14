@@ -22,7 +22,8 @@ type ChatWorkspaceProps = {
   select: (variationId: string) => Promise<ActionState>;
 };
 
-const STRIP_COLS = ["grid-cols-1", "grid-cols-1", "grid-cols-2", "grid-cols-3", "grid-cols-2 sm:grid-cols-4"];
+// Tiles keep one size: up to 3 across, 4 across when a reply has 4 (2 on phones).
+const STRIP_COLS = ["grid-cols-3", "grid-cols-3", "grid-cols-3", "grid-cols-3", "grid-cols-2 sm:grid-cols-4"];
 
 function isDesktop() {
   return window.matchMedia("(min-width: 64rem)").matches;
@@ -168,7 +169,7 @@ export function ChatWorkspace({ chat, send, retry, select }: ChatWorkspaceProps)
               ) : undefined
             }
           />
-          <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:gap-3 lg:mx-0 lg:px-0">
+          <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 lg:pb-0 [&>*]:shrink-0 [&>*]:px-4">
             <Button type="submit" name="mode" value="generate" variant="action" icon={Sparkles} loading={sending} className="shrink-0">
               Generate
             </Button>

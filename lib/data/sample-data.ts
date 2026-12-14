@@ -9,6 +9,9 @@ import type { Chat, ImageRef, Message, Variation } from "@/lib/data/types";
 export type StoredChat = Chat & { userId: string };
 
 export const SAMPLE_USER_ID = "user_sample";
+
+/** Bump when the seed changes, so a running dev server picks up the new one. */
+export const SEED_VERSION = 2;
 const OTHER_USER_ID = "user_other";
 
 function local(src: string, alt: string, width: number, height: number): ImageRef {
@@ -17,7 +20,8 @@ function local(src: string, alt: string, width: number, height: number): ImageRe
 
 // placeholder: stock
 function stock(id: string, alt: string): ImageRef {
-  return { src: `https://images.unsplash.com/photo-${id}`, alt, width: 1200, height: 1200, sample: true };
+  // A fixed size keeps originals (up to 6 MB) away from the optimizer.
+  return { src: `https://images.unsplash.com/photo-${id}?w=1600&q=80`, alt, width: 1600, height: 1600, sample: true };
 }
 
 /**

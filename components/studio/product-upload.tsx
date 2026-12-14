@@ -65,7 +65,7 @@ export function ProductUpload({ previewUrl, fileName, error, onPick, inputRef, o
           <span className="grid size-14 shrink-0 place-items-center rounded-sm bg-mint">
             <ImageUp className="size-7" aria-hidden />
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-40">
             <p className="font-display text-body">Upload product photo</p>
             <p className="mt-0.5 text-caption text-muted">JPG, PNG or WebP, up to 10 MB</p>
           </div>
