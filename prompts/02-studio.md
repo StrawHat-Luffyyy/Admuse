@@ -148,7 +148,7 @@ How it differed from the plan, and why:
 
 Known gaps against the design: the "…" row menu is left out; perfume variations 2 and 3 are soft when large (cropped from 122 px tiles); chat and sidebar text is 16 px where the design reads closer to 18 px; downloads are the uncropped original in sample mode, and cross-origin stock downloads open in a tab instead of saving.
 
-Verified: lint, typecheck and build pass; no raw colors or radii in new code; `grep "@/lib/data/" components` finds only `types`. In the browser at 1440: all four states, select (persists after reload), resize 1:1/4:5/16:9, edit mode sends one Waiting tile tied to the selected ad, a new chat from the empty state adds 4 Waiting tiles and a sidebar row. At 390: no horizontal scroll, drawer and preview sheet open, Esc closes them. Spent 0 generations.
+Verified: lint, typecheck and build pass; no raw colors or radii in new code; `grep "@/lib/data/" components` finds only `types`. In the browser at 1440: all four states, select (kept by the server: it survived the refresh after sending an edit), resize 1:1/4:5/16:9, edit mode sends one Waiting tile tied to the selected ad, a new chat from the empty state adds 4 Waiting tiles and a sidebar row. At 390: no horizontal scroll, drawer and preview sheet open, Esc closes them. Spent 0 generations.
 
 One prompt that would have produced this in one pass: "Build the studio from prompt-assets/admuse-studio.png with only components/ui primitives, behind a lib/data interface (types only in components) over an in-memory sample store; four tile states, empty state with a browser-only upload preview, drawer and full-screen sheet below lg, perfume crops from the PNG and sized Unsplash placeholders."
 
