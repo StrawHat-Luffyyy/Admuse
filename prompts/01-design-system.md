@@ -1,6 +1,6 @@
 # 01 · Design system
 
-Status: approved
+Status: done
 
 **Request:** "Build the design system exactly as shown in the attached image. Turn every color, font, size, radius, and glow into theme tokens, and every element into a reusable component with its states. Then add a page that shows them all. In development only, so we can compare it with the image on desktop and phone" (image = `prompt-assets/admuse-design-system.png`, 1448×1086).
 
@@ -80,15 +80,15 @@ Phone (390 px), derived since the image is desktop only:
 
 ## Steps
 
-- [ ] 1. Copy this plan to `prompts/01-design-system.md` (status `approved`) and add its line to `prompts/README.md`. Add `"typecheck": "tsc --noEmit"` to `package.json`. (check: `npm run typecheck` passes on the scaffold) — commit.
-- [ ] 2. Install pinned `lucide-react`, `clsx`, `tailwind-merge`, `class-variance-authority`; add `lib/cn.ts` with the extended tailwind-merge. (check: typecheck, lint) — commit.
-- [ ] 3. Tokens in `app/globals.css`; fonts and `AdMuse` metadata in `app/layout.tsx`; body uses `bg-cream text-ink font-sans`. (check: build passes; a token class renders the right value in the browser) — commit.
-- [ ] 4. Crop the five photos from `prompt-assets/admuse-design-system.png` with a throwaway sharp script in the scratchpad into `public/design-system/{hero,perfume,lily,silk,avatar}.png`. (check: open each, framing matches the image) — commit the PNGs only.
-- [ ] 5. Primitives in `components/ui/` with all variants and states. (check: typecheck, lint; `grep` finds no hex, `rgb(` or arbitrary `[..px]` radius/color outside `app/globals.css`) — commit.
-- [ ] 6. `Logo`, `AppHeader`, `CreditsPill`, `Avatar`. (check: typecheck) — commit.
-- [ ] 7. `/design-system` page, replica half then States half, with the phone layout. (check: renders under `npm run dev`) — commit.
-- [ ] 8. Compare loop: screenshot at 1440 and 390, list differences against the image, fix, repeat until only the listed known gaps remain. — commit.
-- [ ] 9. Close out: `## Result`, `## What we learned`, status `done`, index updated; propose AGENTS.md lines (token names, `cn()` and its merge config, icon library, dev-only page rule) and remove the stale "Current state" lines in CLAUDE.md, asking before saving.
+- [x] 1. Copy this plan to `prompts/01-design-system.md` (status `approved`) and add its line to `prompts/README.md`. Add `"typecheck": "tsc --noEmit"` to `package.json`. (check: `npm run typecheck` passes on the scaffold) — commit.
+- [x] 2. Install pinned `lucide-react`, `clsx`, `tailwind-merge`, `class-variance-authority`; add `lib/cn.ts` with the extended tailwind-merge. (check: typecheck, lint) — commit.
+- [x] 3. Tokens in `app/globals.css`; fonts and `AdMuse` metadata in `app/layout.tsx`; body uses `bg-cream text-ink font-sans`. (check: build passes; a token class renders the right value in the browser) — commit.
+- [x] 4. Crop the five photos from `prompt-assets/admuse-design-system.png` with a throwaway sharp script in the scratchpad into `public/design-system/{hero,perfume,lily,silk,avatar}.png`. (check: open each, framing matches the image) — commit the PNGs only.
+- [x] 5. Primitives in `components/ui/` with all variants and states. (check: typecheck, lint; `grep` finds no hex, `rgb(` or arbitrary `[..px]` radius/color outside `app/globals.css`) — commit.
+- [x] 6. `Logo`, `AppHeader`, `CreditsPill`, `Avatar`. (check: typecheck) — commit.
+- [x] 7. `/design-system` page, replica half then States half, with the phone layout. (check: renders under `npm run dev`) — commit.
+- [x] 8. Compare loop: screenshot at 1440 and 390, list differences against the image, fix, repeat until only the listed known gaps remain. — commit.
+- [x] 9. Close out: `## Result`, `## What we learned`, status `done`, index updated; propose AGENTS.md lines (token names, `cn()` and its merge config, icon library, dev-only page rule) and remove the stale "Current state" lines in CLAUDE.md, asking before saving.
 
 ## Files
 
@@ -119,4 +119,23 @@ Phone (390 px), derived since the image is desktop only:
 
 ## Result
 
+Shipped as planned on branch `feat/01-design-system`: tokens in `app/globals.css`, `cn()` in `lib/cn.ts`, 14 primitives in `components/ui/`, `Logo`, `AppHeader`, `CreditsPill` and `Avatar` in `components/`, and the dev-only `/design-system` page (replica of the image, then a States section).
+
+How it differed from the plan, and why:
+- Tailwind's default color, font, text, radius and shadow scales are switched off (`--color-*: initial` and so on), so a raw `bg-zinc-50` simply doesn't exist. That enforces the "tokens only" rule at build time. The scaffold `app/page.tsx` loses its colors as a result; it is replaced by a later plan.
+- Two more proposed tokens: `--color-danger` (input errors; the image has no error color) and `--text-specimen` (the "Aa").
+- `Checkbox` is a restyled native input and needs no client JavaScript. Only `AspectToggle`, `PasswordInput` and the swatch `TokenHex` label are client components.
+- Swatch hex labels read the live token value, so they can't drift. The CSS minifier shortens `#ff00aa` to `#f0a`, so the label expands short hex again.
+- The first token check failed: the glow shadows had the teal written as `rgb()` and stayed teal. They now use `color-mix()` on `var(--color-teal)` and `var(--color-yellow)`, and the check passes.
+- On phones the credits pill shows only the number (the word is `sr-only`), so the header fits on two rows.
+- The browser pane could not start the dev server from `.claude/launch.json` (it looked in the parent folder), so the server ran from a background shell instead.
+
+Known gaps against the image: the hero headline is a little lighter than the image's chunkier display face, the logo mark is an approximation, the cropped photos are soft on retina, and the "H1 HEADLINE" specimen is shown at its true 48 px, so it is larger than in the image.
+
+Verified: lint, typecheck and build pass. No horizontal scroll at 390 px or 1440 px. Arrow keys move the aspect toggle, the eye shows and hides the password, Tab shows the teal glow. Changing `--color-teal` once recolored the swatch and its label, checkbox, streaks, logo, credits bolt and focus glow. `next start` answers `/design-system` with 404 and `noindex`; `next dev` answers 200. Spent 0 generations.
+
+One prompt that would have produced this in one pass: "Build the design system in prompt-assets/admuse-design-system.png as @theme tokens (switch off Tailwind's default scales) and cva components with lucide icons, Space Grotesk and Inter, photos cropped from the PNG, and a dev-only /design-system page that replicates the image and then shows every state; every shadow must reference color tokens."
+
 ## What we learned
+
+A design system is only a single source of truth if nothing else can produce a look: switching off the framework's default scales turns "use tokens" from a convention into something the build enforces. Derived values (shadows, glows, labels) are where tokens quietly leak, so test the principle by changing one token and watching what doesn't follow.
