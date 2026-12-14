@@ -1,6 +1,6 @@
 # 02 · Studio
 
-Status: approved
+Status: done
 
 **Request:** "Build the studio from the desk design using only a design system components. Include that chat sidebar with a new chat, a conversation with variations, the preview, resize, and download, and how an ad looks like while waiting, generating, done, or failed. The design shows one page, so build the empty state with product upload and prompt box from the same components and show me what you choose. Use sample data with a small data layer for now so we can swap in real database layer later without touching the components and make it work on phones." (image = `prompt-assets/admuse-studio.png`, 1448×1086)
 
@@ -93,14 +93,14 @@ Same three panels, same components:
 
 ## Steps
 
-- [ ] 1. Branch `feat/02-studio`; copy this plan to `prompts/02-studio.md` (status `approved`), add its line to `prompts/README.md`. — commit.
-- [ ] 2. Install pinned `zod`. Add `lib/auth.ts` stub, `lib/data/types.ts`, `lib/data/sample-data.ts`, `lib/data/sample-store.ts`, `lib/data/studio.ts`. (check: typecheck, lint) — commit.
-- [ ] 3. Crop studio photos into `public/sample/`, pick the Unsplash photos, allow the host in `next.config.ts`. (check: open each crop; stock URLs load) — commit.
-- [ ] 4. Primitives: `Skeleton`, `Sheet`, `Input shape="pill"`, shimmer token, `cn` list; States on `/design-system`. (check: typecheck, lint, page renders) — commit.
-- [ ] 5. `components/studio/`: `chat-sidebar`, `chat-list-item` (client, active from `useParams`), `local-time`, `message-bubble`, `variation-tile`, `variation-strip`, `composer` (client, `useActionState`), `action-row`, `preview-panel` (client: selection, ratio, download), `product-upload` (client), `empty-preview`, `chats-drawer`, `preview-sheet`. (check: no hex, `rgb(` or arbitrary radius/color; `grep "lib/data/" components/studio` shows only `types`) — commit.
-- [ ] 6. Routes and actions: `app/studio/layout.tsx`, `page.tsx` (empty state), `[chatId]/page.tsx`, `error.tsx`, `actions.ts` (zod, `refresh()`, `redirect()`), Suspense fallbacks built from `Skeleton`. (check: build passes; every state reachable in the browser) — commit.
-- [ ] 7. Compare loop: screenshots at 1440 and 390 against the design, list differences, fix, repeat. — commit.
-- [ ] 8. Close out: `## Result`, `## What we learned`, status `done`, index; propose AGENTS.md/CLAUDE.md lines (data layer seam, auth stub, sample store), asking before saving.
+- [x] 1. Branch `feat/02-studio`; copy this plan to `prompts/02-studio.md` (status `approved`), add its line to `prompts/README.md`. — commit.
+- [x] 2. Install pinned `zod`. Add `lib/auth.ts` stub, `lib/data/types.ts`, `lib/data/sample-data.ts`, `lib/data/sample-store.ts`, `lib/data/studio.ts`. (check: typecheck, lint) — commit.
+- [x] 3. Crop studio photos into `public/sample/`, pick the Unsplash photos, allow the host in `next.config.ts`. (check: open each crop; stock URLs load) — commit.
+- [x] 4. Primitives: `Skeleton`, `Sheet`, `Input shape="pill"`, shimmer token, `cn` list; States on `/design-system`. (check: typecheck, lint, page renders) — commit.
+- [x] 5. `components/studio/`: `chat-sidebar`, `chat-list-item` (client, active from `useParams`), `local-time`, `message-bubble`, `variation-tile`, `variation-strip`, `composer` (client, `useActionState`), `action-row`, `preview-panel` (client: selection, ratio, download), `product-upload` (client), `empty-preview`, `chats-drawer`, `preview-sheet`. (check: no hex, `rgb(` or arbitrary radius/color; `grep "lib/data/" components/studio` shows only `types`) — commit.
+- [x] 6. Routes and actions: `app/studio/layout.tsx`, `page.tsx` (empty state), `[chatId]/page.tsx`, `error.tsx`, `actions.ts` (zod, `refresh()`, `redirect()`), Suspense fallbacks built from `Skeleton`. (check: build passes; every state reachable in the browser) — commit.
+- [x] 7. Compare loop: screenshots at 1440 and 390 against the design, list differences, fix, repeat. — commit.
+- [x] 8. Close out: `## Result`, `## What we learned`, status `done`, index; propose AGENTS.md/CLAUDE.md lines (data layer seam, auth stub, sample store), asking before saving.
 
 ## Files
 
@@ -132,3 +132,26 @@ Same three panels, same components:
 - Unsplash photos are placeholders and must be replaced or dropped when real data lands.
 - Downloaded files are uncropped in sample mode.
 - `<dialog>` styling of the backdrop needs `::backdrop` with a token color; check in both browsers the pane offers.
+
+## Result
+
+Shipped on branch `feat/02-studio`: `/studio` (empty state) and `/studio/[chatId]` over a data layer in `lib/data/` (types, sample data, in-memory store, and `studio.ts` with the final signatures), an auth stub in `lib/auth.ts`, server actions in `app/studio/actions.ts` (zod), 13 studio components in `components/studio/`, and two new primitives (`Skeleton`, `Sheet`) plus a pill `Input` and the `animate-shimmer` token, all shown on `/design-system`.
+
+How it differed from the plan, and why:
+- Unsplash originals are up to 6 MB and the image optimizer timed out on one (504). Stock URLs now carry a fixed `?w=1600&q=80`, and `remotePatterns` matches that exact query.
+- The sample store is keyed by a `SEED_VERSION`, so a running dev server picks up a changed seed without a restart.
+- The studio layout stays static and each data part (`StudioHeader`, `StudioChats`, the page content) calls `requireUserId()` inside its own `<Suspense>`, because Cache Components refuses request data outside a boundary.
+- A foreign or missing chat renders the same not-found panel with `noindex`, and none of the chat is sent, but the HTTP status is 200: with Cache Components the shell streams first, and the Next docs say a later `notFound()` keeps 200. A real 404 status would need the check before the shell (in `proxy.ts`), which the auth plan can decide.
+- Action rows compact to `px-4` buttons and wrap on desktop; on phones they scroll sideways without a scrollbar.
+- `ActionState` lives in `lib/action-state.ts`, because a `"use server"` file should only export async functions.
+- Components get server actions as props from the pages, so `components/studio/` imports nothing from `app/` or `lib/data/` except types.
+
+Known gaps against the design: the "…" row menu is left out; perfume variations 2 and 3 are soft when large (cropped from 122 px tiles); chat and sidebar text is 16 px where the design reads closer to 18 px; downloads are the uncropped original in sample mode, and cross-origin stock downloads open in a tab instead of saving.
+
+Verified: lint, typecheck and build pass; no raw colors or radii in new code; `grep "@/lib/data/" components` finds only `types`. In the browser at 1440: all four states, select (persists after reload), resize 1:1/4:5/16:9, edit mode sends one Waiting tile tied to the selected ad, a new chat from the empty state adds 4 Waiting tiles and a sidebar row. At 390: no horizontal scroll, drawer and preview sheet open, Esc closes them. Spent 0 generations.
+
+One prompt that would have produced this in one pass: "Build the studio from prompt-assets/admuse-studio.png with only components/ui primitives, behind a lib/data interface (types only in components) over an in-memory sample store; four tile states, empty state with a browser-only upload preview, drawer and full-screen sheet below lg, perfume crops from the PNG and sized Unsplash placeholders."
+
+## What we learned
+
+A data seam is real only when the UI can't see past it: components that take typed props and actions as arguments, with every data function taking `userId` and returning null for "not yours", make the database swap a change to one folder. The framework's streaming model decides what "404" means, so ownership has to be proved by what is sent, not by the status code.
