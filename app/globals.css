@@ -27,6 +27,7 @@
   --color-line: #2a2e37; /* hairline borders */
   --color-muted: #5b5f68; /* secondary text, placeholders */
   --color-subtle: #efebe2; /* Free pill, ghost hover, dividers */
+  --color-danger: #c8433a; /* input errors; the image shows no error color */
 
   /* Font, from the image (loaded in app/layout.tsx) */
   --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
@@ -44,6 +45,9 @@
   --text-body--font-weight: 400;
 
   /* Size, proposed: not stated in the image */
+  --text-specimen: 9.5rem; /* the "Aa" type specimen */
+  --text-specimen--line-height: 1;
+  --text-specimen--font-weight: 700;
   --text-hero: 5rem; /* "DESIGN SYSTEM" */
   --text-hero--line-height: 0.95;
   --text-hero--font-weight: 700;

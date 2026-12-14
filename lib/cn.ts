@@ -7,9 +7,9 @@ import { extendTailwindMerge } from "tailwind-merge";
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
-      color: ["cream", "ink", "mint", "teal", "yellow", "surface", "line", "muted", "subtle"],
+      color: ["cream", "ink", "mint", "teal", "yellow", "surface", "line", "muted", "subtle", "danger"],
       font: ["display", "sans"],
-      text: ["hero", "h1", "h2", "section", "eyebrow", "nav", "body", "body-sm", "label", "caption"],
+      text: ["specimen", "hero", "h1", "h2", "section", "eyebrow", "nav", "body", "body-sm", "label", "caption"],
       radius: ["sm", "md", "lg", "xl", "full"],
       shadow: ["panel", "glow-teal", "glow-yellow"],
     },
