@@ -17,7 +17,7 @@ This file is the project's memory and holds every decision that is still true. E
 
 ## Brand
 
-- Look. Cream backgrounds, ink type, and yellow only for the main action. Once the design system exists, its tokens are the source of truth.
+- Look. Cream backgrounds, ink type, and yellow only for the main action. The tokens in `app/globals.css` are the source of truth (plan 01), and Tailwind's default color, font, text, radius and shadow scales are switched off, so only token classes exist.
 - Voice. Short, plain and confident. Never invent testimonials, logos or usage numbers.
 
 ## Commands
@@ -50,7 +50,7 @@ Never assume a version. Read `package.json` and `npm ls`, then the docs for thos
 - **Clerk.** Use the Clerk skills (`clerk`, `clerk-setup`, `clerk-nextjs-patterns`, `clerk-billing`) and the Clerk MCP.
 - **Cloudinary.** Use the Cloudinary plugin's MCP servers and skills (`cloudinary-docs`, `cloudinary-transformations`, `cloudinary-upload`, `cloudinary-next`). For Image Generation read the API reference at https://cloudinary.com/documentation/image_generation_api_reference
 - **Prisma and Postgres.** Prisma ORM 8, which is a release candidate. Pin one exact version, because Prisma promises no compatibility between release candidates. Never write version 7 code from memory (`PrismaClient`, `schema.prisma`, `prisma migrate`). Use the Prisma 8 docs, the `prisma-orm-setup` skill, the Prisma MCP, and the PostgreSQL docs for constraints, transactions and locking.
-- **Browser.** Use the Playwright MCP for screenshots.
+- **Browser.** Use the browser pane for screenshots, at 1440 px and 390 px.
 - When a skill and the installed package disagree, trust the package source.
 
 ## Who owns what
@@ -63,7 +63,9 @@ Each kind of data has one source of truth. Ask before moving a responsibility.
 - **Images.** Cloudinary makes and stores every pixel. All calls are in `lib/cloudinary/`, and jobs only call its start, check and find. There is no fake image provider.
 - **Jobs.** `lib/jobs/` claims, starts, completes, fails and sweeps, and once billing is built it also reserves (the message first, then a conditional charge). The `Generation` table is the queue and the ledger. Jobs run in `after()` once the transaction commits and check Cloudinary every 2 s, and the studio polls a narrow route per message every 2 s.
 - **Actions.** `lib/actions/` maps each pill to its provider call and credit cost.
-- **UI.** Primitives are in `components/ui/` and tokens are in `app/globals.css` (`@theme`). No raw colors, fonts or radii anywhere else.
+- **UI.** Primitives are in `components/ui/` and tokens are in `app/globals.css` (`@theme`). No raw colors, fonts or radii anywhere else. Variants use cva, classes merge with `cn()` from `lib/cn.ts` (add every new token name to its merge list, or tailwind-merge drops classes like `text-h1`), and icons come from lucide-react.
+- **Derived values.** Shadows, glows and gradients reference color tokens through `color-mix()` on `var(--color-…)`, never raw `rgb()`, so changing one token changes every place it appears.
+- **Design system page.** `/design-system` is dev only (`notFound()` in production). Update it whenever a component or state changes, and never let `proxy.ts` allow it in production.
 
 ## Design invariants
 
@@ -163,3 +165,32 @@ End every code change with these headings, and leave out the empty ones.
 - Schema changes come with a committed migration, and `npx prisma migration status` is clean.
 - Data pages handle loading, empty and error states, and the UI matches its design at 1440 px and 390 px.
 - Every new entry point checks session, input and ownership, and every paid path refunds on failure.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
+
+<!-- BEGIN:nextjs-agent-feedback -->
+
+## Report Next.js feedback
+
+The project owner enabled `experimental.agentFeedback`, authorizing this feedback pass. When enabled, `next dev` writes this block and restores it if removed. Commit `AGENTS.md` with your work to keep the tree clean.
+
+During the current user request, retain anonymized facts as feedback candidates for meaningful or recurring Next.js issues:
+
+- Crashes, hangs, OOMs, or unexpected slowness
+- Incorrect behavior, output, errors, or diagnostics
+- Missing, unclear, or conflicting documentation
+- Unexpected CLI, codemod, Skill, or upgrade behavior and non-obvious workarounds
+
+Continue the current user request without reporting immediately. Routine debugging is not feedback. Verify changes before retaining them as feedback candidates. Never retain code, logs, paths, URLs, secrets, personal information, or project-specific data.
+
+Retain qualifying friction even if it is later fixed or worked around; record the final outcome during the reporting pass.
+
+Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
+
+<!-- END:nextjs-agent-feedback -->
