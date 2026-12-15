@@ -1,7 +1,6 @@
-import { Bell, Box, ChevronDown, Tag, type LucideIcon } from "lucide-react";
-import type { StaticImageData } from "next/image";
+import { Bell, Box, Tag, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { Avatar } from "@/components/avatar";
+import type { ReactNode } from "react";
 import { CreditsPill } from "@/components/credits-pill";
 import { Logo } from "@/components/logo";
 import { IconButton } from "@/components/ui/icon-button";
@@ -16,16 +15,18 @@ const LINKS: { section: Section; href: string; label: string; icon: LucideIcon }
 
 type AppHeaderProps = {
   active?: Section;
-  credits: number;
-  avatar: { src: StaticImageData | string; alt: string };
+  /** Left out when signed out. */
+  credits?: number;
+  /** The account menu. Left out when signed out. */
+  account?: ReactNode;
   className?: string;
 };
 
 /**
- * The signed in header. On phones the Studio and Pricing links move to a
- * second row and the bell is hidden.
+ * The app header. Signed out it shows only the links and the bell. On phones
+ * the Studio and Pricing links move to a second row and the bell is hidden.
  */
-export function AppHeader({ active, credits, avatar, className }: AppHeaderProps) {
+export function AppHeader({ active, credits, account, className }: AppHeaderProps) {
   return (
     <header
       className={cn(
@@ -58,16 +59,11 @@ export function AppHeader({ active, credits, avatar, className }: AppHeaderProps
       </nav>
 
       <div className="ml-auto flex items-center gap-2 sm:gap-3 md:ml-0 md:gap-5">
-        <CreditsPill credits={credits} className="max-sm:h-9 max-sm:px-3 max-sm:text-label" />
+        {credits !== undefined && (
+          <CreditsPill credits={credits} className="max-sm:h-9 max-sm:px-3 max-sm:text-label" />
+        )}
         <IconButton icon={Bell} label="Notifications" shape="round" className="max-sm:hidden" />
-        <button
-          type="button"
-          aria-label="Account menu"
-          className="flex items-center gap-2 rounded-full focus-visible:shadow-glow-teal focus-visible:outline-none"
-        >
-          <Avatar src={avatar.src} alt={avatar.alt} className="max-sm:size-9" />
-          <ChevronDown className="size-5 max-sm:hidden" aria-hidden />
-        </button>
+        {account}
       </div>
     </header>
   );

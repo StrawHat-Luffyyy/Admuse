@@ -1,3 +1,6 @@
+/* Clerk's styles sit in their own layer below utilities, so our classes on
+   Clerk elements win (cssLayerName on ClerkProvider). */
+@layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 
 /*
@@ -54,6 +57,9 @@
   --text-section: 1.5rem; /* panel titles, caps */
   --text-section--line-height: 1.1;
   --text-section--font-weight: 700;
+  --text-title: 4rem; /* sign-in and sign-up headings */
+  --text-title--line-height: 1.05;
+  --text-title--font-weight: 700;
   --text-eyebrow: 1.25rem; /* "THE VISUAL LANGUAGE OF ADMUSE" */
   --text-eyebrow--line-height: 1.2;
   --text-eyebrow--letter-spacing: 0.3em;

@@ -1,15 +1,15 @@
-import { connection } from "next/server";
+import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
 
 /**
- * The signed in user's id. Goes on the first line of every page, layout,
- * route handler and server action.
- *
- * shortcut: sample user until Clerk lands. That plan replaces only this body
- * (Clerk's `auth()`, redirecting to /sign-in when there is no session).
+ * The signed in user's Clerk id. Goes on the first line of every page, layout,
+ * route handler and server action. proxy.ts only guards navigation; this is
+ * the real check, because server actions are public endpoints.
  */
 export async function requireUserId(): Promise<string> {
-  // Wait for a real request, as reading the session will, so nothing that
-  // depends on the user is prerendered at build time.
-  await connection();
-  return "user_sample";
+  // auth() reads the request, so nothing that depends on the user is
+  // prerendered at build time.
+  const { userId } = await auth();
+  if (!userId) redirect("/sign-in");
+  return userId;
 }
