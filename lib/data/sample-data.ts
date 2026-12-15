@@ -1,7 +1,6 @@
-// Sample chats for the studio until the database lands. Perfume photos are
-// cropped from prompt-assets/admuse-studio.png; the rest are Unsplash stock
-// placeholders (host allowed in next.config.ts). Replace or drop them when
-// real data arrives.
+// Sample chats for the studio until the database lands. Product photos and
+// ads in public/sample/ were supplied for this purpose; perfume-ad-2 and -3 are
+// cropped from prompt-assets/admuse-studio.png. Drop them when real data arrives.
 
 import { ASPECT_RATIOS, type AspectRatio } from "@/lib/aspect";
 import type { Chat, ImageRef, Message, Variation } from "@/lib/data/types";
@@ -11,17 +10,11 @@ export type StoredChat = Chat & { userId: string };
 export const SAMPLE_USER_ID = "user_sample";
 
 /** Bump when the seed changes, so a running dev server picks up the new one. */
-export const SEED_VERSION = 2;
+export const SEED_VERSION = 3;
 const OTHER_USER_ID = "user_other";
 
 function local(src: string, alt: string, width: number, height: number): ImageRef {
   return { src, alt, width, height };
-}
-
-// placeholder: stock
-function stock(id: string, alt: string): ImageRef {
-  // A fixed size keeps originals (up to 6 MB) away from the optimizer.
-  return { src: `https://images.unsplash.com/photo-${id}?w=1600&q=80`, alt, width: 1600, height: 1600, sample: true };
 }
 
 /**
@@ -55,28 +48,30 @@ function assistant(id: string, text: string, createdAt: string, variations: Vari
   return { id, role: "assistant", text, createdAt, variations };
 }
 
-export const SAMPLE_PRODUCT: ImageRef = { ...local("/sample/perfume-product.png", "Sample product photo", 57, 56), sample: true };
+const PRODUCTS = {
+  perfume: local("/sample/perfume-product.webp", "Lumière perfume bottle, pink, on grey", 1254, 1254),
+  sneaker: local("/sample/sneaker-product.webp", "White and black low-top sneaker on grey", 1448, 1086),
+  headphones: local("/sample/headphone-product.webp", "Black over-ear headphones on grey", 1448, 1086),
+  coffee: local("/sample/coffee-product.webp", "Brewline coffee mug with lid on grey", 1448, 1086),
+};
+
+const ADS = {
+  perfume: [
+    local("/sample/perfume-ad.webp", "Lumière perfume on mint water with white lilies and a glass arc", 1122, 1402),
+    local("/sample/perfume-ad-2.png", "Lumière perfume on peach with floating petals", 122, 135),
+    local("/sample/perfume-ad-3.png", "Lumière perfume with lilies and soft drapes", 122, 135),
+  ],
+  sneaker: local("/sample/sneaker-ad.webp", "Cream and green sneaker on mint water with white lilies", 1122, 1402),
+  headphones: local("/sample/headphone-ad.webp", "Cream and mint headphones on water with white lilies", 1122, 1402),
+  skincare: local("/sample/skincare-ad.webp", "Lumière skincare cream jar on mint water with white lilies", 1122, 1402),
+  coffee: local("/sample/coffee-ad.webp", "Lumière coffee cup on mint water with lilies and coffee beans", 1122, 1402),
+};
+
+/** New chats show this until uploads reach Cloudinary. */
+export const SAMPLE_PRODUCT: ImageRef = { ...PRODUCTS.perfume, alt: "Sample product photo", sample: true };
 
 /** Called once per server process, after a request arrived. */
 export function seedChats(now: Date): StoredChat[] {
-  const perfume = local("/sample/perfume-product.png", "Perfume bottle", 57, 56);
-  const perfumeAds = [
-    local("/sample/perfume-ad-1.png", "Lumière perfume on mint with white lilies and a glass arc", 422, 572),
-    local("/sample/perfume-ad-2.png", "Lumière perfume on peach with floating petals", 122, 135),
-    local("/sample/perfume-ad-3.png", "Lumière perfume with lilies and soft drapes", 122, 135),
-  ];
-  const sneaker = stock("1560769629-975ec94e6a86", "Pair of white sneakers on a box");
-  const headphones = stock("1505740420928-5e560c06d30e", "Black headphones on yellow");
-  const headphoneAds = [
-    stock("1484704849700-f032a568e944", "Silver headphones on a wooden desk"),
-    stock("1583394838336-acd977736f90", "Black headphones on white"),
-  ];
-  const skincare = stock("1620916566398-39f1143ab7be", "Skincare tube on white linen");
-  const coffee = stock("1509042239860-f550ce710b93", "Lattes on a café table");
-  const coffeeAds = [
-    stock("1495474472287-4d71bcdd2085", "Hands holding lattes from above"),
-    stock("1511920170033-f8396924c348", "Espresso cups and coffee beans"),
-  ];
   const t = (h: number, m: number) => today(h, m, now);
 
   return [
@@ -84,8 +79,8 @@ export function seedChats(now: Date): StoredChat[] {
       userId: SAMPLE_USER_ID,
       id: "perfume-campaign",
       title: "Perfume Campaign",
-      thumbnail: perfume,
-      product: perfume,
+      thumbnail: PRODUCTS.perfume,
+      product: PRODUCTS.perfume,
       updatedAt: t(10, 25),
       selectedVariationId: "perfume-v1",
       messages: [
@@ -97,58 +92,63 @@ export function seedChats(now: Date): StoredChat[] {
         ),
         user("perfume-m3", "Luxurious, modern, minimal. Use soft light, flower elements, and an elegant headline.", t(10, 25)),
         assistant("perfume-m4", "Perfect. Here are 3 ad concepts for your perfume.", t(10, 25), [
-          done("perfume-v1", perfumeAds[0]),
-          done("perfume-v2", perfumeAds[1]),
-          done("perfume-v3", perfumeAds[2]),
+          done("perfume-v1", ADS.perfume[0]),
+          done("perfume-v2", ADS.perfume[1]),
+          done("perfume-v3", ADS.perfume[2]),
         ]),
       ],
     },
     {
+      // Done, then Generating.
       userId: SAMPLE_USER_ID,
       id: "sneaker-launch",
       title: "Sneaker Launch",
-      thumbnail: sneaker,
-      product: sneaker,
-      updatedAt: at("2026-10-26T15:10:00Z"),
-      selectedVariationId: null,
+      thumbnail: PRODUCTS.sneaker,
+      product: PRODUCTS.sneaker,
+      updatedAt: at("2026-10-26T15:12:00Z"),
+      selectedVariationId: "sneaker-v1",
       messages: [
-        user("sneaker-m1", "A bold launch ad for our new runner. Concrete, morning light, lots of energy.", at("2026-10-26T15:09:00Z")),
-        assistant("sneaker-m2", "On it. Making 3 concepts now.", at("2026-10-26T15:10:00Z"), [
-          { id: "sneaker-v1", status: "running" },
+        user("sneaker-m1", "A fresh launch ad for our new sneaker. Soft greens, water, flowers.", at("2026-10-26T15:09:00Z")),
+        assistant("sneaker-m2", "Here's your first concept.", at("2026-10-26T15:10:00Z"), [done("sneaker-v1", ADS.sneaker)]),
+        user("sneaker-m3", "Now try a bolder, high-energy version on concrete.", at("2026-10-26T15:12:00Z")),
+        assistant("sneaker-m4", "On it. Making 3 concepts now.", at("2026-10-26T15:12:00Z"), [
           { id: "sneaker-v2", status: "running" },
           { id: "sneaker-v3", status: "running" },
+          { id: "sneaker-v4", status: "running" },
         ]),
       ],
     },
     {
+      // Done and Failed in one reply.
       userId: SAMPLE_USER_ID,
       id: "headphone-ad",
       title: "Headphone Ad",
-      thumbnail: headphones,
-      product: headphones,
+      thumbnail: PRODUCTS.headphones,
+      product: PRODUCTS.headphones,
       updatedAt: at("2026-10-25T11:02:00Z"),
       selectedVariationId: "headphone-v1",
       messages: [
-        user("headphone-m1", "Clean studio ad for our over-ear headphones. Warm wood, calm mood.", at("2026-10-25T11:00:00Z")),
+        user("headphone-m1", "Calm, airy ad for our over-ear headphones. Mint and cream, a little gold.", at("2026-10-25T11:00:00Z")),
         assistant("headphone-m2", "Here are your concepts. One didn't come through.", at("2026-10-25T11:02:00Z"), [
-          done("headphone-v1", headphoneAds[0]),
-          done("headphone-v2", headphoneAds[1]),
-          { id: "headphone-v3", status: "failed", error: "The image service refused this request." },
+          done("headphone-v1", ADS.headphones),
+          { id: "headphone-v2", status: "failed", error: "The image service refused this request." },
         ]),
       ],
     },
     {
+      // Done, then Waiting.
       userId: SAMPLE_USER_ID,
       id: "skincare-product",
       title: "Skincare Product",
-      thumbnail: skincare,
-      product: skincare,
-      updatedAt: at("2026-10-24T09:30:00Z"),
-      selectedVariationId: null,
+      thumbnail: ADS.skincare,
+      product: ADS.skincare,
+      updatedAt: at("2026-10-24T09:34:00Z"),
+      selectedVariationId: "skincare-v1",
       messages: [
-        user("skincare-m1", "Soft, airy ad for our cleanser. White linen, morning sun.", at("2026-10-24T09:30:00Z")),
-        assistant("skincare-m2", "Queued. Your 3 concepts start shortly.", at("2026-10-24T09:30:00Z"), [
-          { id: "skincare-v1", status: "queued" },
+        user("skincare-m1", "Soft, dewy ad for our skincare cream. Water and lilies.", at("2026-10-24T09:30:00Z")),
+        assistant("skincare-m2", "Here's your concept.", at("2026-10-24T09:31:00Z"), [done("skincare-v1", ADS.skincare)]),
+        user("skincare-m3", "Make two more with morning sunlight.", at("2026-10-24T09:34:00Z")),
+        assistant("skincare-m4", "Queued. Your 2 concepts start shortly.", at("2026-10-24T09:34:00Z"), [
           { id: "skincare-v2", status: "queued" },
           { id: "skincare-v3", status: "queued" },
         ]),
@@ -158,16 +158,13 @@ export function seedChats(now: Date): StoredChat[] {
       userId: SAMPLE_USER_ID,
       id: "coffee-brand",
       title: "Coffee Brand",
-      thumbnail: coffee,
-      product: coffee,
+      thumbnail: PRODUCTS.coffee,
+      product: PRODUCTS.coffee,
       updatedAt: at("2026-10-22T16:45:00Z"),
       selectedVariationId: "coffee-v1",
       messages: [
-        user("coffee-m1", "Cozy café ad for our house blend. Top-down, warm tones.", at("2026-10-22T16:44:00Z")),
-        assistant("coffee-m2", "Here are 2 concepts for your blend.", at("2026-10-22T16:45:00Z"), [
-          done("coffee-v1", coffeeAds[0]),
-          done("coffee-v2", coffeeAds[1]),
-        ]),
+        user("coffee-m1", "Elegant café ad for our house blend. Mint, lilies, a few beans.", at("2026-10-22T16:44:00Z")),
+        assistant("coffee-m2", "Here's a concept for your blend.", at("2026-10-22T16:45:00Z"), [done("coffee-v1", ADS.coffee)]),
       ],
     },
     // Someone else's chat. Opening it must look exactly like a missing one (404).
@@ -175,8 +172,8 @@ export function seedChats(now: Date): StoredChat[] {
       userId: OTHER_USER_ID,
       id: "other-user-chat",
       title: "Not yours",
-      thumbnail: coffee,
-      product: coffee,
+      thumbnail: PRODUCTS.coffee,
+      product: PRODUCTS.coffee,
       updatedAt: at("2026-10-20T10:00:00Z"),
       selectedVariationId: null,
       messages: [user("other-m1", "Private prompt.", at("2026-10-20T10:00:00Z"))],
