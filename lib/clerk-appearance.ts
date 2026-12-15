@@ -27,6 +27,8 @@ export const authAppearance = {
     logoPlacement: "none",
     socialButtonsVariant: "blockButton",
     socialButtonsPlacement: "bottom",
+    // First and last name on sign-up, the closest Clerk has to "Full name".
+    showOptionalFields: true,
   },
   elements: {
     rootBox: "w-full",
@@ -35,7 +37,8 @@ export const authAppearance = {
     header: "hidden",
     form: "gap-4",
     formFieldRow: "gap-4",
-    formFieldLabelRow: "px-6",
+    // The design shows placeholders only; labels stay for screen readers.
+    formFieldLabelRow: "sr-only",
     formFieldLabel: "text-body-sm text-ink",
     formFieldInput:
       "h-14 max-h-none rounded-full border-hairline border-line/60 bg-surface px-6 text-body text-ink shadow-none placeholder:text-muted focus:border-line focus:shadow-glow-teal",
@@ -48,7 +51,7 @@ export const authAppearance = {
     dividerRow: "my-1",
     dividerLine: "bg-line/25",
     dividerText: "font-display text-body-sm uppercase text-muted",
-    socialButtons: "gap-3",
+    socialButtons: "flex flex-col gap-3",
     socialButtonsBlockButton:
       "h-13 rounded-full border-hairline border-ink bg-transparent shadow-none hover:bg-subtle focus-visible:shadow-glow-teal",
     socialButtonsBlockButtonText: "text-body font-medium text-ink",

@@ -1,18 +1,25 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
 // The optimistic gate: signed out visitors go to /sign-in from every page
-// except these. requireUserId() in lib/auth.ts is still the real check.
-const isPublic = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)", "/pricing(.*)"]);
-const isAuthPage = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)"]);
+// except these. requireUserId() in lib/auth.ts is still the real check, in
+// every page, layout and server action. A plain prefix check, because Clerk
+// deprecated createRouteMatcher in favor of those per-resource checks.
+const AUTH_PAGES = ["/sign-in", "/sign-up"];
+const PUBLIC_PAGES = [...AUTH_PAGES, "/pricing"];
+
+function isUnder(pathname: string, bases: string[]): boolean {
+  return bases.some((base) => pathname === base || pathname.startsWith(`${base}/`));
+}
 
 export default clerkMiddleware(async (auth, request) => {
-  if (isAuthPage(request)) {
+  const { pathname } = request.nextUrl;
+  if (isUnder(pathname, AUTH_PAGES)) {
     const { userId } = await auth();
     if (userId) return NextResponse.redirect(new URL("/studio", request.url));
     return;
   }
-  if (!isPublic(request)) await auth.protect();
+  if (!isUnder(pathname, PUBLIC_PAGES)) await auth.protect();
 });
 
 export const config = {

@@ -1,6 +1,7 @@
 import { Bell, Box, Download, Heart, House, Image as ImageIcon, Mail, Plus, SendHorizontal, Sparkles, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/app-header";
+import { Avatar } from "@/components/avatar";
 import { Logo } from "@/components/logo";
 import { ActionCard } from "@/components/ui/action-card";
 import { AspectToggle } from "@/components/ui/aspect-toggle";
@@ -155,7 +156,7 @@ export function States() {
       <Panel title="Header and logo">
         <div className="grid gap-5">
           <Labeled label="Studio active">
-            <AppHeader active="studio" credits={240} avatar={{ src: avatar, alt: "Sample avatar" }} className="w-full" />
+            <AppHeader active="studio" credits={240} account={<Avatar src={avatar} alt="Sample avatar" />} className="w-full" />
           </Labeled>
           <div className="flex flex-wrap items-center gap-8">
             <Labeled label="Logo"><Logo /></Labeled>

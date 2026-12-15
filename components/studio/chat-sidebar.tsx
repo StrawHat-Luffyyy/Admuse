@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import { AccountButton } from "@/components/account-button";
 import { ChatList } from "@/components/studio/chat-list";
 import { Barcode } from "@/components/ui/barcode";
 import { buttonVariants } from "@/components/ui/button";
@@ -31,6 +32,8 @@ export function ChatSidebar({ chats, onNavigate }: ChatSidebarProps) {
         <Divider />
       </nav>
       <Barcode className="mt-4 h-6 w-32 shrink-0" />
+      <Divider className="mt-3" />
+      <AccountButton variant="row" className="mt-2 shrink-0" />
     </div>
   );
 }

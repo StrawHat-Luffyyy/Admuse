@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AccountButton } from "@/components/account-button";
 import { AppHeader } from "@/components/app-header";
 import { ChatSidebar } from "@/components/studio/chat-sidebar";
 import { ChatsDrawer } from "@/components/studio/chats-drawer";
@@ -18,7 +19,7 @@ async function StudioHeader() {
     <AppHeader
       active="studio"
       credits={Math.max(0, usage.limit - usage.used)}
-      avatar={{ src: "/sample/avatar.png", alt: "Your account" }}
+      account={<AccountButton />}
       className="shrink-0"
     />
   );
