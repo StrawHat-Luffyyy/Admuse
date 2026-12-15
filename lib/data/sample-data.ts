@@ -10,7 +10,7 @@ export type StoredChat = Chat & { userId: string };
 export const SAMPLE_USER_ID = "user_sample";
 
 /** Bump when the seed changes, so a running dev server picks up the new one. */
-export const SEED_VERSION = 3;
+export const SEED_VERSION = 4;
 const OTHER_USER_ID = "user_other";
 
 function local(src: string, alt: string, width: number, height: number): ImageRef {

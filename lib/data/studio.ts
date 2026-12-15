@@ -9,7 +9,7 @@ import { sampleChats } from "@/lib/data/sample-store";
 import type { Chat, ChatSummary, ComposerMode, Message, Usage, Variation } from "@/lib/data/types";
 
 function owned(userId: string, chatId: string): StoredChat | undefined {
-  return sampleChats().find((chat) => chat.id === chatId && chat.userId === userId);
+  return sampleChats(userId).find((chat) => chat.id === chatId && chat.userId === userId);
 }
 
 /** Strips the owner and copies, so callers can't change the store by accident. */
@@ -20,7 +20,7 @@ function toChat(stored: StoredChat): Chat {
 }
 
 export async function listChats(userId: string): Promise<ChatSummary[]> {
-  return sampleChats()
+  return sampleChats(userId)
     .filter((chat) => chat.userId === userId)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .map(({ id, title, thumbnail, updatedAt }) => ({ id, title, thumbnail, updatedAt }));
@@ -64,7 +64,7 @@ export async function createChat(userId: string, input: { prompt: string }): Pro
     { id: randomUUID(), role: "user", text: input.prompt, createdAt: now, variations: [] },
     { id: randomUUID(), role: "assistant", text: reply(maxVariations, "generate"), createdAt: now, variations: queued(maxVariations) },
   ];
-  sampleChats().push({
+  sampleChats(userId).push({
     userId,
     id,
     title: titleFrom(input.prompt),
