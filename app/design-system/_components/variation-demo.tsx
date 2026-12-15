@@ -2,7 +2,7 @@
 
 import { VariationTile } from "@/components/studio/variation-tile";
 
-const DONE = { src: "/sample/perfume-ad-1.png", alt: "Perfume ad", width: 422, height: 572 };
+const DONE = { src: "/sample/perfume-ad.webp", alt: "Perfume ad", width: 1122, height: 1402 };
 
 function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
   return (

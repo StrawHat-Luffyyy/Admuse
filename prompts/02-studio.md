@@ -155,3 +155,7 @@ One prompt that would have produced this in one pass: "Build the studio from pro
 ## What we learned
 
 A data seam is real only when the UI can't see past it: components that take typed props and actions as arguments, with every data function taking `userId` and returning null for "not yours", make the database swap a change to one folder. The framework's streaming model decides what "404" means, so ownership has to be proved by what is sent, not by the status code.
+
+## Follow-up: supplied sample photos
+
+The Unsplash placeholders are gone. Product photos and ads supplied by the user are in `public/sample/` (`*-product.webp`, `*-ad.webp`), and `next.config.ts` no longer allows a remote image host. Perfume variations 2 and 3 are still the crops from the design. The seed now shows two states in some chats (Sneaker: Done then Generating; Skincare: Done then Waiting; Headphone: Done and Failed), and Skincare uses its ad as the thumbnail because no product photo was supplied. Between 1024 and 1280 px the chat list now moves to the drawer, because three columns left the conversation about 150 px wide. Small Failed tiles hide the refund line on phones so Try again fits.

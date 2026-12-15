@@ -130,7 +130,6 @@ Designs arrive as images attached to the prompt. Pages match them in layout, spa
 - **Clerk theming.** Variables on `ClerkProvider` point at tokens (`var(--color-ink)`). Put `elements` classes on each component, because on the provider they leak into the profile modal. Clerk caps inputs at 36 px, so add `max-h-none`. The Clerk CLI writes keys to `.env.local`, so move them to `.env`.
 - **Layout data after an action.** Call `refresh()` (from `next/cache`) before `redirect()`, or the header's usage pill keeps its old number.
 - **notFound() and status.** With Cache Components, `notFound()` inside `<Suspense>` runs after the shell is sent, so the page keeps HTTP 200 and gets `noindex`. Prove ownership by what is sent, not by the status code; a real 404 needs the check before the shell (in `proxy.ts`).
-- **Stock placeholders.** Unsplash originals reach 6 MB and time out the image optimizer. Request a fixed `?w=1600&q=80`, which `remotePatterns` in `next.config.ts` matches exactly.
 - **Stale dev CSS.** Turbopack's dev cache can serve an old `globals.css`. Delete `.next/dev` and restart `npm run dev`.
 
 ## How we build features

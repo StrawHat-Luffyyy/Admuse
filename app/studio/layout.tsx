@@ -7,7 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { requireUserId } from "@/lib/auth";
 import { getUsage, listChats } from "@/lib/data/studio";
 
-// The layout itself stays static (Cache Components); each part that reads the
+// Three columns from xl. Between lg and xl the chat list moves to the drawer,
+// so the conversation keeps its width. The layout itself stays static (Cache Components); each part that reads the
 // user's data checks the user first and streams in behind its own fallback.
 
 async function StudioHeader() {
@@ -28,10 +29,10 @@ async function StudioChats() {
   const chats = await listChats(userId);
   return (
     <>
-      <StudioPanel aria-label="Chats" className="max-lg:hidden">
+      <StudioPanel aria-label="Chats" className="max-xl:hidden">
         <ChatSidebar chats={chats} />
       </StudioPanel>
-      <ChatsDrawer chats={chats} className="lg:hidden" />
+      <ChatsDrawer chats={chats} className="lg:col-span-2 xl:hidden" />
     </>
   );
 }
@@ -39,8 +40,8 @@ async function StudioChats() {
 function ChatsFallback() {
   return (
     <>
-      <Skeleton className="h-full rounded-xl max-lg:hidden" />
-      <Skeleton className="h-11 rounded-full lg:hidden" />
+      <Skeleton className="h-full rounded-xl max-xl:hidden" />
+      <Skeleton className="h-11 rounded-full lg:col-span-2 xl:hidden" />
     </>
   );
 }
@@ -51,7 +52,7 @@ export default function StudioLayout({ children }: LayoutProps<"/studio">) {
       <Suspense fallback={<Skeleton className="h-28 shrink-0 rounded-xl md:h-19" />}>
         <StudioHeader />
       </Suspense>
-      <main className="grid flex-1 content-start gap-3 sm:gap-4 lg:min-h-0 lg:grid-cols-[19rem_minmax(0,1fr)_30.5rem] lg:content-stretch">
+      <main className="grid flex-1 content-start gap-3 sm:gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] lg:grid-rows-[auto_minmax(0,1fr)] lg:content-stretch xl:grid-cols-[17rem_minmax(0,1fr)_28rem] xl:grid-rows-[minmax(0,1fr)] min-[88rem]:grid-cols-[19rem_minmax(0,1fr)_30.5rem]">
         <Suspense fallback={<ChatsFallback />}>
           <StudioChats />
         </Suspense>

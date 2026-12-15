@@ -86,7 +86,7 @@ export function VariationTile({
         {variation.status === "running" && big && <span className="text-body-sm text-muted">Usually 20 to 40 seconds.</span>}
         {variation.status === "failed" && (
           <>
-            <span className="text-caption text-muted">{big && variation.error ? `${variation.error} ` : ""}Credit refunded.</span>
+            <span className={cn("text-caption text-muted", !big && "max-sm:hidden")}>{big && variation.error ? `${variation.error} ` : ""}Credit refunded.</span>
             {onRetry && (
               <button
                 type="button"
