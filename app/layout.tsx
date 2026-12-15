@@ -1,7 +1,7 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
-import { clerkVariables } from "@/lib/clerk-appearance";
+import { clerkLocalization, clerkVariables } from "@/lib/clerk-appearance";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -29,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Static (no `dynamic`), so Cache Components can still prerender shells. */}
         <ClerkProvider
           appearance={{ variables: clerkVariables, cssLayerName: "clerk" }}
+          localization={clerkLocalization}
           afterSignOutUrl="/sign-in"
         >
           {children}

@@ -20,6 +20,12 @@ export const clerkVariables = {
   borderRadius: "var(--radius-md)",
 };
 
+/** The first step of each form sits under our own heading, so it needs none. */
+export const clerkLocalization = {
+  signIn: { start: { title: "", subtitle: "", titleCombined: "", subtitleCombined: "" } },
+  signUp: { start: { title: "", subtitle: "", titleCombined: "", subtitleCombined: "" } },
+};
+
 /** <SignIn /> and <SignUp />: flat on the page, under our own heading. */
 export const authAppearance = {
   options: {
@@ -34,7 +40,11 @@ export const authAppearance = {
     rootBox: "w-full",
     cardBox: "w-full max-w-none",
     card: "w-full gap-6 bg-transparent p-0",
-    header: "hidden",
+    // Our own heading stands in for the first step's (see clerkLocalization);
+    // later steps ("Check your email") keep Clerk's.
+    header: "items-start text-left empty:hidden",
+    headerTitle: "font-display text-h2 text-ink",
+    headerSubtitle: "text-body-sm text-muted",
     form: "gap-4",
     formFieldRow: "gap-4",
     // The design shows placeholders only; labels stay for screen readers.

@@ -1,6 +1,6 @@
 # 03 · Sign in, sign up and the account menu
 
-Status: approved
+Status: done
 
 **Request:** "add sign in and sign up page with Clerk plugin. Build both pages from the attached designs with Clerk 's own components styled with our tokens , with email and password and continue with Google as well as Apple . Send signed out visitors to sign in on every page except pricing , check the user again inside every server action , and add an account menu at the bottom of the sidebar" (images = `prompt-assets/admuse-signin.png`, `prompt-assets/admuse-signup.png`)
 
@@ -43,12 +43,12 @@ Read: `lib/auth.ts`, `app/studio/layout.tsx`, `app/studio/actions.ts`, `componen
 ## Steps
 
 - [x] 1. Write this plan and index it. (check: file exists)
-- [ ] 2. Clerk config: phone off, dry run then apply. (check: `get_instance_config`)
-- [ ] 3. `.env`, `.env.example`, `.gitignore`, `ClerkProvider`, `proxy.ts`, `lib/auth.ts`, per-user sample seed. (check: typecheck, signed out `/studio` → `/sign-in`, `/pricing` not redirected)
-- [ ] 4. Crop the hero photos. (check: view both)
-- [ ] 5. `lib/clerk-appearance.ts`, `AuthShell`, sign-in and sign-up pages, signed out header. (check: screenshots at 1440 and 390 against the designs)
-- [ ] 6. `AccountButton` in the header and sidebar, portal fix inside the phone drawer, design-system section. (check: menu opens on desktop and in the drawer, Sign out lands on `/sign-in`)
-- [ ] 7. Lint, typecheck, build, close out. (check: all pass)
+- [x] 2. Clerk config: phone off, dry run then apply. (check: `get_instance_config`)
+- [x] 3. `.env`, `.env.example`, `.gitignore`, `ClerkProvider`, `proxy.ts`, `lib/auth.ts`, per-user sample seed. (check: typecheck, signed out `/studio` → `/sign-in`, `/pricing` not redirected)
+- [x] 4. Crop the hero photos. (check: view both)
+- [x] 5. `lib/clerk-appearance.ts`, `AuthShell`, sign-in and sign-up pages, signed out header. (check: screenshots at 1440 and 390 against the designs)
+- [x] 6. `AccountButton` in the header and sidebar, portal fix inside the phone drawer, design-system section. (check: menu opens on desktop and in the drawer, Sign out lands on `/sign-in`)
+- [x] 7. Lint, typecheck, build, close out. (check: all pass)
 
 ## Files
 
@@ -79,4 +79,18 @@ Read: `lib/auth.ts`, `app/studio/layout.tsx`, `app/studio/actions.ts`, `componen
 
 ## Result
 
+Shipped as planned: themed Clerk `<SignIn />` and `<SignUp />` on `/sign-in` and `/sign-up` (email and password, Google, Apple), `proxy.ts` gating every page but those and `/pricing`, `requireUserId()` on Clerk's `auth()`, and Clerk's `UserButton` in the header and at the bottom of the sidebar (also inside the phone drawer). Differences from the plan:
+
+- No crops: `public/sample/perfume-ad.webp` and `headphone-ad.webp` are the designs' photos without the caption card, so the pages use them and the card is plain HTML.
+- `createRouteMatcher` is deprecated in Clerk 7, so `proxy.ts` uses a small prefix check.
+- Server action requests (`next-action` header) skip the proxy gate. A proxy redirect answers the action's POST with an HTML page the client can't read, which showed the studio's error panel. `requireUserId()` in the action redirects in a way the client follows.
+- Clerk's header stays visible for later steps ("Check your email"). Only the first step's title is blanked through `localization`, because our heading covers it.
+- `UserButton` loads client only (`next/dynamic`, `ssr: false`). The static ClerkProvider made it hydrate differently on the server and the client.
+- Sign-up shows First and Last name (`showOptionalFields`), the closest Clerk has to "Full name".
+- New token `--text-title` (4rem) for the auth headings.
+
+One prompt that would have produced this in one pass: "Add Clerk sign-in and sign-up from the attached designs with themed prebuilt components (email/password, Google, Apple), gate every page but /sign-in, /sign-up and /pricing in proxy.ts while letting server action requests through to requireUserId(), and put a client-only UserButton in the header and at the bottom of the sidebar, portaled inside the phone drawer."
+
 ## What we learned
+
+The proxy is a fine gate for page navigations but the wrong place to stop server actions: its redirect becomes an unreadable response for the client, so the action itself must do the check and the redirect. Keeping the root ClerkProvider static preserves Cache Components, at the cost of rendering session-dependent Clerk UI on the client only.

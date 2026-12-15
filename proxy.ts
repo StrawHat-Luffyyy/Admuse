@@ -19,6 +19,10 @@ export default clerkMiddleware(async (auth, request) => {
     if (userId) return NextResponse.redirect(new URL("/studio", request.url));
     return;
   }
+  // Server actions skip the gate: a proxy redirect answers the action's POST
+  // with a page the client can't read. requireUserId() inside every action
+  // redirects in a way the client follows.
+  if (request.headers.has("next-action")) return;
   if (!isUnder(pathname, PUBLIC_PAGES)) await auth.protect();
 });
 

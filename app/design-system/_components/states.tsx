@@ -1,6 +1,8 @@
 import { Bell, Box, Download, Heart, House, Image as ImageIcon, Mail, Plus, SendHorizontal, Sparkles, Zap } from "lucide-react";
 import type { ReactNode } from "react";
+import { AccountButton } from "@/components/account-button";
 import { AppHeader } from "@/components/app-header";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { Avatar } from "@/components/avatar";
 import { Logo } from "@/components/logo";
 import { ActionCard } from "@/components/ui/action-card";
@@ -158,11 +160,36 @@ export function States() {
           <Labeled label="Studio active">
             <AppHeader active="studio" credits={240} account={<Avatar src={avatar} alt="Sample avatar" />} className="w-full" />
           </Labeled>
+          <Labeled label="Signed out">
+            <AppHeader className="w-full" />
+          </Labeled>
+          <Labeled label="Account menu, sidebar row (Clerk, your own account)">
+            <div className="w-72">
+              <AccountButton variant="row" />
+            </div>
+          </Labeled>
           <div className="flex flex-wrap items-center gap-8">
             <Labeled label="Logo"><Logo /></Labeled>
             <Labeled label="Mark only"><Logo markOnly /></Labeled>
           </div>
         </div>
+      </Panel>
+
+      <Panel title="Sign in and sign up">
+        <Labeled label="AuthShell, photo right (Clerk's form goes where the placeholder is)">
+          <AuthShell
+            photoSide="right"
+            eyebrow="Sign in"
+            title="Continue with AdMuse"
+            subtitle="Sign in to create, edit, and generate product ads with AI."
+            photo={{ src: "/sample/perfume-ad.webp", alt: "Lumière perfume on mint water with white lilies" }}
+            caption="Turn your products into stunning ads with AI"
+          >
+            <div className="grid h-60 place-items-center rounded-lg border-hairline border-dashed border-line/40 text-body-sm text-muted">
+              &lt;SignIn /&gt; or &lt;SignUp /&gt;
+            </div>
+          </AuthShell>
+        </Labeled>
       </Panel>
     </section>
   );

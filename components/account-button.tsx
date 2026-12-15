@@ -1,8 +1,12 @@
 "use client";
 
-import { UserButton } from "@clerk/nextjs";
+import dynamic from "next/dynamic";
 import { userButtonAppearance, userRowAppearance } from "@/lib/clerk-appearance";
 import { cn } from "@/lib/cn";
+
+// Client only: ClerkProvider is static (Cache Components), so the server can't
+// know the session and would render UserButton differently from the browser.
+const UserButton = dynamic(() => import("@clerk/nextjs").then((clerk) => clerk.UserButton), { ssr: false });
 
 type AccountButtonProps = {
   /** "avatar" for the header, "row" (avatar and name, full width) for the sidebar. */

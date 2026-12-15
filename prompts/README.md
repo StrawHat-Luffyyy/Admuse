@@ -6,4 +6,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 |---|------|--------|
 | 01 | [Design system](01-design-system.md) | done |
 | 02 | [Studio](02-studio.md) | done |
-| 03 | [Sign in, sign up and the account menu](03-auth.md) | approved |
+| 03 | [Sign in, sign up and the account menu](03-auth.md) | done |
