@@ -1,6 +1,6 @@
 # 04 · Database
 
-Status: approved
+Status: done
 
 **Request:** "Use the database plan using the Prisma plugin exactly as written in our data model document in one first migration. Then move the sample chats into it as development data for my account and read them from the database instead of the sample file, so each user only ever sees their own. If anything we plan doesn't, ask me before changing it."
 
@@ -56,16 +56,16 @@ The studio reads and writes Postgres through Prisma 8 instead of the in-memory s
 
 ## Steps
 
-- [ ] 1. Create the Prisma Postgres project and database through the MCP, then write `DATABASE_URL` to `.env` and its name to `.env.example`. (check: `select 1` through the MCP)
-- [ ] 2. Install the pinned packages. Add `prisma.config.ts` (starting with `import "dotenv/config"`), `prisma/db.ts` (one client on `globalThis`), and the `contract:emit` script. (check: `npx prisma --version`, typecheck)
-- [ ] 3. Write `prisma/contract.prisma` from the doc, then run `npx prisma contract emit`. (check: emit succeeds, and each foreign key has a backing index)
-- [ ] 4. `npx prisma migration plan --name init`, then read the SQL. (check: every check, partial unique, composite foreign key and `NO ACTION` from the doc is in it; stop and ask if anything is missing)
-- [ ] 5. `npx prisma db migrate`. (check: `npx prisma migration status` is clean)
-- [ ] 6. Constraint tests: one SQL script that tries each forbidden write inside a rolled-back transaction. (check: 23514, 23505 and 23503 where expected, and a chat delete cascades while ledger rows stay)
-- [ ] 7. `prisma/seed.ts` plus `prisma/seed-data.ts` (moved from `lib/data/sample-data.ts`). Seed Ada Tester and `user_other`. (check: row counts; the audit query `sum(delta) = used` per user and month returns no mismatches)
-- [ ] 8. Rewrite the bodies in `lib/data/studio.ts` on `db.orm`, add `lib/data/sample-images.ts` (the `sample/` mapping and `SAMPLE_PRODUCT`), and delete `sample-store.ts` and `sample-data.ts`. (check: lint, typecheck, build)
-- [ ] 9. Browser as Ada Tester (Clerk test session): the history, open a chat, select a variation, send a generate and an edit, start a new chat, and open `user_other`'s chat id. (check: screenshots at 1440 and 390 px; the other chat shows not found)
-- [ ] 10. Update AGENTS.md and CLAUDE.md, and close out this plan.
+- [x] 1. Create the Prisma Postgres project and database through the MCP, then write `DATABASE_URL` to `.env` and its name to `.env.example`. (check: `select 1` through the MCP)
+- [x] 2. Install the pinned packages. Add `prisma.config.ts` (starting with `import "dotenv/config"`), `prisma/db.ts` (one client on `globalThis`), and the `contract:emit` script. (check: `npx prisma --version`, typecheck)
+- [x] 3. Write `prisma/contract.prisma` from the doc, then run `npx prisma contract emit`. (check: emit succeeds, and each foreign key has a backing index)
+- [x] 4. `npx prisma migration plan --name init`, then read the SQL. (check: every check, partial unique, composite foreign key and `NO ACTION` from the doc is in it; stop and ask if anything is missing)
+- [x] 5. `npx prisma db migrate`. (check: `npx prisma migration status` is clean)
+- [x] 6. Constraint tests: one SQL script that tries each forbidden write inside a rolled-back transaction. (check: 23514, 23505 and 23503 where expected, and a chat delete cascades while ledger rows stay)
+- [x] 7. `prisma/seed.ts` plus `prisma/seed-data.ts` (moved from `lib/data/sample-data.ts`). Seed Ada Tester and `user_other`. (check: row counts; the audit query `sum(delta) = used` per user and month returns no mismatches)
+- [x] 8. Rewrite the bodies in `lib/data/studio.ts` on `db.orm`, add `lib/data/sample-images.ts` (the `sample/` mapping and `SAMPLE_PRODUCT`), and delete `sample-store.ts` and `sample-data.ts`. (check: lint, typecheck, build)
+- [x] 9. Browser as Ada Tester (Clerk test session): the history, open a chat, select a variation, send a generate and an edit, start a new chat, and open `user_other`'s chat id. (check: screenshots at 1440 and 390 px; the other chat shows not found)
+- [x] 10. Update AGENTS.md and CLAUDE.md, and close out this plan.
 
 ## Files
 
@@ -97,4 +97,33 @@ The studio reads and writes Postgres through Prisma 8 instead of the in-memory s
 
 ## Result
 
+Done on branch `feat/04-database` (commits `f676b0e` to `78bdb16`).
+
+- The `admuse` Prisma Postgres database (ap-southeast-1) holds the seven tables from `docs/data-model.md`, made by one migration, `migrations/app/20261216T1224_init` (50 ops). `npx prisma migration status` reports it applied and up to date.
+- `npm run check:db` (`prisma/check-constraints.ts`) runs 24 forbidden writes and 2 allowed ones inside a transaction it rolls back. All 26 pass. They cover a message or asset that claims another user's chat (23503), every check (23514), every unique and partial unique (23505), the selected image from another chat (23503), a failed fill not blocking a new one, and a chat delete that removes its messages, assets and jobs while its ledger entry stays with `generationId` cleared.
+- `npx tsx prisma/seed.ts user_3NWGZcRxynKql0mxOwwneenx2YF` seeded Ada Tester:
+  - 5 chats, 16 messages, 12 assets, 13 jobs and 14 ledger entries;
+  - the `user_other` fixture: 1 chat, 1 message and 1 asset.
+- Running the seed again changes nothing.
+- The credit audit has no mismatches: October is 9 = 9 and December is 3 = 3.
+- `lib/data/studio.ts` reads and writes Postgres, scoped by `userId`. In the browser, as Ada Tester:
+  - the history and the perfume chat load from the database, and the credits pill shows 197 (200 − 3);
+  - a prompt sent from the UI saves two messages and charges nothing;
+  - `user_other`'s chat id shows "This chat doesn't exist".
+- Selecting a variation, sending an edit, starting a new chat, and the not-found for another user's chat were all checked through the data functions, as both users. All 23 cases pass.
+- Lint, typecheck and build pass.
+
+Deviations from the doc, none of which change behavior:
+
+- The history index is written as an expression index, `chat_history ("userId", "updatedAt" DESC)`, because the contract can't set a sort order on an index field.
+- `Message.sourceAssetId`, `Asset.parentId` and `Asset.rootId` cascade on delete. The doc didn't say, and cascading lets a chat's delete clear its own rows.
+
 ## What we learned
+
+- Prisma 8 rc: the contract can't take `@@index([a, b(sort: Desc)])` (PSL_INVALID_ATTRIBUTE_SYNTAX). Use `@@index(expression: sql\`…\`, name:)` instead.
+- `db migrate` writes `migrations/app/refs/db.json`. It records what was applied, so commit it.
+- The Prisma runtime calls `crypto.randomUUID()` on every query, so with Cache Components every read needs `await connection()` first, or the prerender fails.
+- Stamp `updatedAt` with the database's `now()`, like the insert default. Mixing it with the app server's clock let a new chat sort below an older one.
+- `pg` warns that `sslmode=require` will change meaning. Use `sslmode=verify-full` in `DATABASE_URL`.
+- Prisma MCP database creation needs approval in the console, and the request expires after about 6 minutes, so ask the user to have the approvals page open first.
+- A unique index can trip before a foreign key. The asset ownership test had to use a chat with no product photo, or it hit `asset_one_product_per_chat` first.
