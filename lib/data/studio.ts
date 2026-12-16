@@ -3,6 +3,9 @@
 // null or false. Pages, actions and components use these signatures and the
 // types in lib/data/types.ts, never the tables.
 //
+// Reads call connection() first: the Prisma runtime calls crypto.randomUUID()
+// per query, which Cache Components refuses while prerendering.
+//
 // UI ids: a variation's id is its Generation id. The chat's selected asset and
 // an edit's parent are Assets, found through their generationId.
 
@@ -38,6 +41,7 @@ function productImage(product: AssetRow | undefined, title: string): ImageRef {
 }
 
 export async function listChats(userId: string): Promise<ChatSummary[]> {
+  await connection();
   const chats = await db.orm.public.Chat.where({ userId })
     .select("id", "title", "updatedAt")
     .include("assets", (assets) =>
@@ -55,6 +59,7 @@ export async function listChats(userId: string): Promise<ChatSummary[]> {
 }
 
 export async function getChat(userId: string, chatId: string): Promise<Chat | null> {
+  await connection();
   if (!isId(chatId)) return null;
 
   const chat = await db.orm.public.Chat.where({ id: chatId, userId }).first();
