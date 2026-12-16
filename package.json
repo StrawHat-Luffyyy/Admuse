@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "contract:emit": "prisma contract emit"
+    "contract:emit": "prisma contract emit",
+    "check:db": "tsx prisma/check-constraints.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "7.15.0",
