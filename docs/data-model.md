@@ -15,6 +15,8 @@ erDiagram
   User ||--o{ Chat : owns
   User ||--o{ UsagePeriod : "counts per month"
   User ||--o{ Generation : "is charged for"
+  User ||--o{ CreditEntry : "has ledger"
+  Generation |o--o{ CreditEntry : "charge and refund"
   Chat ||--o{ Message : has
   Chat ||--o{ Asset : has
   Chat |o--o| Asset : "selected"
@@ -86,6 +88,16 @@ erDiagram
     date periodStart PK
     int used
   }
+  CreditEntry {
+    uuid id PK
+    text userId FK
+    date periodStart
+    int delta
+    text reason "charge | refund | grant | adjustment"
+    uuid generationId FK "nullable"
+    text note "nullable"
+    timestamptz createdAt
+  }
 ```
 
 ## Tables
@@ -111,12 +123,12 @@ One ad project. It has one product photo and a conversation.
 | `id` | uuid, PK | |
 | `userId` | text → User | On delete cascade. |
 | `title` | text | 1 to 60 characters. It's set from the first prompt and can be renamed later. |
-| `selectedAssetId` | uuid → Asset, nullable | The image shown in the preview. On delete set null. |
+| `selectedAssetId` | uuid → Asset, nullable | The image shown in the preview. On delete no action (see below). |
 | `createdAt`, `updatedAt` | timestamptz | `updatedAt` moves with each new message. |
 
 - Unique `(id, userId)`, which child tables point at with composite foreign keys, so a child can never belong to another user's chat.
 - Index `(userId, updatedAt desc)` for the history list.
-- The selected asset must be a succeeded asset of the same chat. A composite FK `(id, selectedAssetId)` → `Asset(chatId, id)` enforces it.
+- The selected asset must be a succeeded asset of the same chat. A composite FK `(id, selectedAssetId)` → `Asset(chatId, id)` enforces it, with **on delete no action**. Set null won't work here: on a composite key it clears every referencing column, and `id` is the chat's own primary key. No action is safe because assets are never deleted one at a time (invariant 6). They only go when their chat is deleted, and the chat row is gone by the time the check runs at the end of the statement. Read the planned migration SQL to confirm the key is `NO ACTION` and not `RESTRICT`, because `RESTRICT` checks straight away and would block the chat delete.
 - **One product photo per chat, fixed for the chat's life.** A new photo means a new chat, and photos are not shared between chats.
 - **History by plan.** Free users list chats updated in the last 30 days, and Pro users (`full_history`) list every chat. Older chats are hidden, never deleted, so upgrading shows them again. This is a query filter only.
 
@@ -166,12 +178,12 @@ One row per real image in Cloudinary: the uploaded product photo, or an AI resul
 
 ### Generation
 
-Every paid AI job. It's both the job queue and the credit ledger.
+Every paid AI job. It's the job queue. The credit ledger is CreditEntry.
 
 | Column | Type | Notes |
 |---|---|---|
 | `id` | uuid, PK | The result lives at `generations/<id>`. |
-| `userId` | text → User | On delete cascade. Never cleared, because the ledger needs it. |
+| `userId` | text → User | On delete cascade. |
 | `chatId` | uuid → Chat, nullable | On delete set null. |
 | `messageId` | uuid → Message, nullable | Null for fill and upscale, which add no message. On delete set null. |
 | `slot` | int | The variation's position in its message, starting at 0. |
@@ -203,14 +215,36 @@ Generations used per user per UTC calendar month.
 
 - PK `(userId, periodStart)`. The row is created by the first charge of the month.
 - The limit is not stored. `lib/entitlements.ts` reads it from the plan when the charge happens.
+- This is the fast counter the conditional charge checks. CreditEntry explains every change to it.
+
+### CreditEntry
+
+The credit ledger. It's append-only: every change to `UsagePeriod.used` is one row here, written in the same transaction.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid, PK | |
+| `userId` | text → User | On delete cascade. |
+| `periodStart` | date | The month this entry counts against. |
+| `delta` | int | Check: not 0. Positive uses credits, negative gives them back. |
+| `reason` | text | `charge`, `refund`, `grant` or `adjustment`. |
+| `generationId` | uuid → Generation, nullable | Set for `charge` and `refund`, and empty otherwise (check). On delete set null. |
+| `note` | text, nullable | Who and why, for `grant` and `adjustment`. Required for those two (check). |
+| `createdAt` | timestamptz | |
+
+- Partial unique `(generationId, reason) where reason in ('charge','refund')`: each job is charged once and refunded at most once.
+- Index `(userId, periodStart)` for the audit and for a usage history.
+- Rows are never updated or deleted, except by the cascade when an account is deleted.
+- `grant` and `adjustment` cover what no job does: support giving generations back, promos, top-up packs, rollover. A grant is a negative delta in the current month.
 
 ## Credits
 
-1. **Charge.** One transaction inserts the user message, the assistant message and one Generation row per slot (status `queued`). It upserts the month's UsagePeriod row and runs one conditional update through `db.raw.sql`: `used = used + cost where used + cost <= limit`. If no row changes, the whole transaction rolls back.
+1. **Charge.** One transaction inserts the user message, the assistant message and one Generation row per slot (status `queued`). It upserts the month's UsagePeriod row and runs one conditional update through `db.raw.sql`: `used = used + cost where used + cost <= limit`. If no row changes, the whole transaction rolls back. Otherwise it inserts one `charge` CreditEntry per Generation, with `delta = cost`.
 2. **All or nothing.** A request that doesn't fit charges nothing. The UI says how many generations are left and offers that many instead.
-3. **Refund.** Moving a job to `failed` decrements the UsagePeriod row for that job's own `periodStart`, in the same transaction, even if the month has changed since.
-4. **Audit.** For every user and month, `sum(cost) where status <> 'failed'` must equal `used`. `npm run audit:credits` checks this.
-5. **Plan change.** Limits are read at charge time. After a downgrade, if `used` is already over the new limit, new charges are refused until the next month, and nothing goes negative.
+3. **Refund.** Moving a job to `failed` decrements the UsagePeriod row for that job's own `periodStart` and inserts a `refund` CreditEntry with `delta = -cost`, in the same transaction, even if the month has changed since.
+4. **Grant or adjustment.** An admin script changes `used` by the delta, never below 0, and inserts the CreditEntry with a `note`, in one transaction. Nothing else changes `used`.
+5. **Audit.** For every user and month, `sum(delta)` in CreditEntry must equal `used`. Also, every Generation that isn't `failed` has a charge and no refund, and every `failed` one has both. `npm run audit:credits` checks this.
+6. **Plan change.** Limits are read at charge time. After a downgrade, if `used` is already over the new limit, new charges are refused until the next month, and nothing goes negative.
 
 ## Deleting
 
@@ -219,7 +253,7 @@ Generations used per user per UTC calendar month.
 1. On every Generation row of the chat, set `prompt` to null.
 2. Delete the chat. Its messages and assets cascade, and the Generation rows have their `chatId`, `messageId` and `sourceAssetId` set to null.
 
-The Generation rows stay as the ledger, so deleting a chat never hands credits back, and the audit still adds up. After the commit, delete the chat's Cloudinary images, using the public ids collected before the transaction. This step is safe to retry.
+The Generation rows stay with their CreditEntry rows, so deleting a chat never hands credits back, and the audit still adds up. After the commit, delete the chat's Cloudinary images, using the public ids collected before the transaction. This step is safe to retry.
 
 **An account.** A signed Clerk `user.deleted` webhook starts the cleanup. It deletes the User row, which cascades to every table, and then deletes Cloudinary images by the tag `user:<userId>`. Both steps are safe to repeat, so a webhook that arrives twice does no harm. Building it adds a webhook route and `CLERK_WEBHOOK_SIGNING_SECRET` in `.env`.
 
@@ -228,8 +262,8 @@ The Generation rows stay as the ledger, so deleting a chat never hands credits b
 | # | Invariant | Where it lives |
 |---|---|---|
 | 1 | Ownership | `userId` on every table. Composite FKs to `Chat(id, userId)`. Every query in `lib/data/` filters by `userId`. |
-| 2 | Credits move only in a transaction | The UsagePeriod conditional update runs in the same transaction as the Generation inserts and the refund. |
-| 3 | Idempotency | `Generation.idempotencyKey` is unique. A repeat raises 23505 and gets back the rows that already exist. |
+| 2 | Credits move only in a transaction | The UsagePeriod conditional update and its CreditEntry insert run in the same transaction as the Generation inserts and the refund. |
+| 3 | Idempotency | `Generation.idempotencyKey` is unique. A repeat raises 23505 and gets back the rows that already exist. The CreditEntry partial unique blocks a second charge or refund for the same job. |
 | 4 | Status moves forward only | The `status` changes with `updateMany` filtered on the expected status. A failure refunds in the same transaction. |
 | 5 | No transaction across a network call | Charge, then start, then complete or fail. Cloudinary deletes run after the commit. |
 | 6 | Asset pixels are immutable | Edits insert a new Asset with `parentId` and `rootId`. Only `headline` and `Chat.selectedAssetId` change in place. |
