@@ -176,7 +176,10 @@ async function saveTurn(userId: string, chatId: string, input: SendInput): Promi
     const seq = (top ?? 0) + 1;
     await tx.orm.public.Message.create({ chatId, userId, seq, role: "user", text: input.prompt, action: input.mode, sourceAssetId });
     await tx.orm.public.Message.create({ chatId, userId, seq: seq + 1, role: "assistant", text: NOT_CONNECTED });
-    await tx.orm.public.Chat.where({ id: chatId, userId }).update({ updatedAt: new Date().toISOString() });
+    // The database's clock, like the defaults on insert, so chats sort the same way however they changed.
+    await tx.execute(
+      tx.raw.sql`UPDATE "Chat" SET "updatedAt" = now() WHERE "id" = ${chatId} AND "userId" = ${userId}`.affectedCount().build(),
+    );
     return true;
   });
 }
