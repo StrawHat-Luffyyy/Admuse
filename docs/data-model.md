@@ -93,9 +93,9 @@ erDiagram
     text userId FK
     date periodStart
     int delta
-    text reason "charge | refund | grant | adjustment"
+    text kind "charge | refund | grant | adjustment"
     uuid generationId FK "nullable"
-    text note "nullable"
+    text reason "nullable, why"
     timestamptz createdAt
   }
 ```
@@ -227,12 +227,12 @@ The credit ledger. It's append-only: every change to `UsagePeriod.used` is one r
 | `userId` | text → User | On delete cascade. |
 | `periodStart` | date | The month this entry counts against. |
 | `delta` | int | Check: not 0. Positive uses credits, negative gives them back. |
-| `reason` | text | `charge`, `refund`, `grant` or `adjustment`. |
+| `kind` | text | `charge`, `refund`, `grant` or `adjustment`. |
 | `generationId` | uuid → Generation, nullable | Set when a `charge` or `refund` is written, and empty for `grant` and `adjustment` (check). On delete set null, so the entry outlives a deleted chat's jobs. |
-| `note` | text, nullable | Who and why, for `grant` and `adjustment`. Required for those two (check). |
+| `reason` | text, nullable | Why the credits moved, in 200 characters at most. Required for every kind except `charge` (check). A refund copies its job's `error`, cut to 200 characters, so the cause survives after the job is deleted with its chat. A grant or adjustment says who made it and why. |
 | `createdAt` | timestamptz | |
 
-- Partial unique `(generationId, reason) where reason in ('charge','refund')`: each job is charged once and refunded at most once.
+- Partial unique `(generationId, kind) where kind in ('charge','refund')`: each job is charged once and refunded at most once.
 - Index `(userId, periodStart)` for the audit and for a usage history.
 - Rows are never deleted, except by the cascade when an account is deleted. The only update is the database setting `generationId` to null when its chat is deleted.
 - `grant` and `adjustment` cover what no job does: support giving generations back, promos, top-up packs, rollover. A grant is a negative delta in the current month.
@@ -241,8 +241,8 @@ The credit ledger. It's append-only: every change to `UsagePeriod.used` is one r
 
 1. **Charge.** One transaction inserts the user message, the assistant message and one Generation row per slot (status `queued`). It upserts the month's UsagePeriod row and runs one conditional update through `db.raw.sql`: `used = used + cost where used + cost <= limit`. If no row changes, the whole transaction rolls back. Otherwise it inserts one `charge` CreditEntry per Generation, with `delta = cost`.
 2. **All or nothing.** A request that doesn't fit charges nothing. The UI says how many generations are left and offers that many instead.
-3. **Refund.** Moving a job to `failed` decrements the UsagePeriod row for that job's own `periodStart` and inserts a `refund` CreditEntry with `delta = -cost`, in the same transaction, even if the month has changed since.
-4. **Grant or adjustment.** An admin script changes `used` by the delta, never below 0, and inserts the CreditEntry with a `note`, in one transaction. Nothing else changes `used`.
+3. **Refund.** Moving a job to `failed` decrements the UsagePeriod row for that job's own `periodStart` and inserts a `refund` CreditEntry with `delta = -cost` and the job's error as `reason`, in the same transaction, even if the month has changed since.
+4. **Grant or adjustment.** An admin script changes `used` by the delta, never below 0, and inserts the CreditEntry with a `reason`, in one transaction. Nothing else changes `used`.
 5. **Audit.** For every user and month, `sum(delta)` in CreditEntry must equal `used`. Also, every Generation that isn't `failed` has a charge and no refund, and every `failed` one has both. Entries whose job was deleted with its chat still count in the sum. `npm run audit:credits` checks this.
 6. **Plan change.** Limits are read at charge time. After a downgrade, if `used` is already over the new limit, new charges are refused until the next month, and nothing goes negative.
 
