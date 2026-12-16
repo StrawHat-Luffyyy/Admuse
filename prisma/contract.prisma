@@ -1,0 +1,220 @@
+// use prisma-8
+
+// The AdMuse data model. docs/data-model.md is the agreed design: change it
+// with the user first, then here, then plan a migration.
+// Expressions in @@check and where: are SQL, so they use the quoted column names.
+
+types {
+  Id      = Uuid @default(sql`gen_random_uuid()`) @onCreate(uuid(7))
+  Instant = DateTime(as: string)
+}
+
+enum MessageRole {
+  @@type("pg/text@1")
+  user      = "user"
+  assistant = "assistant"
+}
+
+enum MessageAction {
+  @@type("pg/text@1")
+  generate   = "generate"
+  edit       = "edit"
+  background = "background"
+  remove     = "remove"
+}
+
+enum AssetKind {
+  @@type("pg/text@1")
+  product   = "product"
+  variation = "variation"
+  fill      = "fill"
+  upscale   = "upscale"
+}
+
+enum GenerationAction {
+  @@type("pg/text@1")
+  generate   = "generate"
+  edit       = "edit"
+  background = "background"
+  remove     = "remove"
+  fill       = "fill"
+  upscale    = "upscale"
+}
+
+enum GenerationStatus {
+  @@type("pg/text@1")
+  queued    = "queued"
+  running   = "running"
+  succeeded = "succeeded"
+  failed    = "failed"
+}
+
+enum CreditKind {
+  @@type("pg/text@1")
+  charge     = "charge"
+  refund     = "refund"
+  grant      = "grant"
+  adjustment = "adjustment"
+}
+
+/// Only a target for foreign keys. Clerk owns email, name and plan.
+model User {
+  id        String  @id
+  createdAt Instant @default(now())
+
+  chats         Chat[]
+  generations   Generation[]
+  usagePeriods  UsagePeriod[]
+  creditEntries CreditEntry[]
+}
+
+model Chat {
+  id              Id      @id
+  userId          String
+  title           String
+  selectedAssetId Uuid?
+  createdAt       Instant @default(now())
+  updatedAt       Instant @default(now())
+
+  user          User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // NoAction, not SetNull: set null on a composite key would clear "id" too.
+  // Safe because an asset is only ever deleted together with its chat.
+  selectedAsset Asset? @relation("SelectedAsset", fields: [id, selectedAssetId], references: [chatId, id], onDelete: NoAction)
+
+  messages    Message[]
+  assets      Asset[]      @relation("ChatAssets")
+  generations Generation[]
+
+  @@unique([id, userId])
+  @@index(expression: sql`"userId", "updatedAt" DESC`, name: "chat_history")
+  @@check(expression: sql`char_length("title") BETWEEN 1 AND 60`, name: "chat_title_length")
+}
+
+model Message {
+  id            Id             @id
+  chatId        Uuid
+  userId        String
+  seq           Int
+  role          MessageRole
+  text          String
+  action        MessageAction?
+  sourceAssetId Uuid?
+  createdAt     Instant        @default(now())
+
+  chat        Chat   @relation(fields: [chatId, userId], references: [id, userId], onDelete: Cascade)
+  sourceAsset Asset? @relation("MessageSource", fields: [sourceAssetId], references: [id], onDelete: Cascade)
+
+  generations Generation[]
+
+  @@unique([chatId, seq])
+  @@check(expression: sql`"seq" > 0`, name: "message_seq_positive")
+  @@check(expression: sql`("role" = 'user' AND "action" IS NOT NULL AND char_length("text") <= 500) OR ("role" = 'assistant' AND "action" IS NULL AND "sourceAssetId" IS NULL)`, name: "message_role_fields")
+  @@check(expression: sql`COALESCE("action" IN ('edit', 'background', 'remove'), false) = ("sourceAssetId" IS NOT NULL)`, name: "message_source_asset")
+}
+
+model Asset {
+  id           Id        @id
+  chatId       Uuid
+  userId       String
+  kind         AssetKind
+  parentId     Uuid?
+  rootId       Uuid?
+  generationId Uuid?     @unique
+  publicId     String    @unique
+  width        Int
+  height       Int
+  format       String
+  headline     String?
+  createdAt    Instant   @default(now())
+
+  chat       Chat        @relation("ChatAssets", fields: [chatId, userId], references: [id, userId], onDelete: Cascade)
+  parent     Asset?      @relation("AssetParent", fields: [parentId], references: [id], onDelete: Cascade)
+  root       Asset?      @relation("AssetRoot", fields: [rootId], references: [id], onDelete: Cascade)
+  generation Generation? @relation("GenerationResult", fields: [generationId], references: [id], onDelete: Cascade)
+
+  children        Asset[]      @relation("AssetParent")
+  versions        Asset[]      @relation("AssetRoot")
+  selectedBy      Chat[]       @relation("SelectedAsset")
+  sourceOfMessage Message[]    @relation("MessageSource")
+  sourceOfJobs    Generation[] @relation("GenerationSource")
+
+  @@unique([chatId, id])
+  @@index([chatId], unique: true, where: sql`"kind" = 'product'`, name: "asset_one_product_per_chat")
+  @@index([rootId])
+  @@check(expression: sql`("kind" = 'product' AND "parentId" IS NULL AND "rootId" IS NULL AND "generationId" IS NULL) OR ("kind" <> 'product' AND "parentId" IS NOT NULL AND "rootId" IS NOT NULL AND "generationId" IS NOT NULL)`, name: "asset_lineage")
+  @@check(expression: sql`"headline" IS NULL OR char_length("headline") <= 80`, name: "asset_headline_length")
+  @@check(expression: sql`"width" > 0 AND "height" > 0`, name: "asset_size_positive")
+}
+
+/// The job queue. The credit ledger is CreditEntry.
+model Generation {
+  id             Id               @id
+  userId         String
+  chatId         Uuid
+  messageId      Uuid?
+  slot           Int
+  action         GenerationAction
+  sourceAssetId  Uuid
+  prompt         String?
+  cost           Int
+  periodStart    Date
+  status         GenerationStatus
+  idempotencyKey String           @unique
+  providerTaskId String?
+  error          String?
+  deadlineAt     Instant
+  createdAt      Instant          @default(now())
+  startedAt      Instant?
+  finishedAt     Instant?
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chat        Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  message     Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  sourceAsset Asset    @relation("GenerationSource", fields: [sourceAssetId], references: [id], onDelete: Cascade)
+
+  result        Asset?        @relation("GenerationResult")
+  creditEntries CreditEntry[]
+
+  @@index([sourceAssetId, action], unique: true, where: sql`"action" IN ('fill', 'upscale') AND "status" <> 'failed'`, name: "generation_one_live_fill_or_upscale")
+  @@index([status, deadlineAt])
+  @@index([messageId, slot])
+  @@check(expression: sql`"cost" > 0`, name: "generation_cost_positive")
+  @@check(expression: sql`"slot" >= 0`, name: "generation_slot_not_negative")
+  @@check(expression: sql`("action" IN ('fill', 'upscale')) = ("messageId" IS NULL)`, name: "generation_message_by_action")
+  @@check(expression: sql`EXTRACT(DAY FROM "periodStart") = 1`, name: "generation_period_month_start")
+}
+
+model UsagePeriod {
+  userId      String
+  periodStart Date
+  used        Int
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, periodStart])
+  @@check(expression: sql`"used" >= 0`, name: "usage_used_not_negative")
+  @@check(expression: sql`EXTRACT(DAY FROM "periodStart") = 1`, name: "usage_period_month_start")
+}
+
+/// The credit ledger. Append-only: every change to UsagePeriod.used is one row.
+model CreditEntry {
+  id           Id         @id
+  userId       String
+  periodStart  Date
+  delta        Int
+  kind         CreditKind
+  generationId Uuid?
+  reason       String?
+  createdAt    Instant    @default(now())
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  generation Generation? @relation(fields: [generationId], references: [id], onDelete: SetNull)
+
+  @@index([generationId, kind], unique: true, where: sql`"kind" IN ('charge', 'refund')`, name: "credit_one_charge_and_refund_per_job")
+  @@index([userId, periodStart])
+  @@check(expression: sql`"delta" <> 0`, name: "credit_delta_not_zero")
+  @@check(expression: sql`"kind" IN ('charge', 'refund') OR "generationId" IS NULL`, name: "credit_job_only_for_job_kinds")
+  @@check(expression: sql`"kind" = 'charge' OR "reason" IS NOT NULL`, name: "credit_reason_required")
+  @@check(expression: sql`"reason" IS NULL OR char_length("reason") <= 200`, name: "credit_reason_length")
+  @@check(expression: sql`EXTRACT(DAY FROM "periodStart") = 1`, name: "credit_period_month_start")
+}

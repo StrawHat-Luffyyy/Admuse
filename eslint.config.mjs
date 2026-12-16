@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Emitted by `prisma contract emit` and `migration plan`. Never edited by hand.
+    "prisma/contract.d.ts",
+    "migrations/**",
   ]),
 ]);
 
