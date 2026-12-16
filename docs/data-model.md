@@ -66,7 +66,7 @@ erDiagram
   Generation {
     uuid id PK
     text userId FK
-    uuid chatId FK "nullable"
+    uuid chatId FK
     uuid messageId FK "nullable"
     int slot
     text action
@@ -161,7 +161,7 @@ One row per real image in Cloudinary: the uploaded product photo, or an AI resul
 | `kind` | text | `product`, `variation`, `fill` or `upscale`. |
 | `parentId` | uuid → Asset, nullable | The image this one was made from. |
 | `rootId` | uuid → Asset, nullable | The variation that started this chain. A variation from Generate is its own root. |
-| `generationId` | uuid → Generation, nullable, unique | The job that made it. |
+| `generationId` | uuid → Generation, nullable, unique | The job that made it. On delete cascade (both go together when their chat is deleted). |
 | `publicId` | text, unique | `generations/<generationId>` for results, or the upload's public id, which the server chose. |
 | `width`, `height` | int | |
 | `format` | text | |
@@ -184,12 +184,12 @@ Every paid AI job. It's the job queue. The credit ledger is CreditEntry.
 |---|---|---|
 | `id` | uuid, PK | The result lives at `generations/<id>`. |
 | `userId` | text → User | On delete cascade. |
-| `chatId` | uuid → Chat, nullable | On delete set null. |
-| `messageId` | uuid → Message, nullable | Null for fill and upscale, which add no message. On delete set null. |
+| `chatId` | uuid → Chat | On delete cascade. Fill and upscale jobs have a chat too. |
+| `messageId` | uuid → Message, nullable | Null for fill and upscale, which add no message. On delete cascade. |
 | `slot` | int | The variation's position in its message, starting at 0. |
 | `action` | text | `generate`, `edit`, `background`, `remove`, `fill` or `upscale`. |
-| `sourceAssetId` | uuid → Asset, nullable | The input image: the product for Generate, otherwise the image being changed. On delete set null. |
-| `prompt` | text, nullable | A copy of what was sent to the provider. It's wiped when the chat is deleted. |
+| `sourceAssetId` | uuid → Asset | The input image: the product for Generate, otherwise the image being changed. On delete cascade. |
+| `prompt` | text, nullable | A copy of what was sent to the provider. Null for fill and upscale. |
 | `cost` | int | Check: `cost > 0`. |
 | `periodStart` | date | The UTC month this job was charged to. |
 | `status` | text | `queued`, `running`, `succeeded` or `failed`. |
@@ -228,13 +228,13 @@ The credit ledger. It's append-only: every change to `UsagePeriod.used` is one r
 | `periodStart` | date | The month this entry counts against. |
 | `delta` | int | Check: not 0. Positive uses credits, negative gives them back. |
 | `reason` | text | `charge`, `refund`, `grant` or `adjustment`. |
-| `generationId` | uuid → Generation, nullable | Set for `charge` and `refund`, and empty otherwise (check). On delete set null. |
+| `generationId` | uuid → Generation, nullable | Set when a `charge` or `refund` is written, and empty for `grant` and `adjustment` (check). On delete set null, so the entry outlives a deleted chat's jobs. |
 | `note` | text, nullable | Who and why, for `grant` and `adjustment`. Required for those two (check). |
 | `createdAt` | timestamptz | |
 
 - Partial unique `(generationId, reason) where reason in ('charge','refund')`: each job is charged once and refunded at most once.
 - Index `(userId, periodStart)` for the audit and for a usage history.
-- Rows are never updated or deleted, except by the cascade when an account is deleted.
+- Rows are never deleted, except by the cascade when an account is deleted. The only update is the database setting `generationId` to null when its chat is deleted.
 - `grant` and `adjustment` cover what no job does: support giving generations back, promos, top-up packs, rollover. A grant is a negative delta in the current month.
 
 ## Credits
@@ -243,17 +243,17 @@ The credit ledger. It's append-only: every change to `UsagePeriod.used` is one r
 2. **All or nothing.** A request that doesn't fit charges nothing. The UI says how many generations are left and offers that many instead.
 3. **Refund.** Moving a job to `failed` decrements the UsagePeriod row for that job's own `periodStart` and inserts a `refund` CreditEntry with `delta = -cost`, in the same transaction, even if the month has changed since.
 4. **Grant or adjustment.** An admin script changes `used` by the delta, never below 0, and inserts the CreditEntry with a `note`, in one transaction. Nothing else changes `used`.
-5. **Audit.** For every user and month, `sum(delta)` in CreditEntry must equal `used`. Also, every Generation that isn't `failed` has a charge and no refund, and every `failed` one has both. `npm run audit:credits` checks this.
+5. **Audit.** For every user and month, `sum(delta)` in CreditEntry must equal `used`. Also, every Generation that isn't `failed` has a charge and no refund, and every `failed` one has both. Entries whose job was deleted with its chat still count in the sum. `npm run audit:credits` checks this.
 6. **Plan change.** Limits are read at charge time. After a downgrade, if `used` is already over the new limit, new charges are refused until the next month, and nothing goes negative.
 
 ## Deleting
 
 **A chat.** Deleting is refused while any of the chat's jobs are `queued` or `running`. Otherwise one transaction runs:
 
-1. On every Generation row of the chat, set `prompt` to null.
-2. Delete the chat. Its messages and assets cascade, and the Generation rows have their `chatId`, `messageId` and `sourceAssetId` set to null.
+1. Collect the public ids of the chat's assets.
+2. Delete the chat. Its messages, assets and Generation rows cascade, prompts included. Their CreditEntry rows stay, with `generationId` set to null.
 
-The Generation rows stay with their CreditEntry rows, so deleting a chat never hands credits back, and the audit still adds up. After the commit, delete the chat's Cloudinary images, using the public ids collected before the transaction. This step is safe to retry.
+The ledger keeps every charge and refund, so deleting a chat never hands credits back, and the audit still adds up. Nothing the user wrote is left behind. After the commit, delete the chat's Cloudinary images, using the public ids from step 1. This step is safe to retry.
 
 **An account.** A signed Clerk `user.deleted` webhook starts the cleanup. It deletes the User row, which cascades to every table, and then deletes Cloudinary images by the tag `user:<userId>`. Both steps are safe to repeat, so a webhook that arrives twice does no harm. Building it adds a webhook route and `CLERK_WEBHOOK_SIGNING_SECRET` in `.env`.
 
