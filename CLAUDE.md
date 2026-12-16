@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state (update as plans land)
 
-- Done: plan 01, the design system (tokens, `components/ui/`, `Logo`, `AppHeader`, and the dev-only `/design-system`), plan 02, the studio (`/studio`, `/studio/[chatId]`, `components/studio/`, `lib/data/` over sample data, `app/studio/actions.ts`), and plan 03, Clerk auth (`/sign-in`, `/sign-up`, `proxy.ts`, `lib/clerk-appearance.ts`, `AccountButton`). There is no `prisma/` or `docs/` yet. Those paths in AGENTS.md are the agreed target layout.
+- Done: plan 01, the design system (tokens, `components/ui/`, `Logo`, `AppHeader`, and the dev-only `/design-system`), plan 02, the studio (`/studio`, `/studio/[chatId]`, `components/studio/`, `lib/data/` over sample data, `app/studio/actions.ts`), and plan 03, Clerk auth (`/sign-in`, `/sign-up`, `proxy.ts`, `lib/clerk-appearance.ts`, `AccountButton`). The data model is agreed in `docs/data-model.md` (design session, 2026-12-16), and the database plan builds from it. There is no `prisma/` yet. That path in AGENTS.md is the agreed target layout.
 - `requireUserId()` reads Clerk's `auth()` and redirects to `/sign-in`. The studio layout stays static, so it runs first in each async part inside its own `<Suspense>`, not in the layout itself. The sample store gives each new Clerk user id its own copy of the seed.
 - Clerk app: the "Muse" dev instance (`app_3NSWbzSbhOjslqGj0FDk5ptzCQo`), phone turned off. Keys live in `.env`. Test users use a `+clerk_test` email and code 424242; `admuse-tester+clerk_test@example.com` (Ada Tester) exists.
 - `zod` 4.6.7 and `@clerk/nextjs` 7.15.0 are installed (pinned).
