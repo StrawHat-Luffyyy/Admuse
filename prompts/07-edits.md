@@ -166,7 +166,7 @@ Built as planned on `feat/07-edits`. No migration and no new dependency.
 | Background | 13 to 15 s | about 0.23 plan credits |
 | Remove | 7 to 9 s | about 0.05 plan credits |
 
-- **Edit costs 8, not 7,** because the product photo goes along as a second reference. Whether to keep it is the user's call.
+- **Edit costs 8, not 7,** because the product photo goes along as a second reference. The user chose to keep it.
 - **Spent:** 1 Edit, 2 Background and 3 Remove runs. Image credits went from 30 to 38 of 50.
 - **Real pass as Ada Tester:** Edit made version 2 from the original. Remove made version 3 from version 2, and going back to the original while it ran kept the original selected. Background then made version 4 from the original. All are `authenticated` and tagged, with the right parent and root, and their unsigned URLs answer 404 and 401.
 - **Failed edit:** an edit in a chat whose product photo is missing failed at no cost, with Try again.
