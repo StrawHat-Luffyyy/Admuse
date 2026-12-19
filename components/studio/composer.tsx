@@ -11,6 +11,8 @@ type ComposerProps = {
   mode: string;
   /** Turns the + into a "choose a photo" button. Hidden when not given. */
   onAttach?: () => void;
+  /** Controls the field, so a failed send keeps the text. */
+  prompt?: string;
   onPromptChange?: (value: string) => void;
   disabled?: boolean;
   /** False keeps the field usable but blocks sending (and Enter). */
@@ -25,13 +27,14 @@ type ComposerProps = {
  * The prompt field with + and send. Lives inside the caller's <form>, so the
  * action row's buttons below submit the same form.
  */
-export function Composer({ placeholder, mode, onAttach, onPromptChange, disabled, canSend = true, error, inputRef, above }: ComposerProps) {
+export function Composer({ placeholder, mode, onAttach, prompt, onPromptChange, disabled, canSend = true, error, inputRef, above }: ComposerProps) {
   return (
     <div className="grid gap-2">
       {above}
       <Input
         ref={inputRef}
         name="prompt"
+        value={prompt}
         shape="pill"
         placeholder={placeholder}
         aria-label="Prompt"

@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "contract:emit": "prisma contract emit",
-    "check:db": "tsx prisma/check-constraints.ts"
+    "check:db": "tsx prisma/check-constraints.ts",
+    "check:uploads": "tsx --conditions=react-server scripts/check-uploads.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "7.15.0",
@@ -20,6 +21,7 @@
     "@prisma/orm-toolchain": "8.0.0-rc.28",
     "@types/pg": "8.23.1",
     "class-variance-authority": "0.7.1",
+    "cloudinary": "2.12.0",
     "clsx": "2.1.1",
     "dotenv": "18.0.10",
     "lucide-react": "1.91.0",

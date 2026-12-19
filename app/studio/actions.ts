@@ -4,12 +4,14 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUserId } from "@/lib/auth";
+import { findUpload, signUpload } from "@/lib/cloudinary/uploads";
 import { createChat, selectVariation, sendMessage } from "@/lib/data/studio";
 
 // Server actions are public endpoints: every one checks the user first, then
 // validates every argument (bound ones too), then scopes by userId.
 
 import type { ActionState } from "@/lib/action-state";
+import type { SignedUpload } from "@/lib/upload";
 
 const prompt = z.string().trim().min(1, "Describe the ad first.").max(500, "Keep it under 500 characters.");
 const id = z.string().min(1).max(100);
@@ -18,12 +20,33 @@ function firstError(error: z.ZodError): ActionState {
   return { error: error.issues[0]?.message ?? "Something is wrong with that request." };
 }
 
+/** Where the browser may send one product photo: a new private place in the caller's folder. */
+export async function signUploadAction(): Promise<SignedUpload | Required<ActionState>> {
+  const userId = await requireUserId();
+  try {
+    return signUpload(userId);
+  } catch {
+    return { error: "Uploads aren't available right now." };
+  }
+}
+
+const newChatInput = z.object({ prompt, uploadId: z.uuid("Add a product photo first.") });
+
 export async function createChatAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const userId = await requireUserId();
-  const parsed = z.object({ prompt }).safeParse({ prompt: formData.get("prompt") });
+  const parsed = newChatInput.safeParse({ prompt: formData.get("prompt"), uploadId: formData.get("uploadId") });
   if (!parsed.success) return firstError(parsed.error);
 
-  const chatId = await createChat(userId, parsed.data);
+  let photo;
+  try {
+    photo = await findUpload(userId, parsed.data.uploadId);
+  } catch {
+    return { error: "Couldn't check your photo. Try again." };
+  }
+  // Not yours and not found look the same.
+  if (!photo) return { error: "We couldn't find that photo. Add it again." };
+
+  const chatId = await createChat(userId, { prompt: parsed.data.prompt, photo });
   refresh();
   redirect(`/studio/${chatId}`);
 }

@@ -12,11 +12,16 @@ type ImageTileProps = {
   className?: string;
 };
 
+// Signed for one size, and private: the optimizer would keep its own public copy.
+function isSigned(src: ImageTileProps["src"]): boolean {
+  return typeof src === "string" && src.startsWith("https://res.cloudinary.com/");
+}
+
 /** A rounded photo that fills its box. Give it a size or aspect with className. */
 export function ImageTile({ src, alt, sizes = "200px", priority, unoptimized, className }: ImageTileProps) {
   return (
     <div className={cn("relative overflow-hidden rounded-md bg-subtle", className)}>
-      <Image src={src} alt={alt} fill sizes={sizes} priority={priority} unoptimized={unoptimized} className="object-cover" />
+      <Image src={src} alt={alt} fill sizes={sizes} priority={priority} unoptimized={unoptimized ?? isSigned(src)} className="object-cover" />
     </div>
   );
 }

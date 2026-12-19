@@ -4,20 +4,25 @@ import { Crop, Pencil, Plus, Sparkles, Zap } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Composer } from "@/components/studio/composer";
 import { MessageBubble } from "@/components/studio/message-bubble";
-import { ProductUpload, uploadProblem } from "@/components/studio/product-upload";
+import { ProductUpload, uploadProblem, type UploadStatus } from "@/components/studio/product-upload";
+import { uploadPhoto } from "@/components/studio/upload-photo";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import type { ActionState } from "@/lib/action-state";
+import type { SignUpload } from "@/lib/upload";
 
 type NewChatFormProps = {
   create: (prev: ActionState, formData: FormData) => Promise<ActionState>;
+  signUpload: SignUpload;
   maxVariations: number;
 };
 
 /** The empty studio: a product photo and a prompt start a chat. */
-export function NewChatForm({ create, maxVariations }: NewChatFormProps) {
+export function NewChatForm({ create, signUpload, maxVariations }: NewChatFormProps) {
   const [state, action, pending] = useActionState(create, {});
-  const [photo, setPhoto] = useState<{ url: string; name: string } | null>(null);
+  const [photo, setPhoto] = useState<{ url: string; file: File } | null>(null);
+  const [upload, setUpload] = useState<{ status: UploadStatus; uploadId?: string } | null>(null);
+  const uploading = useRef<AbortController>(null);
   const [photoError, setPhotoError] = useState<string>();
   const [prompt, setPrompt] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -27,13 +32,38 @@ export function NewChatForm({ create, maxVariations }: NewChatFormProps) {
     if (photo) URL.revokeObjectURL(photo.url);
   }, [photo]);
 
-  function pick(file: File) {
-    const problem = uploadProblem(file);
-    setPhotoError(problem ?? undefined);
-    if (!problem) setPhoto({ url: URL.createObjectURL(file), name: file.name });
+  // Leaving the page cancels an upload that is still running.
+  useEffect(() => () => uploading.current?.abort(), []);
+
+  async function send(file: File) {
+    uploading.current?.abort();
+    const controller = new AbortController();
+    uploading.current = controller;
+    setPhotoError(undefined);
+    setUpload({ status: "uploading" });
+    try {
+      const uploadId = await uploadPhoto(file, signUpload, controller.signal);
+      // A newer photo replaced this one while it was on its way.
+      if (!controller.signal.aborted) setUpload({ status: "ready", uploadId });
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setUpload({ status: "failed" });
+      setPhotoError(error instanceof Error ? error.message : "The upload didn't finish. Try again.");
+    }
   }
 
-  const ready = photo !== null && prompt.trim().length > 0;
+  function pick(file: File) {
+    const problem = uploadProblem(file);
+    if (problem) {
+      setPhotoError(problem);
+      return;
+    }
+    setPhoto({ url: URL.createObjectURL(file), file });
+    void send(file);
+  }
+
+  const uploaded = upload?.status === "ready";
+  const ready = uploaded && prompt.trim().length > 0;
 
   return (
     <>
@@ -48,7 +78,9 @@ export function NewChatForm({ create, maxVariations }: NewChatFormProps) {
         >
           <ProductUpload
             previewUrl={photo?.url ?? null}
-            fileName={photo?.name}
+            fileName={photo?.file.name}
+            status={upload?.status}
+            onRetry={photo ? () => void send(photo.file) : undefined}
             error={photoError}
             onPick={pick}
             inputRef={fileRef}
@@ -62,10 +94,12 @@ export function NewChatForm({ create, maxVariations }: NewChatFormProps) {
         action={action}
         className="sticky bottom-0 -mx-3 grid shrink-0 gap-3 bg-cream px-3 pt-3 pb-3 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pb-0"
       >
+        {upload?.uploadId && <input type="hidden" name="uploadId" value={upload.uploadId} />}
         <Composer
           mode="generate"
           placeholder="Describe your ad…"
           onAttach={() => fileRef.current?.click()}
+          prompt={prompt}
           onPromptChange={setPrompt}
           disabled={pending}
           canSend={ready}
@@ -87,7 +121,7 @@ export function NewChatForm({ create, maxVariations }: NewChatFormProps) {
         </div>
         {!ready && (
           <p className="text-caption text-muted">
-            {photo ? "Now describe the ad." : "Add a product photo to start."}
+            {!photo ? "Add a product photo to start." : uploaded ? "Now describe the ad." : upload?.status === "failed" ? "Your photo didn't upload." : "Uploading your photo…"}
           </p>
         )}
       </form>
