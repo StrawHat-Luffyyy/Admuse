@@ -100,7 +100,7 @@ The studio reads and writes Postgres through Prisma 8 instead of the in-memory s
 Done on branch `feat/04-database` (commits `f676b0e` to `78bdb16`).
 
 - The `admuse` Prisma Postgres database (ap-southeast-1) holds the seven tables from `docs/data-model.md`, made by one migration, `migrations/app/20261216T1224_init` (50 ops). `npx prisma migration status` reports it applied and up to date.
-- `npm run check:db` (`prisma/check-constraints.ts`) runs 24 forbidden writes and 2 allowed ones inside a transaction it rolls back. All 26 pass. They cover a message or asset that claims another user's chat (23503), every check (23514), every unique and partial unique (23505), the selected image from another chat (23503), a failed fill not blocking a new one, and a chat delete that removes its messages, assets and jobs while its ledger entry stays with `generationId` cleared.
+- `npm run check:db` (`prisma/check-constraints.ts`) runs 24 forbidden writes and 2 allowed ones inside a transaction it rolls back. All 26 pass. They cover a message or asset that claims another user's chat (23503), 13 of the 24 checks (23514), message order, the idempotency key and the three partial uniques (23505), the selected image from another chat (23503), a failed fill not blocking a new one, and a chat delete that removes its messages, assets and jobs while its ledger entry stays with `generationId` cleared.
 - `npx tsx prisma/seed.ts user_3NWGZcRxynKql0mxOwwneenx2YF` seeded Ada Tester:
   - 5 chats, 16 messages, 12 assets, 13 jobs and 14 ledger entries;
   - the `user_other` fixture: 1 chat, 1 message and 1 asset.
@@ -110,8 +110,10 @@ Done on branch `feat/04-database` (commits `f676b0e` to `78bdb16`).
   - the history and the perfume chat load from the database, and the credits pill shows 197 (200 − 3);
   - a prompt sent from the UI saves two messages and charges nothing;
   - `user_other`'s chat id shows "This chat doesn't exist".
-- Selecting a variation, sending an edit, starting a new chat, and the not-found for another user's chat were all checked through the data functions, as both users. All 23 cases pass.
+- Selecting a variation, sending an edit, starting a new chat, and the not-found for another user's chat were all checked through the data functions, as both users. All 22 cases pass. Usage needs a request, so it was checked in the browser (the 197 pill) instead.
 - Lint, typecheck and build pass.
+
+Not tested by a forbidden write, only confirmed in the migration: `message_seq_positive`, `asset_size_positive`, `generation_slot_not_negative`, `usage_period_month_start`, `credit_reason_length`, `credit_period_month_start`, and five of the six enum checks.
 
 Deviations from the doc, none of which change behavior:
 
