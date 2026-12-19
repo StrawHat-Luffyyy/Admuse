@@ -21,3 +21,15 @@ export function signedImageUrl(publicId: string, maxSize: number): string {
     transformation: [{ width: maxSize, height: maxSize, crop: "limit" }, { quality: "auto", fetch_format: "auto" }],
   });
 }
+
+/** A signed URL for the stored file itself. Only for Cloudinary to read back, never for the browser. */
+export function originalImageUrl(publicId: string): string {
+  return cloudinary.url(publicId, {
+    ...credentials(),
+    secure: true,
+    type: "authenticated",
+    sign_url: true,
+    force_version: false,
+    urlAnalytics: false,
+  });
+}

@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
+import { ACTIONS } from "@/lib/actions";
 import { requireUserId } from "@/lib/auth";
 import { findUpload, signUpload } from "@/lib/cloudinary/uploads";
 import { retryJob } from "@/lib/data/generations";
@@ -56,8 +57,11 @@ export async function createChatAction(_prev: ActionState, formData: FormData): 
   redirect(`/studio/${chatId}`);
 }
 
-// Editing an ad isn't built yet, so "generate" is the only mode.
-const sendInput = z.object({ chatId: id, prompt, submitId: z.uuid(), mode: z.literal("generate") });
+const sendBase = { chatId: id, prompt, submitId: z.uuid() };
+const sendInput = z.discriminatedUnion("action", [
+  z.object({ ...sendBase, action: z.literal("generate") }),
+  z.object({ ...sendBase, action: z.enum(["edit", "background", "remove"]), sourceId: z.uuid("Pick an ad to edit first.") }),
+]);
 
 export async function sendMessageAction(chatId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const userId = await requireUserId();
@@ -65,12 +69,16 @@ export async function sendMessageAction(chatId: string, _prev: ActionState, form
     chatId,
     prompt: formData.get("prompt"),
     submitId: formData.get("submitId"),
-    mode: formData.get("mode"),
+    action: formData.get("mode"),
+    sourceId: formData.get("sourceId") ?? undefined,
   });
   if (!parsed.success) return firstError(parsed.error);
+  const { chatId: toChat, ...input } = parsed.data;
+  if (!ACTIONS[input.action].prompt(input.prompt, 0)) return { error: "Describe it in words, like \"the cup\"." };
 
-  const saved = await sendMessage(userId, parsed.data.chatId, { prompt: parsed.data.prompt, submitId: parsed.data.submitId });
+  const saved = await sendMessage(userId, toChat, input);
   if (saved === "missing") return { error: "That chat isn't available." };
+  if (saved === "no-source") return { error: "That ad isn't available." };
   if (saved === "no-photo") return { error: "This sample chat has no photo of yours. Start a new chat with your own." };
   after(() => runJobs(userId, saved.jobIds));
   refresh();

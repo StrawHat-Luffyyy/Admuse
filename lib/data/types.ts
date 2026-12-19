@@ -2,9 +2,10 @@
 // else from lib/data, so the data source behind lib/data/studio.ts can change
 // (sample store today, Prisma later) without touching a component.
 
+import type { PillAction } from "@/lib/actions";
 import type { AspectRatio } from "@/lib/aspect";
 
-export type { AspectRatio };
+export type { AspectRatio, PillAction };
 
 export type ImageRef = {
   src: string;
@@ -27,8 +28,17 @@ export type Variation = {
   downloads?: Record<AspectRatio, string>;
   /** A short reason, shown when the variation failed. */
   error?: string;
-  /** The variation an edit started from. */
-  parentId?: string;
+  /** Where this ad sits among the versions of one ad. Set once it succeeded. */
+  version?: Version;
+};
+
+/** The original ad is number 1. Every edit adds the next number, whichever version it was made from. */
+export type Version = {
+  /** The original's variation id, the same for all its versions. */
+  rootId: string;
+  number: number;
+  /** The number of the version this was made from. Not set on the original. */
+  from?: number;
 };
 
 export type MessageRole = "user" | "assistant";
@@ -39,6 +49,10 @@ export type Message = {
   text: string;
   /** ISO 8601. */
   createdAt: string;
+  /** What a user message asked for. */
+  action?: PillAction;
+  /** The variation an edit started from. */
+  sourceId?: string;
   /** Empty for user messages. */
   variations: Variation[];
 };

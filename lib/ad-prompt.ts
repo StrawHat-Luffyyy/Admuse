@@ -17,3 +17,14 @@ export function adPrompt(brief: string, slot: number): string {
     `Brief: ${brief}`,
   ].join("\n");
 }
+
+/** An edit of one ad. [1] is the ad and [2] is the product photo, so the product can't drift over many edits. */
+export function editPrompt(request: string): string {
+  return [
+    "Edit the product advertisement photo in [1]. Change only what the request asks for.",
+    "Keep the rest of [1] as it is: composition, camera angle, lighting, colors and background.",
+    "[2] is the original product photo. Keep the product's shape, proportions, colors, label and printed text exactly as they are there.",
+    "Don't add other text, logos or watermarks unless the request asks for them.",
+    `Request: ${request}`,
+  ].join("\n");
+}

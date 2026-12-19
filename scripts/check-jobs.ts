@@ -7,9 +7,10 @@
 
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
+import { plainWords, thingToRemove } from "@/lib/actions/effect-text";
 import { resultPublicId } from "@/lib/cloudinary/generate";
 import { claimJob, completeJob, failJob, replyStatus, retryJob } from "@/lib/data/generations";
-import { createChat, sendMessage } from "@/lib/data/studio";
+import { createChat, selectVariation, sendMessage } from "@/lib/data/studio";
 import { runJobs, settleJobs } from "@/lib/jobs/run";
 import { db } from "@/prisma/db";
 
@@ -43,15 +44,15 @@ async function submits() {
   const [one, two] = await Promise.all([createChat(userA, input), createChat(userA, input)]);
   check("the same new chat sent twice at once is one chat with two jobs", one.chatId === two.chatId && one.jobIds.length + two.jobIds.length === 2);
 
-  const turn = { prompt: "Again", submitId: randomUUID() };
+  const turn = { action: "generate" as const, prompt: "Again", submitId: randomUUID() };
   const sends = await Promise.all([sendMessage(userA, one.chatId, turn), sendMessage(userA, one.chatId, turn)]);
   const jobs = sends.flatMap((send) => (typeof send === "string" ? [] : send.jobIds));
   const messages = await db.orm.public.Message.where({ chatId: one.chatId }).all();
   check("the same prompt sent twice at once is one turn with two jobs", jobs.length === 2 && messages.length === 4, { jobs: jobs.length, messages: messages.length });
 
-  const different = await Promise.all([1, 2].map((n) => sendMessage(userA, one.chatId, { prompt: `Different ${n}`, submitId: randomUUID() })));
+  const different = await Promise.all([1, 2].map((n) => sendMessage(userA, one.chatId, { action: "generate", prompt: `Different ${n}`, submitId: randomUUID() })));
   check("two different prompts sent at once are both saved", different.every((send) => typeof send !== "string" && send.jobIds.length === 2));
-  check("another user can't send to the chat", (await sendMessage(userB, one.chatId, { prompt: "x", submitId: randomUUID() })) === "missing");
+  check("another user can't send to the chat", (await sendMessage(userB, one.chatId, { action: "generate", prompt: "x", submitId: randomUUID() })) === "missing");
 }
 
 async function races() {
@@ -114,11 +115,101 @@ async function refusals() {
   check("a start Cloudinary can't accept fails with a plain reason", after.every((j) => j?.status === "failed" && j.providerTaskId === null), after.map((j) => j?.error));
 }
 
+type EditAction = "edit" | "background" | "remove";
+const asset = (generationId: string) => db.orm.public.Asset.where({ generationId }).first();
+const selected = async (chatId: string) => (await db.orm.public.Chat.where({ id: chatId }).first())!.selectedAssetId;
+
+/** Saves an edit and returns its job id, or why it was refused. */
+async function edit(chatId: string, sourceId: string, options: { user?: string; action?: EditAction; submitId?: string } = {}) {
+  const { user = userA, action = "edit", submitId = randomUUID() } = options;
+  const saved = await sendMessage(user, chatId, { action, prompt: "Warmer light", submitId, sourceId });
+  return typeof saved === "string" ? saved : saved.jobIds[0];
+}
+
+async function finish(id: string) {
+  await claimJob(userA, id);
+  await completeJob(userA, id, image(id));
+  return (await asset(id))!;
+}
+
+async function chatWithAd() {
+  const { chatId, jobIds } = await createChat(userA, newChatInput());
+  return { chatId, unfinished: jobIds[1]!, original: await finish(jobIds[0]!) };
+}
+
+async function versions() {
+  const { chatId, original } = await chatWithAd();
+  const first = original.generationId!;
+  // Two edits of the original at once, then an edit of an edit.
+  const [a, b] = (await Promise.all([edit(chatId, first), edit(chatId, first, { action: "background" })])) as [string, string];
+  const left = await finish(a);
+  check("a finished edit is selected when its source still was", (await selected(chatId)) === left.id);
+  const right = await finish(b);
+  check("a second edit doesn't take over the selection", (await selected(chatId)) === left.id);
+  const deep = await finish((await edit(chatId, a, { action: "remove" })) as string);
+  check("two edits of one version are both its children", left.parentId === original.id && right.parentId === original.id);
+  check("an edit of an edit links to that edit, in the same family", deep.parentId === left.id && [left, right, deep].every((v) => v.rootId === original.id));
+  check("the original is unchanged", JSON.stringify(await asset(first)) === JSON.stringify(original));
+
+  check("the user can go back to the original", (await selectVariation(userA, chatId, first)) && (await selected(chatId)) === original.id);
+  const late = (await edit(chatId, first)) as string;
+  await selectVariation(userA, chatId, b);
+  const fromOld = await finish(late);
+  check("a new edit of an old version starts from that version", fromOld.parentId === original.id);
+  check("an edit that finishes after the user moved on leaves their choice", (await selected(chatId)) === right.id);
+  const all = await db.orm.public.Asset.where({ chatId, kind: "variation" }).all();
+  check("every version is kept", all.length === 5, all.length);
+}
+
+async function editGuards() {
+  const [mine, other] = await Promise.all([chatWithAd(), chatWithAd()]);
+  const source = mine.original.generationId!;
+  const before = await db.orm.public.Message.where({ chatId: mine.chatId }).all();
+  const refused = await Promise.all([
+    edit(mine.chatId, source, { user: userB }),
+    edit(mine.chatId, other.original.generationId!),
+    edit(mine.chatId, mine.unfinished),
+    edit(mine.chatId, randomUUID()),
+    edit(mine.chatId, "not-an-id"),
+  ]);
+  const after = await db.orm.public.Message.where({ chatId: mine.chatId }).all();
+  check("edits of someone else's, another chat's, an unfinished or an unknown ad are refused", refused.join() === "missing,no-source,no-source,no-source,no-source", refused);
+  check("a refused edit saves nothing", after.length === before.length);
+
+  const submitId = randomUUID();
+  const sends = await Promise.all([edit(mine.chatId, source, { submitId }), edit(mine.chatId, source, { submitId })]);
+  const ids = sends.filter((id) => id !== undefined);
+  check("the same edit sent twice at once is one job", ids.length === 1);
+
+  // The source isn't in Cloudinary, so both engines are refused before they cost anything.
+  const background = (await edit(mine.chatId, source, { action: "background" })) as string;
+  await runJobs(userA, [ids[0]!, background]);
+  const failed = await Promise.all([job(ids[0]!), job(background)]);
+  check("both engines fail a source Cloudinary can't read, with a reason", failed.every((j) => j?.status === "failed" && j.providerTaskId === null), failed.map((j) => j?.error));
+  const retries = await Promise.all([retryJob(userA, mine.chatId, background), retryJob(userA, mine.chatId, background)]);
+  const queued = retries.filter((r) => typeof r === "object");
+  const again = await job(queued[0]!.queued);
+  check("a retried edit keeps its action, source and text, once", queued.length === 1 && again?.action === "background" && again.sourceAssetId === mine.original.id && again.prompt === failed[1]!.prompt);
+}
+
+function effectText() {
+  const hostile = [
+    "a beach/l_authenticated:admuse:users:x/fl_layer_apply",
+    "sea;seed_1),e_blur:2000",
+    "$(secret) %2Fl_x \\ | ! & = ? # @ < > \" ` { } [ ] * + ~ ^ . _\n\r\t\u0000\u202e",
+    "a⁄b／c：d；e，f",
+  ];
+  check("effect text keeps no command characters", hostile.every((text) => /^[\p{L}\p{M}\p{N}' -]*$/u.test(plainWords(text))), hostile.map(plainWords));
+  check("ordinary words survive", plainWords("a café, at dawn – très chic!") === "a café at dawn très chic");
+  check("Remove sends the thing, not the command", thingToRemove("Please remove the cup.") === "the cup" && thingToRemove("erase") === "" && thingToRemove("the removed lid") === "the removed lid");
+}
+
 async function main() {
+  effectText();
   try {
     await db.execute(db.raw.sql`INSERT INTO "User" ("id") VALUES (${userB})`.affectedCount().build());
     // Independent chats, so the parts run side by side.
-    const parts = await Promise.allSettled([submits(), races(), crashes(), refusals()]);
+    const parts = await Promise.allSettled([submits(), races(), crashes(), refusals(), versions(), editGuards()]);
     for (const part of parts) if (part.status === "rejected") check("a part stopped early", false, String(part.reason));
   } finally {
     for (const user of [userA, userB]) {
