@@ -39,6 +39,7 @@ npm run check:uploads                  # prove Cloudinary refuses unsigned acces
 npm run setup:cloudinary               # create or fix the results upload preset
 npm run check:provider -- --yes        # one real, paid image; add --action=background or remove for an effect; without --yes it only explains
 npm run check:jobs                     # prove double sends, retries, races and crashes are safe, on the database (free)
+powershell -ExecutionPolicy Bypass -File scripts/context-usage.ps1   # how full the latest Claude Code session is (free; -Live keeps watching)
 npm run check:credits                  # prove double clicks, retries and races never overcharge, on the database (added with billing)
 npm run sweep                          # resolve stuck jobs (added with failure handling)
 npm run audit:credits                  # check the credit invariant (added with failure handling)
@@ -152,6 +153,7 @@ Whatever enters a session is paid for again on every later call, so keep it smal
 - **Docs.** Send large lookups (Prisma docs search, Cloudinary's `get-tx-reference`, wide exploration) to a subagent that returns only the answer and its source. Check exact signatures in the package source yourself.
 - **Output.** Show the summary line of a passing check, and a failure in full.
 - **Screenshots.** Use half scale while iterating, and full size for the final comparison.
+- **Measuring.** Don't run `/context` in a session that is doing work: on desktop 2.1.353 its output (about 52,000 tokens here) goes to the model with the next prompt and stays. Run `scripts/context-usage.ps1` in a separate terminal instead.
 - **Compaction.** Compact after a committed step, never in the middle of one. The `PreCompact` hook in `.claude/settings.json` says what the summary must keep.
 
 ## How we build features
