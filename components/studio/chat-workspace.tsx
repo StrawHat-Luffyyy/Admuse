@@ -25,8 +25,8 @@ type ChatWorkspaceProps = {
   select: (variationId: string) => Promise<ActionState>;
 };
 
-// Tiles keep one size: up to 3 across, 4 across when a reply has 4 (2 on phones).
-const STRIP_COLS = ["grid-cols-3", "grid-cols-3", "grid-cols-3", "grid-cols-3", "grid-cols-2 sm:grid-cols-4"];
+// Tiles keep one size: up to 3 across, 4 across when a reply has 4. Phones show 2, except for a reply with 3.
+const STRIP_COLS = ["grid-cols-3", "grid-cols-2 sm:grid-cols-3", "grid-cols-2 sm:grid-cols-3", "grid-cols-3", "grid-cols-2 sm:grid-cols-4"];
 
 function isDesktop() {
   return window.matchMedia("(min-width: 64rem)").matches;

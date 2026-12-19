@@ -1,6 +1,6 @@
 # 06 · Generate real ads
 
-Status: approved
+Status: done
 
 **Request, word for word:** "Generate real ads with Cloudinary image generation using the Cloudinary plugin. Which model we can use, that also you can configure. Whenever the user sends a prompt in a new chat or in one they already have, make two variations from that chat's product photo. Save each one as its own private image in Cloudinary, and show each one in the chat as it goes from waiting to generating to done or failed, with a way to retry the failed ones."
 
@@ -78,7 +78,7 @@ Two Cloudinary images per prompt, one per retry. **Test budget: 4 real images** 
 - [x] 6. `lib/jobs/run.ts`: run and settle. `npm run check:jobs` proves the races on the database without starting any generation.
 - [x] 7. `app/studio/actions.ts`: start jobs in `after()`, retry by job id, refuse edits. `maxDuration = 150` on both studio pages. Add the status route.
 - [x] 8. UI: polling hook, per-tile retry (also on the large preview), submit id, Edit off, and corrected copy ("up to 4 variations", "Starts as soon as generation is connected", "Credit refunded", "20 to 40 seconds" if measured differently).
-- [ ] 9. Verify, close out, and propose AGENTS.md and CLAUDE.md edits for your OK.
+- [x] 9. Verify, close out, and propose AGENTS.md and CLAUDE.md edits for your OK.
 
 ## Files
 
@@ -110,3 +110,28 @@ Two Cloudinary images per prompt, one per retry. **Test budget: 4 real images** 
 - A private photo as the model's input hasn't been tried with `asset_id`. If Cloudinary refuses it, the fallback is a signed URL to the photo.
 - No per-user limit exists until billing. Keep sign-ups closed until then.
 - Cloudinary doesn't say whether failed images are billed. The script's usage numbers may show it.
+
+## Result
+
+Built as planned on `feat/06-generate`.
+
+- **Model measured:** `gpt-image-2.6-flare-edit` takes 18 to 19 seconds and uses 7 Cloudinary credits per 1024 px image, so one prompt costs 14.
+- **Spent:** 4 real images, 28 credits. The account went from 2 to an expected 30 of 50 free credits this month.
+- **Real run as Ada Tester:** a new chat made two ads, across a page reload. Both are `authenticated` with the user's tag; their unsigned URLs answer 404 (`upload`) and 401 (`authenticated`).
+- **Retry:** pressing Enter twice on Try again made one new job and one image, in the same tile.
+- **Abandoned jobs:** two jobs that were queued but never run failed after 132 seconds in an open chat, with a reason and Try again. This stood in for the planned dev server restart, because the server on port 3000 was already running and wasn't this session's to stop.
+- **Refused starts:** a second prompt in an existing chat whose photo was missing saved two jobs, and both failed within 3 seconds at no cost.
+- **Sample chats:** refused with a message, the typed prompt stays, and nothing is saved.
+- `check:provider` (9 checks) and `check:jobs` (21 checks) pass, as do `check:db`, `check:uploads`, lint, types and build. The API secret isn't in the browser bundle.
+
+Differences from the plan:
+- The composer in a chat now keeps its text when a send fails. The submit id needs that: sending the same text again reuses the id.
+- On phones, replies with two ads use two wider tiles, because Try again wrapped in the narrow ones.
+
+Not tested: a start that times out with an unknown outcome, Cloudinary's monthly quota running out, a task that Cloudinary itself reports as failed, and the other models in the list.
+
+## What we learned
+
+- A job that lives in a database row, with a result at a fixed address, can be finished by anyone. The background worker is then only the fast path, not the only one.
+- Deriving the retry's key from the failed job makes a double click harmless without any help from the browser.
+- Polling for a status and refreshing the server's render keeps one source of truth, so there is no second copy of the chat in the browser to merge.
