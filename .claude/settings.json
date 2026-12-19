@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Always keep in the summary: the plan number and file, finished and remaining steps, decisions with their reasons, approaches that failed and why, uncommitted files, check results with any failures, questions waiting on the user, and real generations and Cloudinary credits spent. Leave out file contents and command output that can be read again.'",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

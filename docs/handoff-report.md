@@ -1,0 +1,151 @@
+# AdMuse handoff report
+
+Updated 2026-12-19. It is for a chat that has not seen this project. A fresh session needs only the first block, then the active plan.
+
+## Next session
+
+Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
+
+- **Branch:** `feat/07-edits`, not pushed, no pull request. App code last changed in `57910af`. `main` is at `e17eb81`, without plan 07.
+- **Active plan:** none. Plans 01 to 07 are done.
+- **Uncommitted work:** none.
+- **Next step:** push `feat/07-edits`, open its pull request and merge it.
+- **Then, suggested:** plan 08, billing and limits, because it closes the spending risk and its tables already exist. It would add Clerk Billing plans (Free 10 ads a month, Pro 200), `lib/entitlements.ts`, charging in the transaction that queues the jobs, refunds when a job fails, the pricing page and `check:credits`. The user has not chosen the next plan.
+- **Open decisions for plan 08:** the agreed limits are 2 variations per prompt on Free and 4 on Pro, but the app makes 2 for everyone. Ads and edits made since plan 06 were never charged, so decide how the audit treats them.
+- **Failed approaches:** none open. Past ones are in the gotchas in `AGENTS.md` and in each plan's Result.
+- **Checks not yet run:** see "Never tested" under Checks.
+- **Budget:** 12 Cloudinary image credits are left this month. One Edit takes 8, and a new prompt takes 14.
+
+## Summary
+
+AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
+
+**Working today:** sign in, upload a product photo, send a prompt, get two real ads from Cloudinary, retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. Plans 01 to 06 are merged. Plan 07 (edits) is built and committed.
+
+**Not built yet:** billing and limits, headlines, real crops and downloads per size, the pricing and profile pages, and a landing page.
+
+**Biggest risk:** generation costs real money and nothing limits it yet. Keep sign-ups closed until billing exists.
+
+## Where things are
+
+- Repository: https://github.com/StrawHat-Luffyyy/Admuse
+- Local folder: `D:\Projects\Admuse\muse`. The parent `D:\Projects\Admuse` is not a git repository.
+- Pull requests #1 to #8 are merged.
+
+If you can open the repository, these hold the detail:
+
+1. `AGENTS.md`: the rules, design invariants, known gotchas and workflow. It is the source of truth.
+2. `CLAUDE.md`: the current state and test accounts.
+3. `docs/data-model.md`: the agreed database design. Read it before touching data.
+4. `prompts/01` to `prompts/07`: one plan per feature. For a finished one, read from `## Result`.
+
+## Stack
+
+| Area | Choice |
+|---|---|
+| App | Next.js 16.5.1 (App Router, Cache Components on), React 19.3.1, TypeScript |
+| Styling | Tailwind 4.3.3, cva, `cn()`, lucide-react icons, Space Grotesk and Inter |
+| Sign-in | Clerk (`@clerk/nextjs` 7.15.0), dev instance "Muse" |
+| Database | Prisma Postgres, Prisma 8 release candidate (CLI rc.43, `@prisma/orm-*` rc.28) |
+| Images | Cloudinary (SDK 2.12.0) for storage, delivery and generation |
+| Validation | zod 4.6.7 |
+
+Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, and queries go through `db.orm`.
+
+## What was built
+
+| Plan | Result | Pull request |
+|---|---|---|
+| 01 Design system | Tokens in `app/globals.css`, components in `components/ui/`, and a `/design-system` page that returns 404 in production | #1 |
+| 02 Studio | `/studio` and `/studio/[chatId]`: chat list, conversation, preview, four image states, phone layout | #2, #3 |
+| 03 Sign-in | `/sign-in`, `/sign-up`, `proxy.ts`, account menu. Email and password, Google, Apple | #4 |
+| Data model | Design session that agreed seven tables | #5 |
+| 04 Database | One `init` migration. The studio reads and writes Postgres | #6 |
+| 05 Uploads | Private product photos, uploaded straight from the browser | #7 |
+| 06 Real ads | Two ads per prompt, live status, retry | #8 |
+| 07 Edits | Edit, Background and Remove on the selected ad, with linked versions | Not opened |
+
+## How it works
+
+**Access.** `proxy.ts` sends signed-out visitors to `/sign-in`, except on `/sign-in`, `/sign-up` and `/pricing`. The real check is `requireUserId()`, which runs in every studio page, action and route. Every data function filters by `userId`, and someone else's chat looks the same as a missing one.
+
+**Data.** The tables are User, Chat, Message, Asset, Generation, UsagePeriod and CreditEntry. Components never touch the database: they get typed props, and queries live in `lib/data/`.
+
+**Upload.** The server picks a private path and signs it, and the browser sends the file straight to Cloudinary. When the user presses Generate, the server asks Cloudinary whether the file really is that user's photo before saving anything.
+
+**Generation.**
+
+1. One transaction saves both messages and two `queued` Generation rows.
+2. After the response is sent, `lib/jobs/run.ts` claims each job and starts it in Cloudinary once. It never sends a start twice, because that could pay twice.
+3. It checks every 2 seconds. A finished image is made private and saved as an Asset at `generations/<generationId>`.
+4. The open chat polls a status route every 2 seconds and refreshes when something changes.
+5. If the server dies, the status route settles the job after its 120-second deadline, the next time that chat is open.
+
+**Edits.** Pressing Edit, Background or Remove changes what the prompt field does, and nothing is made until the user sends. Each edit is one job in the same queue and makes one image. `lib/actions/` maps each pill to its cost and what Cloudinary is sent.
+
+| Pill | Engine | Measured time | Cloudinary cost |
+|---|---|---|---|
+| Edit | The image model, with the ad and the product photo as references | 26 s (one run) | 8 image credits |
+| Background | The `gen_background_replace` effect (beta) | 13 to 15 s | about 0.23 plan credits |
+| Remove | The `gen_remove` effect | 7 to 9 s | about 0.05 plan credits |
+
+Image credits and plan credits are separate monthly quotas. Effect results are stored private from the start. User text for an effect is reduced to plain words in `lib/actions/effect-text.ts`, because characters such as `/` and `,` are commands there.
+
+**Versions.** An edit is a new Asset with `parentId` (the version it came from) and `rootId` (the original ad). Nothing is overwritten. Going back only changes `Chat.selectedAssetId`. A finished edit is selected only if its source is still selected. The strip under the preview lists the versions.
+
+**Model.** The default is `gpt-image-2.6-flare-edit`. `IMAGE_MODEL` can switch to another model listed in `lib/cloudinary/image-models.ts`; the others have not been tested. The default was measured at 18 to 19 seconds and 7 image credits per ad, so 14 per prompt.
+
+## Not finished
+
+| Item | Current behavior |
+|---|---|
+| Billing and limits | Nothing is charged. The limit is fixed at 200 for everyone, and new ads and edits do not move the credits counter. `lib/entitlements.ts` and `lib/plans.ts` do not exist |
+| Headline, 16:9 fill, upscale | Not built |
+| Resize and Download | Resize only changes the preview. Every size downloads the same uncropped image |
+| `/pricing` | In the header and open to visitors, but there is no page |
+| Profile page | Design only |
+| Home page `/` | Still the Next.js starter page |
+| Deleting or renaming chats, deleting accounts | Designed in `docs/data-model.md`, not built |
+| Scheduled cleanup (`npm run sweep`) | Not built. A stuck job waits until its chat is opened |
+| Credit audit (`npm run audit:credits`, `check:credits`) | Not built |
+
+Designs for pricing and profile are in `prompt-assets/`.
+
+## Risks
+
+- **Uncapped spending.** Any signed-in user with their own photo can generate and edit without limit.
+- **Little Cloudinary quota left.** 38 of 50 free monthly image credits are used. The remaining 12 cover one Edit, but not a new prompt, which needs 14. Background and Remove use the plan quota instead, which is almost unused (under 1 of 25 credits).
+- **Uncharged jobs already exist.** The agreed audit expects a charge for every Generation that did not fail. Ads and edits made since plan 06 have none, so the billing plan must decide how to treat them.
+- **Remove can't tell when it finds nothing.** Cloudinary returns the same picture and reports success, so the user gets an identical version. Detecting it needs an image library.
+- **Background can keep small props.** One coffee bean stayed in a test.
+- **Signed image links do not expire.** Anyone given one can open that image until it is deleted.
+- **Brief public window.** Cloudinary stores each result of the image model (Generate and Edit) as public at an unguessable address until the app makes it private. One that arrives after its deadline could stay public, because there is no cleanup yet.
+- **Shared Cloudinary account.** Other projects use it, so do not rely on or change account-wide settings.
+- **Prisma 8 is a release candidate.** Keep the versions pinned.
+
+## Checks
+
+Run on 2026-12-19 during plan 07, all passing: `lint`, `typecheck`, `build`, `check:db` (26 checks), `check:jobs` (39), `check:uploads` (21), and `prisma migration status` (up to date). None were run again for this report.
+
+`check:provider -- --yes` makes one paid image. Add `--action=background` or `--action=remove` to test an effect. Both effects passed in plan 07. The Generate version last passed in plan 06, and the script has changed since.
+
+Plan 07 was also tried in the browser as the test user, at 1440 and 390 px, with one real edit of each kind.
+
+Never tested: a generation start or an effect that times out with an unknown outcome, pressing Try again on a failed edit in the browser (`check:jobs` covers its logic), Cloudinary's content check blurring an effect's result, the Cloudinary quota running out, a task Cloudinary itself reports as failed, and photos over 25 megapixels. There is no test runner; the `check:*` scripts are the tests.
+
+## Running it
+
+```powershell
+npm install
+npm run dev
+```
+
+It needs a `.env` with the names listed in `.env.example`. Never paste its values into a chat. New accounts start with no chats. To add sample chats, run `npx tsx prisma/seed.ts <clerkUserId>`. Sample chats cannot generate or edit ads, because their images are not in Cloudinary.
+
+## How to work on this project
+
+- Anything bigger than a small fix gets a plan in `prompts/NN-name.md`, and no app code is written until the user approves it. It is then built in a fresh session by default.
+- Ask before adding a dependency, changing the schema, deleting data, deploying, or going over a plan's generation budget.
+- Build UI from the existing tokens and components. Check it at 1440 px and 390 px.
+- Never edit an applied migration.
+- Use the installed package docs, especially for Next.js 16, Prisma 8 and Clerk 7.

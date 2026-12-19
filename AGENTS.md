@@ -23,10 +23,10 @@ This file is the project's memory and holds every decision that is still true. E
 ## Commands
 
 ```bash
-nvm use                                # Node 24 (.nvmrc), because Prisma 8 wants Node 22.18, 24.11 or 26
+nvm use 24                             # Node 24 (there is no .nvmrc yet), because Prisma 8 wants Node 22.18, 24.11 or 26
 npm run dev                            # starts the app on localhost port 3000
 npm run lint
-npm run typecheck                      # tsc --noEmit (add the script if missing)
+npm run typecheck                      # tsc --noEmit
 npm run build
 npx prisma contract emit               # after any change to the contract
 npx prisma migration plan --name <what>   # plan a migration from the contract, then commit it
@@ -50,8 +50,8 @@ Never assume a version. Read `package.json` and `npm ls`, then the docs for thos
 
 - **Next.js.** Use the bundled docs in `node_modules/next/dist/docs/`. Next.js 16 uses `proxy.ts`, not `middleware.ts`.
 - **Clerk.** Use the Clerk skills (`clerk`, `clerk-setup`, `clerk-nextjs-patterns`, `clerk-billing`) and the Clerk MCP.
-- **Cloudinary.** Use the Cloudinary plugin's MCP servers and skills (`cloudinary-docs`, `cloudinary-transformations`, `cloudinary-upload`, `cloudinary-next`). For Image Generation read the API reference at https://cloudinary.com/documentation/image_generation_api_reference
-- **Prisma and Postgres.** Prisma ORM 8, which is a release candidate. Pin one exact version, because Prisma promises no compatibility between release candidates. Never write version 7 code from memory (`PrismaClient`, `schema.prisma`, `prisma migrate`). Use the Prisma 8 docs, the `prisma-orm-setup` skill, the Prisma MCP, and the PostgreSQL docs for constraints, transactions and locking.
+- **Cloudinary.** Use the Cloudinary MCP, and find docs pages through https://cloudinary.com/documentation/llms.txt. If the `cloudinary-docs`, `cloudinary-transformations`, `cloudinary-upload` and `cloudinary-next` skills are installed, use them too. For Image Generation read the API reference at https://cloudinary.com/documentation/image_generation_api_reference
+- **Prisma and Postgres.** Prisma ORM 8, which is a release candidate. Pin one exact version, because Prisma promises no compatibility between release candidates. Never write version 7 code from memory (`PrismaClient`, `schema.prisma`, `prisma migrate`). Use the Prisma 8 docs, the skill that ships with the package (`node_modules/@prisma/orm-postgres/skills/prisma-8/SKILL.md`), the Prisma MCP, and the PostgreSQL docs for constraints, transactions and locking.
 - **Browser.** Use the browser pane for screenshots, at 1440 px and 390 px.
 - When a skill and the installed package disagree, trust the package source.
 
@@ -142,6 +142,18 @@ Designs arrive as images attached to the prompt. Pages match them in layout, spa
 - **notFound() and status.** With Cache Components, `notFound()` inside `<Suspense>` runs after the shell is sent, so the page keeps HTTP 200 and gets `noindex`. Prove ownership by what is sent, not by the status code; a real 404 needs the check before the shell (in `proxy.ts`).
 - **Stale dev CSS.** Turbopack's dev cache can serve an old `globals.css`. Delete `.next/dev` and restart `npm run dev`.
 
+## Context
+
+Whatever enters a session is paid for again on every later call, so keep it small.
+
+- **Start.** Read the `Next session` block in `docs/handoff-report.md`, then the active plan. Read the rest of the report only when you need it.
+- **Finished plans.** Read from `## Result` to the end. Read the earlier sections only when you need the reason for a decision.
+- **Code.** Search first, then read the lines you need. Don't print several whole files in one command.
+- **Docs.** Send large lookups (Prisma docs search, Cloudinary's `get-tx-reference`, wide exploration) to a subagent that returns only the answer and its source. Check exact signatures in the package source yourself.
+- **Output.** Show the summary line of a passing check, and a failure in full.
+- **Screenshots.** Use half scale while iterating, and full size for the final comparison.
+- **Compaction.** Compact after a committed step, never in the middle of one. The `PreCompact` hook in `.claude/settings.json` says what the summary must keep.
+
 ## How we build features
 
 **Design session** ("plan with me", "walk me through", "interview me"). No code. Start from zero and go step by step, first what the app remembers, then the tables, then one at a time. Ask one or two simple questions per turn, each with a recommended answer and its trade off. Save the hard questions for last, and push back when an answer breaks an invariant. Finish with a summary to approve, then write the document and add a line here pointing at it.
@@ -152,11 +164,13 @@ Designs arrive as images attached to the prompt. Pages match them in layout, spa
 
 1. **Understand.** Load every skill the request names and any that fits. Study attached designs, the code involved and the docs for every API.
 2. **Ask.** If scope, behavior, data shape or cost is unclear, ask in the question panel. Pick sensible defaults for the rest and list them.
-3. **Plan.** Copy `prompts/TEMPLATE.md` to `prompts/NN-feature-name.md` and fill it in, including the Design section. Set its status to `review` and index it. The plan must be self contained, so a fresh session can build from this file plus the plan.
-4. **Stop for approval.** Write no app code until the user approves. Summarize in five lines and ask with three options, "Approve and build now", "Approve, I'll build in a fresh session" and "Change something".
+3. **Plan.** Use plan mode for complex, high risk or architectural work, which means anything that touches an invariant, the schema, auth, paid jobs or several parts of the app. For smaller work, write the plan file directly and leave out the template sections that don't apply, because plan mode puts the whole plan in the context several times. Either way, copy `prompts/TEMPLATE.md` to `prompts/NN-feature-name.md` and fill it in, including the Design section for anything that needed plan mode. Set its status to `review` and index it. The plan must be self contained, so a fresh session can build from this file plus the plan.
+4. **Stop for approval.** Write no app code until the user approves. Summarize in five lines and ask with three options, "Approve, I'll build in a fresh session" (the default, recommended first), "Approve and build now" and "Change something". For a fresh session, set the status to `approved`, hand off as below, and give the user the prompt to start it with, "build plan NN".
 5. **Build** step by step ("build plan NN" starts here). Tick and commit each step as its check passes. If a step needs something the plan didn't approve, stop and ask.
 6. **Verify** with evidence. Run every check in the plan's Verification section and show the output.
-7. **Close out.** Write `## Result` and `## What we learned`, set the status to `done`, and update the index. Propose edits to this file, with one line and its reason for each lasting choice the plan made. Rewrite or delete stale lines, and keep it under 170 lines. Ask before saving.
+7. **Close out.** Write `## Result` and `## What we learned`, set the status to `done`, and update the index. Propose edits to this file, with one line and its reason for each lasting choice the plan made. Rewrite or delete stale lines. The target is under 170 lines; the file is over it until the gotchas move to path scoped rules, so add a line only when it earns its place. Ask before saving. Then hand off as below.
+
+**Handing off.** Progress lives in the repo, because a new session can't see this chat. When a plan is approved for a fresh session, when a plan closes, when work stops partway, or when the user asks for a handoff (including `/handoff`, whose default temp folder is not used here), rewrite the `Next session` block in `docs/handoff-report.md` and commit it. Replace the block instead of adding to it, keep it near 15 lines, and link to plans instead of repeating them. Correct any other line of the report that the work made wrong.
 
 ## Reporting
 
