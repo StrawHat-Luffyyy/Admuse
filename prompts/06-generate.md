@@ -116,13 +116,13 @@ Two Cloudinary images per prompt, one per retry. **Test budget: 4 real images** 
 Built as planned on `feat/06-generate`.
 
 - **Model measured:** `gpt-image-2.6-flare-edit` takes 18 to 19 seconds and uses 7 Cloudinary credits per 1024 px image, so one prompt costs 14.
-- **Spent:** 4 real images, 28 credits. The account went from 2 to an expected 30 of 50 free credits this month.
+- **Spent:** 4 real images, 28 credits. The account went from 2 to 30 of 50 free credits this month.
 - **Real run as Ada Tester:** a new chat made two ads, across a page reload. Both are `authenticated` with the user's tag; their unsigned URLs answer 404 (`upload`) and 401 (`authenticated`).
 - **Retry:** pressing Enter twice on Try again made one new job and one image, in the same tile.
 - **Abandoned jobs:** two jobs that were queued but never run failed after 132 seconds in an open chat, with a reason and Try again. This stood in for the planned dev server restart, because the server on port 3000 was already running and wasn't this session's to stop.
 - **Refused starts:** a second prompt in an existing chat whose photo was missing saved two jobs, and both failed within 3 seconds at no cost.
 - **Sample chats:** refused with a message, the typed prompt stays, and nothing is saved.
-- `check:provider` (9 checks) and `check:jobs` (21 checks) pass, as do `check:db`, `check:uploads`, lint, types and build. The API secret isn't in the browser bundle.
+- `check:provider` (8 checks) and `check:jobs` (22 checks) pass, as do `check:db`, `check:uploads`, lint, types and build. The API secret isn't in the browser bundle.
 
 Differences from the plan:
 - The composer in a chat now keeps its text when a send fails. The submit id needs that: sending the same text again reuses the id.
