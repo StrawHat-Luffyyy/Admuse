@@ -2,10 +2,13 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { requireUserId } from "@/lib/auth";
 import { findUpload, signUpload } from "@/lib/cloudinary/uploads";
+import { retryJob } from "@/lib/data/generations";
 import { createChat, selectVariation, sendMessage } from "@/lib/data/studio";
+import { runJobs } from "@/lib/jobs/run";
 
 // Server actions are public endpoints: every one checks the user first, then
 // validates every argument (bound ones too), then scopes by userId.
@@ -46,41 +49,43 @@ export async function createChatAction(_prev: ActionState, formData: FormData): 
   // Not yours and not found look the same.
   if (!photo) return { error: "We couldn't find that photo. Add it again." };
 
-  const chatId = await createChat(userId, { prompt: parsed.data.prompt, photo });
+  // One photo starts one chat, so its upload id also names this submit.
+  const { chatId, jobIds } = await createChat(userId, { prompt: parsed.data.prompt, photo, submitId: parsed.data.uploadId });
+  after(() => runJobs(userId, jobIds));
   refresh();
   redirect(`/studio/${chatId}`);
 }
 
-const sendInput = z.discriminatedUnion("mode", [
-  z.object({ chatId: id, prompt, mode: z.literal("generate") }),
-  z.object({ chatId: id, prompt, mode: z.literal("edit"), parentId: id }),
-]);
+// Editing an ad isn't built yet, so "generate" is the only mode.
+const sendInput = z.object({ chatId: id, prompt, submitId: z.uuid(), mode: z.literal("generate") });
 
 export async function sendMessageAction(chatId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const userId = await requireUserId();
   const parsed = sendInput.safeParse({
     chatId,
     prompt: formData.get("prompt"),
+    submitId: formData.get("submitId"),
     mode: formData.get("mode"),
-    parentId: formData.get("parentId") ?? undefined,
   });
   if (!parsed.success) return firstError(parsed.error);
 
-  const { chatId: validId, ...input } = parsed.data;
-  const saved = await sendMessage(userId, validId, input);
-  if (!saved) return { error: "That chat or ad isn't available." };
+  const saved = await sendMessage(userId, parsed.data.chatId, { prompt: parsed.data.prompt, submitId: parsed.data.submitId });
+  if (saved === "missing") return { error: "That chat isn't available." };
+  if (saved === "no-photo") return { error: "This sample chat has no photo of yours. Start a new chat with your own." };
+  after(() => runJobs(userId, saved.jobIds));
   refresh();
   return {};
 }
 
-/** Sends a failed message's prompt again, as a new message. */
-export async function retryAction(chatId: string, text: string): Promise<ActionState> {
+/** Makes one failed ad again, in its place. Pressing it twice starts one job. */
+export async function retryAction(chatId: string, variationId: string): Promise<ActionState> {
   const userId = await requireUserId();
-  const parsed = z.object({ chatId: id, prompt }).safeParse({ chatId, prompt: text });
-  if (!parsed.success) return firstError(parsed.error);
+  const parsed = z.object({ chatId: z.uuid(), variationId: z.uuid() }).safeParse({ chatId, variationId });
+  if (!parsed.success) return { error: "That ad can't be tried again." };
 
-  const saved = await sendMessage(userId, parsed.data.chatId, { prompt: parsed.data.prompt, mode: "generate" });
-  if (!saved) return { error: "That chat isn't available." };
+  const retried = await retryJob(userId, parsed.data.chatId, parsed.data.variationId);
+  if (retried === "missing") return { error: "That ad can't be tried again." };
+  if (retried !== "already") after(() => runJobs(userId, [retried.queued]));
   refresh();
   return {};
 }

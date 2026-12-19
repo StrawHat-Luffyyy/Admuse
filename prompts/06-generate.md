@@ -74,10 +74,10 @@ Two Cloudinary images per prompt, one per retry. **Test budget: 4 real images** 
 - [x] 2. `lib/cloudinary/`: allowed models and default; `startGeneration`, `checkGeneration`, `findResult`, `makePrivate`, each with zod and a timeout. `delivery.ts` also accepts `generations/` ids.
 - [x] 3. `npm run setup:cloudinary`: create or fix one signed preset for results (no overwrite), so another project's default preset can't affect them.
 - [x] 4. `npm run check:provider`: asks first, makes one image from a test product photo, prints status values, seconds and credits used, proves the unsigned URL is refused and the signed one opens, then deletes its files. (check: passes; **1 image**)
-- [ ] 5. `lib/data/generations.ts`: claim, save task id, complete, fail, retry, status and overdue reads, all filtered by `userId`. `lib/data/studio.ts`: save jobs with the messages, and replace the "isn't connected" reply.
-- [ ] 6. `lib/jobs/run.ts`: run and settle. `npm run check:jobs` proves the races on the database without starting any generation.
-- [ ] 7. `app/studio/actions.ts`: start jobs in `after()`, retry by job id, refuse edits. `maxDuration = 150` on both studio pages. Add the status route.
-- [ ] 8. UI: polling hook, per-tile retry (also on the large preview), submit id, Edit off, and corrected copy ("up to 4 variations", "Starts as soon as generation is connected", "Credit refunded", "20 to 40 seconds" if measured differently).
+- [x] 5. `lib/data/generations.ts`: claim, save task id, complete, fail, retry, status and overdue reads, all filtered by `userId`. `lib/data/studio.ts`: save jobs with the messages, and replace the "isn't connected" reply.
+- [x] 6. `lib/jobs/run.ts`: run and settle. `npm run check:jobs` proves the races on the database without starting any generation.
+- [x] 7. `app/studio/actions.ts`: start jobs in `after()`, retry by job id, refuse edits. `maxDuration = 150` on both studio pages. Add the status route.
+- [x] 8. UI: polling hook, per-tile retry (also on the large preview), submit id, Edit off, and corrected copy ("up to 4 variations", "Starts as soon as generation is connected", "Credit refunded", "20 to 40 seconds" if measured differently).
 - [ ] 9. Verify, close out, and propose AGENTS.md and CLAUDE.md edits for your OK.
 
 ## Files

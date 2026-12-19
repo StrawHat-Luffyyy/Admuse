@@ -12,11 +12,13 @@
 import { connection } from "next/server";
 import { z } from "zod";
 import { db } from "@/prisma/db";
+import { VARIATIONS_PER_PROMPT } from "@/lib/ad-prompt";
 import { ASPECT_RATIOS, type AspectRatio } from "@/lib/aspect";
 import { isCloudinaryPublicId, signedImageUrl } from "@/lib/cloudinary/delivery";
 import type { UploadedPhoto } from "@/lib/cloudinary/uploads";
+import { isUniqueViolation, queueAds, wasSubmitted } from "@/lib/data/generations";
 import { isSamplePublicId, SAMPLE_PRODUCT, sampleSrc } from "@/lib/data/sample-images";
-import type { Chat, ChatSummary, ComposerMode, ImageRef, Message, Usage, Variation } from "@/lib/data/types";
+import type { Chat, ChatSummary, ImageRef, Message, Usage, Variation } from "@/lib/data/types";
 
 type AssetRow = { id: string; kind: string; publicId: string; format: string; width: number; height: number; generationId: string | null };
 
@@ -138,87 +140,86 @@ export async function getUsage(userId: string): Promise<Usage> {
   const periodStart = `${new Date().toISOString().slice(0, 7)}-01`;
   const period = await db.orm.public.UsagePeriod.where({ userId, periodStart }).select("used").first();
   // shortcut: a Pro limit until lib/entitlements.ts reads the plan from Clerk Billing.
-  return { used: period?.used ?? 0, limit: 200, maxVariations: 4 };
+  return { used: period?.used ?? 0, limit: 200, variations: VARIATIONS_PER_PROMPT };
 }
 
-const NOT_CONNECTED = "Saved. Image generation isn't connected yet, so nothing was made or charged.";
+/** True whatever state the ads under it are in. */
+const REPLY = "Two ads from your product photo.";
 
 function titleFrom(prompt: string): string {
   const words = prompt.trim().split(/\s+/).slice(0, 4).join(" ");
   return words.length > 32 ? `${words.slice(0, 31)}…` : words;
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  return (error as { sqlState?: string } | null)?.sqlState === "23505";
-}
+/** What was saved, and the queued jobs the caller must now run. A repeat has none. */
+type Saved = { chatId: string; jobIds: string[] };
 
 /**
  * Starts a chat from a prompt and a photo that findUpload() confirmed: the user
- * row (first write only), the chat, its product asset and its first two
- * messages, in one transaction. Nothing is generated or charged until the jobs
- * plan. A repeat with the same photo returns the chat it already made.
+ * row (first write only), the chat, its product asset, its first two messages
+ * and their queued ads, in one transaction. A repeat with the same photo
+ * returns the chat it already made.
  */
-export async function createChat(userId: string, input: { prompt: string; photo: UploadedPhoto }): Promise<string> {
+export async function createChat(userId: string, input: { prompt: string; photo: UploadedPhoto; submitId: string }): Promise<Saved> {
   try {
     return await saveChat(userId, input);
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
     const existing = await db.orm.public.Asset.where({ userId, publicId: input.photo.publicId }).select("chatId").first();
     if (!existing) throw error;
-    return existing.chatId;
+    return { chatId: existing.chatId, jobIds: [] };
   }
 }
 
-async function saveChat(userId: string, { prompt, photo }: { prompt: string; photo: UploadedPhoto }): Promise<string> {
+async function saveChat(userId: string, { prompt, photo, submitId }: { prompt: string; photo: UploadedPhoto; submitId: string }): Promise<Saved> {
   return db.transaction(async (tx) => {
     await tx.execute(tx.raw.sql`INSERT INTO "User" ("id") VALUES (${userId}) ON CONFLICT ("id") DO NOTHING`.affectedCount().build());
     const chat = await tx.orm.public.Chat.select("id").create({ userId, title: titleFrom(prompt) });
-    await tx.orm.public.Asset.create({ chatId: chat.id, userId, kind: "product", ...photo });
+    const product = await tx.orm.public.Asset.select("id").create({ chatId: chat.id, userId, kind: "product", ...photo });
     await tx.orm.public.Message.create({ chatId: chat.id, userId, seq: 1, role: "user", text: prompt, action: "generate" });
-    await tx.orm.public.Message.create({ chatId: chat.id, userId, seq: 2, role: "assistant", text: NOT_CONNECTED });
-    return chat.id;
+    const reply = await tx.orm.public.Message.select("id").create({ chatId: chat.id, userId, seq: 2, role: "assistant", text: REPLY });
+    const jobIds = await queueAds(tx, { userId, chatId: chat.id, messageId: reply.id, productId: product.id, brief: prompt, submitId });
+    return { chatId: chat.id, jobIds };
   });
 }
 
-type SendInput = { prompt: string; mode: ComposerMode; parentId?: string };
+type SendInput = { prompt: string; submitId: string };
 
-async function saveTurn(userId: string, chatId: string, input: SendInput): Promise<boolean> {
+/** "missing": not the caller's chat. "no-photo": a sample chat, whose photo Cloudinary doesn't hold. */
+type SendResult = Saved | "missing" | "no-photo";
+
+async function saveTurn(userId: string, chatId: string, input: SendInput): Promise<SendResult> {
   return db.transaction(async (tx) => {
     const chat = await tx.orm.public.Chat.where({ id: chatId, userId }).select("id").first();
-    if (!chat) return false;
-
-    // An edit starts from a finished variation of this chat.
-    let sourceAssetId: string | null = null;
-    if (input.mode === "edit") {
-      if (!isId(input.parentId)) return false;
-      const parent = await tx.orm.public.Asset.where({ chatId, userId, kind: "variation", generationId: input.parentId })
-        .select("id")
-        .first();
-      if (!parent) return false;
-      sourceAssetId = parent.id;
-    }
+    if (!chat) return "missing";
+    const product = await tx.orm.public.Asset.where({ chatId, userId, kind: "product" }).select("id", "publicId").first();
+    if (!product || !isCloudinaryPublicId(product.publicId)) return "no-photo";
 
     const { top } = await tx.orm.public.Message.where({ chatId }).aggregate((a) => ({ top: a.max("seq") }));
     const seq = (top ?? 0) + 1;
-    await tx.orm.public.Message.create({ chatId, userId, seq, role: "user", text: input.prompt, action: input.mode, sourceAssetId });
-    await tx.orm.public.Message.create({ chatId, userId, seq: seq + 1, role: "assistant", text: NOT_CONNECTED });
+    await tx.orm.public.Message.create({ chatId, userId, seq, role: "user", text: input.prompt, action: "generate" });
+    const reply = await tx.orm.public.Message.select("id").create({ chatId, userId, seq: seq + 1, role: "assistant", text: REPLY });
+    const jobIds = await queueAds(tx, { userId, chatId, messageId: reply.id, productId: product.id, brief: input.prompt, submitId: input.submitId });
     // The database's clock, like the defaults on insert, so chats sort the same way however they changed.
     await tx.execute(
       tx.raw.sql`UPDATE "Chat" SET "updatedAt" = now() WHERE "id" = ${chatId} AND "userId" = ${userId}`.affectedCount().build(),
     );
-    return true;
+    return { chatId, jobIds };
   });
 }
 
-/** Adds a prompt and its reply. Returns false when the chat or the parent isn't the caller's. */
-export async function sendMessage(userId: string, chatId: string, input: SendInput): Promise<boolean> {
-  if (!isId(chatId)) return false;
-  try {
-    return await saveTurn(userId, chatId, input);
-  } catch (error) {
-    // Two sends raced for the same seq. The loser's transaction rolled back, so try once more.
-    if (!isUniqueViolation(error)) throw error;
-    return saveTurn(userId, chatId, input);
+/** Adds a prompt, its reply and its queued ads. Sending the same submitId again saves nothing new. */
+export async function sendMessage(userId: string, chatId: string, input: SendInput): Promise<SendResult> {
+  if (!isId(chatId)) return "missing";
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await saveTurn(userId, chatId, input);
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      if (await wasSubmitted(userId, chatId, input.submitId)) return { chatId, jobIds: [] };
+      // Two sends raced for the same seq. The loser's transaction rolled back, so try once more.
+      if (attempt === 2) throw error;
+    }
   }
 }
 

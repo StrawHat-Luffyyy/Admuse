@@ -6,6 +6,9 @@ import { ChatWorkspace } from "@/components/studio/chat-workspace";
 import { requireUserId } from "@/lib/auth";
 import { getChat } from "@/lib/data/studio";
 
+// Ads are made in after(), inside the request's time limit (lib/jobs/run.ts gives up at 120 s).
+export const maxDuration = 150;
+
 export async function generateMetadata({ params }: PageProps<"/studio/[chatId]">) {
   const userId = await requireUserId();
   const chat = await getChat(userId, (await params).chatId);

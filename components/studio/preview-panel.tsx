@@ -21,11 +21,12 @@ type PreviewPanelProps = {
   siblings: Variation[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** Makes the ad shown large again, when it failed. */
+  onRetry?: () => void;
   ratio: AspectRatio;
   onRatioChange: (ratio: AspectRatio) => void;
   resizeOpen: boolean;
   onResizeToggle: () => void;
-  onEdit: () => void;
 };
 
 /** The selected ad, large, with its sizes and download. */
@@ -34,11 +35,11 @@ export function PreviewPanel({
   siblings,
   selectedId,
   onSelect,
+  onRetry,
   ratio,
   onRatioChange,
   resizeOpen,
   onResizeToggle,
-  onEdit,
 }: PreviewPanelProps) {
   const ready = current?.status === "succeeded";
   const download = ready ? current.downloads?.[ratio] : undefined;
@@ -52,6 +53,7 @@ export function PreviewPanel({
               variation={current}
               index={Math.max(1, siblings.indexOf(current) + 1)}
               size="lg"
+              onRetry={onRetry}
               sizes="(min-width: 1024px) 440px, 100vw"
               className={cn("max-h-full w-full transition-[aspect-ratio] duration-200", ASPECT_CLASS[ratio])}
             />
@@ -87,7 +89,7 @@ export function PreviewPanel({
       )}
 
       <div className="mt-auto flex shrink-0 flex-wrap gap-3">
-        <Button variant="secondary" icon={Pencil} onClick={onEdit} disabled={!ready}>
+        <Button variant="secondary" icon={Pencil} disabled>
           Edit
         </Button>
         <Button variant="secondary" icon={Crop} onClick={onResizeToggle} aria-pressed={resizeOpen} disabled={!ready} className={cn(resizeOpen && "bg-subtle")}>
