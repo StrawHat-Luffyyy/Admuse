@@ -1,6 +1,6 @@
 # 07 · Edit, Background and Remove
 
-Status: approved
+Status: done
 
 **Request, word for word:** "Here is the report in which it states what has been done. Now I want you to make the edit background and remove pills. Work on the selected ad using the Cloudinary plugin. Every edit saves a new version linked to the one it came from, so the user can go back to any version and keep editing from there."
 
@@ -109,13 +109,13 @@ Each edit is 1 AdMuse generation, not charged yet. At Cloudinary:
 
 ## Steps
 
-- [ ] 1. Branch `feat/07-edits`. Extend `check:provider` with `--action=remove` and `--action=background`, and write `startEffect()` in `lib/cloudinary/effects.ts`. (check: one of each lands as `authenticated` at its fixed id, the unsigned URL is refused, the time and quota used are printed, and removing something that isn't there is recorded; **2 Remove, 1 Background**)
-- [ ] 2. `lib/actions/`: the action table, the edit prompt and the effect text cleaner. (check: the cleaner leaves no command characters from a list of hostile inputs; free)
-- [ ] 3. `lib/data/generations.ts`: jobs carry their action and cost, claiming returns the source and the product, completing sets parent and root and moves the selection only from the source, and retry keeps the action. `lib/data/studio.ts`: save an edit turn, and read versions and sources. (check: `check:jobs`, free)
-- [ ] 4. `lib/jobs/run.ts` starts the right engine. `startGeneration()` takes a list of reference images. `sendMessageAction` accepts the four modes. (check: `check:jobs`, with refused starts, free)
-- [ ] 5. UI: modes, hints, the "Editing" line, message labels, the versions strip and the preview's Edit button. Add the new states to `/design-system`. (check: screenshots at 1440 and 390 px)
-- [ ] 6. One real pass as Ada Tester, then the Verification section. (**1 Edit, 1 Background, 2 Remove**)
-- [ ] 7. Close out. Propose AGENTS.md and CLAUDE.md edits for your OK.
+- [x] 1. Branch `feat/07-edits`. Extend `check:provider` with `--action=remove` and `--action=background`, and write `startEffect()` in `lib/cloudinary/effects.ts`. (check: one of each lands as `authenticated` at its fixed id, the unsigned URL is refused, the time and quota used are printed, and removing something that isn't there is recorded; **2 Remove, 1 Background**)
+- [x] 2. `lib/actions/`: the action table, the edit prompt and the effect text cleaner. (check: the cleaner leaves no command characters from a list of hostile inputs; free)
+- [x] 3. `lib/data/generations.ts`: jobs carry their action and cost, claiming returns the source and the product, completing sets parent and root and moves the selection only from the source, and retry keeps the action. `lib/data/studio.ts`: save an edit turn, and read versions and sources. (check: `check:jobs`, free)
+- [x] 4. `lib/jobs/run.ts` starts the right engine. `startGeneration()` takes a list of reference images. `sendMessageAction` accepts the four modes. (check: `check:jobs`, with refused starts, free)
+- [x] 5. UI: modes, hints, the "Editing" line, message labels, the versions strip and the preview's Edit button. Add the new states to `/design-system`. (check: screenshots at 1440 and 390 px)
+- [x] 6. One real pass as Ada Tester, then the Verification section. (**1 Edit, 1 Background, 2 Remove**)
+- [x] 7. Close out. Propose AGENTS.md and CLAUDE.md edits for your OK.
 
 ## Files
 
@@ -155,8 +155,37 @@ In `chat-workspace.tsx`, the submit id is reused when the same text is sent agai
 
 ## Result
 
-Filled at close-out.
+Built as planned on `feat/07-edits`. No migration and no new dependency.
+
+- **Effects on a private image work.** One upload from the source's signed URL, with the effect as its `transformation`, stores a private result. It is never public. The fallback wasn't needed.
+- **Measured, from claim to saved:**
+
+| Action | Time | Cloudinary cost |
+|---|---|---|
+| Edit | 26 s | 8 image credits (one run) |
+| Background | 13 to 15 s | about 0.23 plan credits |
+| Remove | 7 to 9 s | about 0.05 plan credits |
+
+- **Edit costs 8, not 7,** because the product photo goes along as a second reference. Whether to keep it is the user's call.
+- **Spent:** 1 Edit, 2 Background and 3 Remove runs. Image credits went from 30 to 38 of 50.
+- **Real pass as Ada Tester:** Edit made version 2 from the original. Remove made version 3 from version 2, and going back to the original while it ran kept the original selected. Background then made version 4 from the original. All are `authenticated` and tagged, with the right parent and root, and their unsigned URLs answer 404 and 401.
+- **Failed edit:** an edit in a chat whose product photo is missing failed at no cost, with Try again.
+- `check:jobs` (39 checks), `check:uploads` (21), `check:db` (26), lint, types and build pass. The API secret isn't in the browser bundle.
+
+Differences from the plan:
+- Remove always takes out every match. Without that, "the coffee beans" left one bean behind.
+- Background's yellow button says "Replace it", and the button keeps one width, so the pills don't move when the mode changes.
+- The chat's scroll position now clears the prompt bar on phones, which hid the newest tile.
+- Cloudinary's error text can contain the source's signed URL, so URLs are stripped before logging.
+
+Known limits:
+- **Remove can't tell when it found nothing.** Cloudinary returns the ad unchanged and reports success, so the user gets an identical version. Detecting it means comparing pixels, which needs an image library in the app.
+- Background may keep small props: one coffee bean stayed in the first test.
+
+Not tested: an effect that times out with an unknown outcome, Cloudinary's content check blurring a result, and pressing Try again on a failed edit in the browser (`check:jobs` covers its logic).
 
 ## What we learned
 
-Filled at close-out.
+- Versions that only ever get added make "go back" free: it moves one pointer, and no history is lost when the user branches.
+- A finished background job should only change what the user sees if they are still where they were when it started. Comparing the selection with the job's source does that in one statement.
+- Text that becomes part of a command needs an allow list, even when the command is an image URL.

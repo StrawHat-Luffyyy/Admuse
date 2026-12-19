@@ -16,7 +16,8 @@ import { Panel } from "@/components/ui/panel";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SheetDemo } from "@/app/design-system/_components/sheet-demo";
-import { VariationDemo } from "@/app/design-system/_components/variation-demo";
+import { EDIT_MODES, MODES } from "@/components/studio/modes";
+import { VariationDemo, VersionDemo } from "@/app/design-system/_components/variation-demo";
 import { Pill } from "@/components/ui/pill";
 import avatar from "@/public/design-system/avatar.png";
 
@@ -127,7 +128,10 @@ export function States() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel title="Ad variation">
-          <VariationDemo />
+          <div className="grid gap-5">
+            <VariationDemo />
+            <Labeled label="Versions"><VersionDemo /></Labeled>
+          </div>
         </Panel>
 
         <Panel title="Loading and sheets">
@@ -148,6 +152,16 @@ export function States() {
               leading={<span className="grid size-9 place-items-center" aria-hidden><Plus className="size-5" /></span>}
               trailing={<IconButton icon={SendHorizontal} label="Send" className="size-9 rounded-full border-0 bg-transparent" />}
             />
+          </Labeled>
+          <Labeled label="Mode pills (Remove is on)">
+            <div className="flex flex-wrap gap-2">
+              <Button variant="action" icon={MODES.remove.icon}>{MODES.remove.submit}</Button>
+              {EDIT_MODES.map((mode) => (
+                <Button key={mode} variant="secondary" icon={MODES[mode].icon} aria-pressed={mode === "remove"} className={mode === "remove" ? "bg-subtle" : undefined}>
+                  {MODES[mode].label}
+                </Button>
+              ))}
+            </div>
           </Labeled>
           <Labeled label="Pill, error">
             <Input shape="pill" defaultValue="" aria-label="Prompt error example" placeholder="Describe your ad…" error="Describe the ad first." />

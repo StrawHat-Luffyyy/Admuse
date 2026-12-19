@@ -2,6 +2,7 @@
 
 import { Plus, SendHorizontal } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
+import type { Ref } from "react";
 import { Input } from "@/components/ui/input";
 
 type ComposerProps = {
@@ -17,16 +18,18 @@ type ComposerProps = {
   /** False keeps the field usable but blocks sending (and Enter). */
   canSend?: boolean;
   error?: string;
+  inputRef?: Ref<HTMLInputElement>;
 };
 
 /**
  * The prompt field with + and send. Lives inside the caller's <form>, so the
  * action row's buttons below submit the same form.
  */
-export function Composer({ placeholder, mode, onAttach, prompt, onPromptChange, disabled, canSend = true, error }: ComposerProps) {
+export function Composer({ placeholder, mode, onAttach, prompt, onPromptChange, disabled, canSend = true, error, inputRef }: ComposerProps) {
   return (
     <div className="grid gap-2">
       <Input
+        ref={inputRef}
         name="prompt"
         value={prompt}
         shape="pill"
