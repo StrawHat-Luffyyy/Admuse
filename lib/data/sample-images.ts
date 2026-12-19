@@ -1,4 +1,4 @@
-// shortcut: development images, until the Cloudinary plan delivers real ones.
+// Development images for the seeded chats.
 // Seeded assets have public ids under "sample/", and their pixels are files in
 // public/sample/. The last path segment is the file name; the asset's format
 // is its extension. Nothing in Cloudinary has these ids.
@@ -17,7 +17,7 @@ export function sampleSrc(publicId: string, format: string): string {
   return `/sample/${file}.${format}`;
 }
 
-/** New chats show this until uploads reach Cloudinary. It is never stored. */
+/** For chats made before uploads existed, which have no product asset. It is never stored. */
 export const SAMPLE_PRODUCT: ImageRef = {
   src: "/sample/perfume-product.webp",
   alt: "Sample product photo",

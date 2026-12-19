@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { createChatAction } from "@/app/studio/actions";
+import { createChatAction, signUploadAction } from "@/app/studio/actions";
 import { WorkspaceFallback } from "@/app/studio/_workspace-fallback";
 import { NewChatForm } from "@/components/studio/new-chat-form";
 import { EmptyPreview } from "@/components/studio/preview-panel";
@@ -19,7 +19,7 @@ async function EmptyStudio() {
   return (
     <>
       <StudioPanel aria-label="New chat" flushBelowLg>
-        <NewChatForm create={createChatAction} maxVariations={maxVariations} />
+        <NewChatForm create={createChatAction} signUpload={signUploadAction} maxVariations={maxVariations} />
       </StudioPanel>
       <StudioPanel aria-label="Preview" className="max-lg:hidden">
         <div className="flex min-h-0 flex-1 flex-col gap-5">

@@ -13,6 +13,8 @@ import { connection } from "next/server";
 import { z } from "zod";
 import { db } from "@/prisma/db";
 import { ASPECT_RATIOS, type AspectRatio } from "@/lib/aspect";
+import { isCloudinaryPublicId, signedImageUrl } from "@/lib/cloudinary/delivery";
+import type { UploadedPhoto } from "@/lib/cloudinary/uploads";
 import { isSamplePublicId, SAMPLE_PRODUCT, sampleSrc } from "@/lib/data/sample-images";
 import type { Chat, ChatSummary, ComposerMode, ImageRef, Message, Usage, Variation } from "@/lib/data/types";
 
@@ -25,9 +27,16 @@ function isId(value: string | undefined): value is string {
   return value !== undefined && uuid.safeParse(value).success;
 }
 
-function imageOf(asset: AssetRow, alt: string): ImageRef {
-  // shortcut: only sample assets exist until the Cloudinary plan signs URLs.
-  if (!isSamplePublicId(asset.publicId)) throw new Error(`No delivery for ${asset.publicId} until Cloudinary is connected.`);
+// The longest side to deliver, at twice the size it is shown.
+const THUMBNAIL = 160;
+const IN_CHAT = 800;
+const FULL = 1600;
+
+function imageOf(asset: AssetRow, alt: string, maxSize: number): ImageRef {
+  if (isCloudinaryPublicId(asset.publicId)) {
+    return { src: signedImageUrl(asset.publicId, maxSize), alt, width: asset.width, height: asset.height };
+  }
+  if (!isSamplePublicId(asset.publicId)) throw new Error("This asset's public id isn't one this app delivers.");
   return { src: sampleSrc(asset.publicId, asset.format), alt, width: asset.width, height: asset.height, sample: true };
 }
 
@@ -36,8 +45,8 @@ function downloadsFor(image: ImageRef): Record<AspectRatio, string> {
   return Object.fromEntries(ASPECT_RATIOS.map((ratio) => [ratio, image.src])) as Record<AspectRatio, string>;
 }
 
-function productImage(product: AssetRow | undefined, title: string): ImageRef {
-  return product ? imageOf(product, `Product photo for ${title}`) : SAMPLE_PRODUCT;
+function productImage(product: AssetRow | undefined, title: string, maxSize: number): ImageRef {
+  return product ? imageOf(product, `Product photo for ${title}`, maxSize) : SAMPLE_PRODUCT;
 }
 
 export async function listChats(userId: string): Promise<ChatSummary[]> {
@@ -53,7 +62,7 @@ export async function listChats(userId: string): Promise<ChatSummary[]> {
   return chats.map((chat) => ({
     id: chat.id,
     title: chat.title,
-    thumbnail: productImage(chat.assets[0], chat.title),
+    thumbnail: productImage(chat.assets[0], chat.title, THUMBNAIL),
     updatedAt: chat.updatedAt,
   }));
 }
@@ -91,7 +100,7 @@ export async function getChat(userId: string, chatId: string): Promise<Chat | nu
         const variation: Variation = { id: generation.id, status: generation.status };
         const result = resultByGeneration.get(generation.id);
         if (generation.status === "succeeded" && result) {
-          variation.image = imageOf(result, `Ad concept ${slot + 1} for ${title}`);
+          variation.image = imageOf(result, `Ad concept ${slot + 1} for ${title}`, FULL);
           variation.downloads = downloadsFor(variation.image);
         }
         if (generation.status === "failed") variation.error = generation.error ?? "This one didn't come through.";
@@ -104,13 +113,12 @@ export async function getChat(userId: string, chatId: string): Promise<Chat | nu
   }
 
   const selected = chat.selectedAssetId ? assetById.get(chat.selectedAssetId) : undefined;
-  const productRef = productImage(product, chat.title);
 
   return {
     id: chat.id,
     title: chat.title,
-    thumbnail: productRef,
-    product: productRef,
+    thumbnail: productImage(product, title, THUMBNAIL),
+    product: productImage(product, title, IN_CHAT),
     updatedAt: chat.updatedAt,
     selectedVariationId: selected?.generationId ?? null,
     messages: messages.map(
@@ -145,15 +153,28 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 /**
- * Starts a chat from a prompt: the user row (first write only), the chat and
- * its first two messages, in one transaction. Nothing is generated or charged
- * until the jobs plan.
+ * Starts a chat from a prompt and a photo that findUpload() confirmed: the user
+ * row (first write only), the chat, its product asset and its first two
+ * messages, in one transaction. Nothing is generated or charged until the jobs
+ * plan. A repeat with the same photo returns the chat it already made.
  */
-export async function createChat(userId: string, input: { prompt: string }): Promise<string> {
+export async function createChat(userId: string, input: { prompt: string; photo: UploadedPhoto }): Promise<string> {
+  try {
+    return await saveChat(userId, input);
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    const existing = await db.orm.public.Asset.where({ userId, publicId: input.photo.publicId }).select("chatId").first();
+    if (!existing) throw error;
+    return existing.chatId;
+  }
+}
+
+async function saveChat(userId: string, { prompt, photo }: { prompt: string; photo: UploadedPhoto }): Promise<string> {
   return db.transaction(async (tx) => {
     await tx.execute(tx.raw.sql`INSERT INTO "User" ("id") VALUES (${userId}) ON CONFLICT ("id") DO NOTHING`.affectedCount().build());
-    const chat = await tx.orm.public.Chat.select("id").create({ userId, title: titleFrom(input.prompt) });
-    await tx.orm.public.Message.create({ chatId: chat.id, userId, seq: 1, role: "user", text: input.prompt, action: "generate" });
+    const chat = await tx.orm.public.Chat.select("id").create({ userId, title: titleFrom(prompt) });
+    await tx.orm.public.Asset.create({ chatId: chat.id, userId, kind: "product", ...photo });
+    await tx.orm.public.Message.create({ chatId: chat.id, userId, seq: 1, role: "user", text: prompt, action: "generate" });
     await tx.orm.public.Message.create({ chatId: chat.id, userId, seq: 2, role: "assistant", text: NOT_CONNECTED });
     return chat.id;
   });

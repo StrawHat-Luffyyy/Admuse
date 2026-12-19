@@ -8,3 +8,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 02 | [Studio](02-studio.md) | done |
 | 03 | [Sign in, sign up and the account menu](03-auth.md) | done |
 | 04 | [Database](04-database.md) | done |
+| 05 | [Product photo uploads](05-uploads.md) | approved |

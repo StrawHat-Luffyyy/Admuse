@@ -9,6 +9,7 @@ import { PreviewPanel } from "@/components/studio/preview-panel";
 import { StudioPanel } from "@/components/studio/studio-panel";
 import { VariationTile } from "@/components/studio/variation-tile";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ImageTile } from "@/components/ui/image-tile";
 import { Pill } from "@/components/ui/pill";
 import { Sheet } from "@/components/ui/sheet";
 import type { ActionState } from "@/lib/action-state";
@@ -115,6 +116,9 @@ export function ChatWorkspace({ chat, send, retry, select }: ChatWorkspaceProps)
             const prompt = chat.messages[i - 1]?.role === "user" ? chat.messages[i - 1].text : undefined;
             return (
               <MessageBubble key={message.id} role={message.role} text={message.text} createdAt={message.createdAt}>
+                {i === 0 && !chat.product.sample && (
+                  <ImageTile src={chat.product.src} alt={chat.product.alt} priority className="size-40" />
+                )}
                 {message.variations.length > 0 && (
                   <div
                     role="group"
