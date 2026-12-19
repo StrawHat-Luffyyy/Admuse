@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { cloudinary, credentials, withTimeout } from "@/lib/cloudinary/client";
+import { cloudinary, credentials, isNotFound, withTimeout } from "@/lib/cloudinary/client";
 import { UPLOAD_FORMATS, UPLOAD_MAX_BYTES, type SignedUpload } from "@/lib/upload";
 
 // Product photos live at admuse/users/<userId>/products/<uploadId>. The browser
@@ -49,10 +49,6 @@ const resource = z.object({
   height: z.number().int().positive(),
   tags: z.array(z.string()),
 });
-
-function isNotFound(error: unknown): boolean {
-  return (error as { error?: { http_code?: number } } | null)?.error?.http_code === 404;
-}
 
 /**
  * Asks Cloudinary for the photo this user uploaded. Null when there is none or

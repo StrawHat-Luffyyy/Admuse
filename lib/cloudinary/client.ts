@@ -31,4 +31,10 @@ export async function withTimeout<T>(call: Promise<T>, ms = TIMEOUT_MS): Promise
   }
 }
 
+/** The Admin API wraps its error in "error". The Upload API puts the code on top. */
+export function isNotFound(error: unknown): boolean {
+  const e = error as { http_code?: number; error?: { http_code?: number } } | null;
+  return (e?.error?.http_code ?? e?.http_code) === 404;
+}
+
 export { cloudinary };

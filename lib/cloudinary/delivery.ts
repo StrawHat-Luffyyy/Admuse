@@ -3,7 +3,7 @@ import { cloudinary, credentials } from "@/lib/cloudinary/client";
 
 /** Public ids this app stored in Cloudinary. */
 export function isCloudinaryPublicId(publicId: string): boolean {
-  return publicId.startsWith("admuse/");
+  return publicId.startsWith("admuse/") || publicId.startsWith("generations/");
 }
 
 /**
