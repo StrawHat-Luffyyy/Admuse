@@ -1,6 +1,6 @@
 # 05 · Product photo uploads
 
-Status: approved
+Status: done
 
 ## Context
 
@@ -57,14 +57,14 @@ Generating ads, credits, downloads, deleting photos, cleaning up abandoned uploa
 
 ## Steps
 
-- [ ] 1. Branch `feat/05-uploads`. Save this plan as `prompts/05-uploads.md` in the template's format and index it.
-- [ ] 2. Install `cloudinary`. Add `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` to `.env.example` (names only).
-- [ ] 3. `lib/cloudinary/`: `client.ts` (config and our own timeout), `uploads.ts` (`signUpload`, `findUpload`), `delivery.ts` (`signedImageUrl`). Marked server only in a way that still lets the script import them.
-- [ ] 4. `scripts/check-uploads.ts` and `npm run check:uploads`. Run it before any UI work.
-- [ ] 5. `lib/data/studio.ts`: `createChat` takes the checked photo and saves the Asset; `imageOf` signs `admuse/` ids and still throws on unknown ones. Seeded sample chats keep working.
-- [ ] 6. `app/studio/actions.ts`: add `signUploadAction`; `createChatAction` checks the photo, then saves.
-- [ ] 7. UI: uploading, ready and failed states in `product-upload.tsx` and `new-chat-form.tsx` (replacing a photo cancels the old upload); the photo under the first prompt in `chat-workspace.tsx`; signed images unoptimized in `image-tile.tsx`. Keep the typed prompt when Generate fails, since React clears the form.
-- [ ] 8. Verify, close out the plan, and propose AGENTS.md and CLAUDE.md edits for your OK. One corrects the line that says strict transformations are on.
+- [x] 1. Branch `feat/05-uploads`. Save this plan as `prompts/05-uploads.md` in the template's format and index it.
+- [x] 2. Install `cloudinary`. Add `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` to `.env.example` (names only).
+- [x] 3. `lib/cloudinary/`: `client.ts` (config and our own timeout), `uploads.ts` (`signUpload`, `findUpload`), `delivery.ts` (`signedImageUrl`). Marked server only in a way that still lets the script import them.
+- [x] 4. `scripts/check-uploads.ts` and `npm run check:uploads`. Run it before any UI work.
+- [x] 5. `lib/data/studio.ts`: `createChat` takes the checked photo and saves the Asset; `imageOf` signs `admuse/` ids and still throws on unknown ones. Seeded sample chats keep working.
+- [x] 6. `app/studio/actions.ts`: add `signUploadAction`; `createChatAction` checks the photo, then saves.
+- [x] 7. UI: uploading, ready and failed states in `product-upload.tsx` and `new-chat-form.tsx` (replacing a photo cancels the old upload); the photo under the first prompt in `chat-workspace.tsx`; signed images unoptimized in `image-tile.tsx`. Keep the typed prompt when Generate fails, since React clears the form.
+- [x] 8. Verify, close out the plan, and propose AGENTS.md and CLAUDE.md edits for your OK. One corrects the line that says strict transformations are on.
 
 ## What `check:uploads` proves
 
@@ -94,4 +94,21 @@ It runs against the real account with two made-up users and tiny generated image
 
 ## Result
 
+Built as planned on `feat/05-uploads`.
+
+- `npm run check:uploads` passes: 21 checks in about 17 seconds. It removes its own files.
+- Two sends at once with the same photo made one chat and one product Asset, with Cloudinary's size and format.
+- In the browser as Ada Tester: failed upload and Try again, replace during an upload, a GIF, a file over 10 MB, a text file named `.png`, Generate and reload. The new-chat form and a chat were checked at 1440 and 390 px.
+- Submitting another user's real upload id through the form showed "We couldn't find that photo. Add it again.", kept the prompt and saved nothing.
+- Another project's unsigned preset could write a public file at the same path, but the lookup refused it. It isn't allowed to set the type to `authenticated`.
+- With a wrong API key the lookup throws instead of returning "not found", so an outage gets its own message. The message itself wasn't seen in the browser.
+- The API secret isn't in the browser bundle, and the page had no unsigned Cloudinary URLs.
+- Not tested: a photo over 25 megapixels, and calling the server actions directly while signed out. Both actions start with `requireUserId()`.
+
+One choice changed while building: image URLs use Cloudinary's standard 8-character signature. The SDK's longer one (`long_url_signature`) got a 401 from this account.
+
 ## What we learned
+
+- Prove that the allowed case works, not only that the forbidden ones fail. Every refusal passed while the app's own signed URLs were also being refused.
+- An upload's signature doesn't cover the resource type, because that is in the URL. Asking Cloudinary for an `authenticated` image at the expected path closes the gap.
+- A browser that holds only an id, with the path rebuilt from the session, can't name another user's file.
