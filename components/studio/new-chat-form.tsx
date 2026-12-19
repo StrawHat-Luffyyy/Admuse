@@ -14,11 +14,11 @@ import type { SignUpload } from "@/lib/upload";
 type NewChatFormProps = {
   create: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   signUpload: SignUpload;
-  maxVariations: number;
+  variations: number;
 };
 
 /** The empty studio: a product photo and a prompt start a chat. */
-export function NewChatForm({ create, signUpload, maxVariations }: NewChatFormProps) {
+export function NewChatForm({ create, signUpload, variations }: NewChatFormProps) {
   const [state, action, pending] = useActionState(create, {});
   const [photo, setPhoto] = useState<{ url: string; file: File } | null>(null);
   const [upload, setUpload] = useState<{ status: UploadStatus; uploadId?: string } | null>(null);
@@ -74,7 +74,7 @@ export function NewChatForm({ create, signUpload, maxVariations }: NewChatFormPr
       <ol className="mt-6 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pb-4 lg:pr-2">
         <MessageBubble
           role="assistant"
-          text={`Upload a product photo and describe the ad. I'll make up to ${maxVariations} variations.`}
+          text={`Upload a product photo and describe the ad. I'll make ${variations} variations.`}
         >
           <ProductUpload
             previewUrl={photo?.url ?? null}

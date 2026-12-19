@@ -13,13 +13,16 @@ import { getUsage } from "@/lib/data/studio";
 
 export const metadata: Metadata = { title: "Studio · AdMuse" };
 
+// Ads are made in after(), inside the request's time limit (lib/jobs/run.ts gives up at 120 s).
+export const maxDuration = 150;
+
 async function EmptyStudio() {
   const userId = await requireUserId();
-  const { maxVariations } = await getUsage(userId);
+  const { variations } = await getUsage(userId);
   return (
     <>
       <StudioPanel aria-label="New chat" flushBelowLg>
-        <NewChatForm create={createChatAction} signUpload={signUploadAction} maxVariations={maxVariations} />
+        <NewChatForm create={createChatAction} signUpload={signUploadAction} variations={variations} />
       </StudioPanel>
       <StudioPanel aria-label="Preview" className="max-lg:hidden">
         <div className="flex min-h-0 flex-1 flex-col gap-5">

@@ -80,18 +80,15 @@ export function VariationTile({
         )}
         {variation.status === "failed" && <TriangleAlert className={cn("text-danger", big ? "size-10" : "size-6")} aria-hidden />}
         <span className={cn("font-display uppercase", big ? "text-nav" : "text-label")}>{LABEL[variation.status]}</span>
-        {variation.status === "queued" && big && (
-          <span className="max-w-64 text-body-sm text-muted">Starts as soon as generation is connected.</span>
-        )}
-        {variation.status === "running" && big && <span className="text-body-sm text-muted">Usually 20 to 40 seconds.</span>}
+        {variation.status === "running" && big && <span className="text-body-sm text-muted">Usually about 20 seconds.</span>}
         {variation.status === "failed" && (
           <>
-            <span className={cn("text-caption text-muted", !big && "max-sm:hidden")}>{big && variation.error ? `${variation.error} ` : ""}Credit refunded.</span>
+            {big && variation.error && <span className="text-caption text-muted">{variation.error}</span>}
             {onRetry && (
               <button
                 type="button"
                 onClick={onRetry}
-                className="mt-1 inline-flex h-7 items-center gap-1.5 rounded-full border-hairline border-ink px-3 font-display text-caption uppercase transition-colors hover:bg-surface focus-visible:shadow-glow-teal focus-visible:outline-none"
+                className="mt-1 inline-flex h-7 items-center whitespace-nowrap gap-1.5 rounded-full border-hairline border-ink px-3 font-display text-caption uppercase transition-colors hover:bg-surface focus-visible:shadow-glow-teal focus-visible:outline-none"
               >
                 <RotateCcw className="size-3.5" aria-hidden />
                 Try again

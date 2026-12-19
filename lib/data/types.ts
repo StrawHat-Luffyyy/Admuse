@@ -61,8 +61,6 @@ export type Usage = {
   /** Generations used this calendar month (UTC). */
   used: number;
   limit: number;
-  /** Variations per request on the user's plan. */
-  maxVariations: number;
+  /** Ads made for each prompt. */
+  variations: number;
 };
-
-export type ComposerMode = "generate" | "edit";
