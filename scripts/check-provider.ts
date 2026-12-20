@@ -4,6 +4,7 @@
 //   npm run check:provider -- --yes
 //   npm run check:provider -- --yes --action=remove --text="the cup"
 //   npm run check:provider -- --yes --action=background --text="a sunny beach"
+//   npm run check:provider -- --yes --action=fill
 //
 // --photo=<file> picks the picture to start from, --out=<file> saves the result.
 
@@ -11,11 +12,12 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
+import { z } from "zod";
 import { cloudinary, credentials, withTimeout } from "@/lib/cloudinary/client";
 import { signedImageUrl } from "@/lib/cloudinary/delivery";
 import { checkGeneration, claimResult, GenerationRefused, resultPublicId, startGeneration } from "@/lib/cloudinary/generate";
 import { imageModel } from "@/lib/cloudinary/image-models";
-import { runEffect, type EffectName } from "@/lib/cloudinary/effects";
+import { runEffect, runFill, type EffectName } from "@/lib/cloudinary/effects";
 import { signUpload } from "@/lib/cloudinary/uploads";
 import { openWorkspace } from "@/lib/workspace";
 import { adPrompt } from "@/lib/ad-prompt";
@@ -33,7 +35,7 @@ function argument(name: string): string | undefined {
   return process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 }
 
-const action = (argument("action") ?? "generate") as "generate" | EffectName;
+const action = (argument("action") ?? "generate") as "generate" | "fill" | EffectName;
 
 /** Effects bill as transformations, models as Image Generation credits. */
 async function creditsUsed(): Promise<string> {
@@ -66,6 +68,13 @@ async function effect(name: EffectName, sourcePublicId: string): Promise<string>
   return "completed";
 }
 
+async function make(sourcePublicId: string, height: number): Promise<string> {
+  if (action === "generate") return generate(sourcePublicId);
+  if (action !== "fill") return effect(action, sourcePublicId);
+  await runFill({ workspaceId, generationId, sourcePublicId, height });
+  return "completed";
+}
+
 async function statusOf(url: string): Promise<number> {
   const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   await response.arrayBuffer();
@@ -73,7 +82,7 @@ async function statusOf(url: string): Promise<number> {
 }
 
 async function main() {
-  if (!["generate", "background", "remove"].includes(action)) throw new Error("--action must be generate, background or remove.");
+  if (!["generate", "background", "remove", "fill"].includes(action)) throw new Error("--action must be generate, background, remove or fill.");
   const engine = action === "generate" ? imageModel() : `the ${action} effect`;
   if (!process.argv.includes("--yes")) {
     console.log(`This makes one real image with ${engine} and spends Cloudinary credits.\nRun it with: npm run check:provider -- --yes`);
@@ -92,18 +101,19 @@ async function main() {
     const before = await creditsUsed();
     const began = Date.now();
     console.log(`Starting with ${engine}.`);
-    const state = action === "generate" ? await generate(productPublicId) : await effect(action, productPublicId);
+    const state = await make(productPublicId, z.object({ height: z.number() }).parse(await uploaded.json()).height);
     const seconds = Math.round((Date.now() - began) / 1000);
     check("the task completes", state === "completed", `${state} after ${seconds} s`);
 
     const { cloud_name } = credentials();
     const image = await claimResult(workspaceId, generationId);
     check("the result is private, with a size and format", image !== null, image ? `${image.width}x${image.height} ${image.format}` : "none");
+    if (action === "fill") check("the fill is 16:9", image !== null && Math.abs(image.width / image.height - 16 / 9) < 0.01);
     const again = await claimResult(workspaceId, generationId);
     check("claiming it again returns the same image", again?.publicId === image?.publicId);
 
     const base = `https://res.cloudinary.com/${cloud_name}/image`;
-    const signed = await fetch(signedImageUrl(resultPublicId(generationId), 800), { signal: AbortSignal.timeout(30_000) });
+    const signed = await fetch(signedImageUrl(resultPublicId(generationId), 1600), { signal: AbortSignal.timeout(30_000) });
     const pixels = Buffer.from(await signed.arrayBuffer());
     check("the signed URL opens", signed.status === 200, `${signed.status}`);
     const out = argument("out");

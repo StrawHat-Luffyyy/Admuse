@@ -24,6 +24,12 @@ export const ACTIONS: Record<PillAction, ActionSpec> = {
   remove: { cost: 1, images: 1, prompt: thingToRemove },
 };
 
+/** The 16:9 fill. It isn't a pill: it adds no message, and each ad gets one. */
+export const FILL_COST = 1;
+
+/** Everything the queue can run. */
+export type JobAction = PillAction | "fill";
+
 export function isPillAction(action: string): action is PillAction {
   return (PILL_ACTIONS as readonly string[]).includes(action);
 }

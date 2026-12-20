@@ -9,8 +9,8 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { plainWords, thingToRemove } from "@/lib/actions/effect-text";
 import { resultPublicId } from "@/lib/cloudinary/generate";
-import { claimJob, completeJob, failJob, replyStatus, retryJob } from "@/lib/data/generations";
-import { createChat, selectVariation, sendMessage } from "@/lib/data/studio";
+import { claimJob, completeJob, failJob, fillStatus, queueFill, replyStatus, retryJob } from "@/lib/data/generations";
+import { createChat, saveHeadline, selectVariation, sendMessage } from "@/lib/data/studio";
 import { runJobs, settleJobs } from "@/lib/jobs/run";
 import { openWorkspace, type Workspace } from "@/lib/workspace";
 import { db } from "@/prisma/db";
@@ -200,6 +200,55 @@ async function editGuards() {
   check("a retried edit keeps its action, source and text, once", queued.length === 1 && again?.action === "background" && again.sourceAssetId === mine.original.id && again.prompt === failed[1]!.prompt);
 }
 
+/** The 16:9 fill is paid, so each ad gets one, however often it is asked for. */
+async function fills() {
+  const { chatId, original } = await chatWithAd();
+  const ad = original.generationId!;
+  const ask = () => queueFill(userA.workspaceId, chatId, ad);
+  const queuedOf = (results: Awaited<ReturnType<typeof ask>>[]) => results.flatMap((r) => (typeof r === "object" ? [r.queued] : []));
+  const fillsOfAd = () => db.orm.public.Generation.where({ sourceAssetId: original.id, action: "fill" }).all();
+
+  const outside = await Promise.all([queueFill(userB.workspaceId, chatId, ad), queueFill(userA.workspaceId, chatId, randomUUID())]);
+  check("a fill of someone else's or an unknown ad is refused", outside.join() === "missing,missing" && (await fillsOfAd()).length === 0, outside);
+
+  const first = queuedOf(await Promise.all([ask(), ask(), ask()]));
+  check("three fills asked for at once make one job", first.length === 1 && (await fillsOfAd()).length === 1);
+  check("the owner can read a fill's status, another user can't", (await fillStatus(userA.workspaceId, chatId, first[0]!))?.jobs[0]?.status === "queued" && (await fillStatus(userB.workspaceId, chatId, first[0]!)) === null);
+  check("only fills have this status route", (await fillStatus(userA.workspaceId, chatId, ad)) === null);
+
+  // The ad isn't in Cloudinary, so the fill is refused before it costs anything.
+  await runJobs(userA.workspaceId, first);
+  const failed = await job(first[0]!);
+  check("a fill Cloudinary can't read fails with a reason", failed?.status === "failed" && failed.error !== null, failed?.error);
+  const second = queuedOf(await Promise.all([ask(), ask(), ask()]));
+  check("a failed fill is tried again once", second.length === 1 && (await fillsOfAd()).length === 2);
+
+  await makeOverdue(second[0]!);
+  const overdue = (await fillStatus(userA.workspaceId, chatId, second[0]!))!.overdue;
+  await settleJobs(userA.workspaceId, overdue);
+  check("a fill whose server died is settled", overdue.length === 1 && (await job(second[0]!))?.status === "failed");
+
+  const third = queuedOf([await ask()])[0]!;
+  const filled = await finish(third);
+  check("a finished fill is stored under its ad", filled.kind === "fill" && filled.parentId === original.id && filled.rootId === original.id && filled.headline === null);
+  check("it isn't selected", (await selected(chatId)) === original.id);
+  check("it can't be selected, edited or given a headline", !(await selectVariation(userA.workspaceId, chatId, third)) && (await edit(chatId, third)) === "no-source" && !(await saveHeadline(userA.workspaceId, chatId, third, "x")));
+  const again = await Promise.all([ask(), ask()]);
+  check("asking again after it finished makes nothing", again.join() === "already,already" && (await fillsOfAd()).length === 3, again);
+}
+
+async function headlines() {
+  const { chatId, original } = await chatWithAd();
+  const ad = original.generationId!;
+  check("another user can't set a headline", !(await saveHeadline(userB.workspaceId, chatId, ad, "Theirs")) && (await asset(ad))!.headline === null);
+  check("the owner can", (await saveHeadline(userA.workspaceId, chatId, ad, "First")) && (await asset(ad))!.headline === "First");
+  const version = await finish((await edit(chatId, ad)) as string);
+  check("a new version starts with its source's headline", version.headline === "First");
+  await saveHeadline(userA.workspaceId, chatId, version.generationId!, "Second");
+  check("changing it leaves the older version alone", (await asset(ad))!.headline === "First" && (await asset(version.generationId!))!.headline === "Second");
+  check("a headline can be removed", (await saveHeadline(userA.workspaceId, chatId, ad, null)) && (await asset(ad))!.headline === null);
+}
+
 /** A made the chat in the team. B is a teammate, and both also have other places open. */
 async function teams() {
   const { chatId, jobIds } = await createChat(teamA, newChatInput());
@@ -256,7 +305,7 @@ async function main() {
   try {
     await db.execute(db.raw.sql`INSERT INTO "Workspace" ("id") VALUES (${userB.workspaceId}), (${otherTeamB.workspaceId})`.affectedCount().build());
     // Independent chats, so the parts run side by side.
-    const parts = await Promise.allSettled([submits(), races(), crashes(), refusals(), versions(), editGuards(), teams()]);
+    const parts = await Promise.allSettled([submits(), races(), crashes(), refusals(), versions(), editGuards(), fills(), headlines(), teams()]);
     for (const part of parts) if (part.status === "rejected") check("a part stopped early", false, String(part.reason));
   } finally {
     for (const { workspaceId } of [userA, userB, teamA, otherTeamB]) {

@@ -287,6 +287,13 @@ export async function sendMessage(workspace: Workspace, chatId: string, input: S
   }
 }
 
+/** Sets or clears (null) an ad's headline. The text must come from lib/headline.ts. False when the ad isn't the caller's. */
+export async function saveHeadline(workspaceId: WorkspaceId, chatId: string, variationId: string, headline: string | null): Promise<boolean> {
+  if (!isId(chatId) || !isId(variationId)) return false;
+  const updated = await db.orm.public.Asset.where({ chatId, workspaceId, kind: "variation", generationId: variationId }).select("id").update({ headline });
+  return updated !== null;
+}
+
 /** Picks the variation shown in the preview. Only finished variations of this chat can be picked. */
 export async function selectVariation(workspaceId: WorkspaceId, chatId: string, variationId: string): Promise<boolean> {
   if (!isId(chatId) || !isId(variationId)) return false;
