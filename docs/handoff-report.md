@@ -6,23 +6,25 @@ Updated 2026-12-20. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/08-teams`, cut from `feat/07-edits`. Both are pushed: plan 07 is pull request #9 into `main`, and plan 08 is #10, stacked on it. `main` is at `e17eb81`, without plans 07 and 08.
-- **Active plan:** none. Plans 01 to 08 are done.
+- **Branch:** `feat/09-headline-resize-download`, cut from `main`. Not pushed, and no pull request yet. Pull requests #9 and #10 are merged.
+- **Active plan:** none. Plans 01 to 09 are done.
 - **Uncommitted work:** none.
-- **Next step:** merge #9, then #10 right after. Do it soon: the shared database already has plan 08's migration, so `main` doesn't run against it.
-- **Then, suggested:** plan 09, billing and limits. It closes the spending risk, and its tables already exist. The user has not chosen the next plan.
-- **Open decisions for billing:** 2 variations per prompt on Free and 4 on Pro are agreed, but the app makes 2 for everyone. Ads made since plan 06 were never charged. Each team has its own allowance, so decide what a free team gets, or one person can make many teams.
-- **Failed approaches:** sending each tab's own token with polls, and Clerk's `paths` settings for invitation links. See plan 08's Result.
-- **Checks not yet run:** see "Never tested" under Checks, and "Not tested" in plan 08.
-- **Budget:** 12 Cloudinary image credits are left this month. One Edit takes 8, and a new prompt takes 14.
+- **Next step:** push the branch and open its pull request.
+- **Waiting for the user:** whether to add plan 09's lasting choices to `AGENTS.md`. They are in its Result.
+- **Then, suggested:** plan 10, billing and limits. It closes the spending risk, and its tables already exist. The user has not chosen the next plan.
+- **Open decisions for billing:** 2 variations per prompt on Free and 4 on Pro are agreed, but the app makes 2 for everyone. Ads, edits and fills made so far were never charged. Each team has its own allowance, so decide what a free team gets, or one person can make many teams.
+- **Failed approaches:** for headlines, built-in Montserrat for Cyrillic, Noto Sans SC, and a raw `@` in a font name. See plan 09's Result.
+- **Checks not yet run:** see "Not tested" in plans 08 and 09.
+- **Look at:** the account button in the sidebar showed an oversized picture and arrow on 2026-12-20. Plan 09 didn't touch it.
+- **Budget:** 4 Cloudinary image credits are left this month, too few for an Edit (8) or a prompt (14). Fills, Background and Remove use plan credits instead.
 
 ## Summary
 
 AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
 
-**Working today:** sign in, upload a product photo, send a prompt, get two real ads from Cloudinary, retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. Plans 01 to 06 are merged. Plan 07 (edits) and plan 08 (teams) are built and committed. In a team, people share chats, and each prompt shows who sent it.
+**Working today:** sign in, upload a product photo, send a prompt, get two real ads from Cloudinary, retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Plans 01 to 08 are merged, and plan 09 is built and committed. In a team, people share chats, and each prompt shows who sent it.
 
-**Not built yet:** billing and limits, headlines, real crops and downloads per size, the pricing and profile pages, and a landing page.
+**Not built yet:** billing and limits, upscaling, the pricing and profile pages, and a landing page.
 
 **Biggest risk:** generation costs real money and nothing limits it yet. Keep sign-ups closed until billing exists.
 
@@ -30,14 +32,14 @@ AdMuse is an AI product ad studio. A signed-in user uploads a product photo, des
 
 - Repository: https://github.com/StrawHat-Luffyyy/Admuse
 - Local folder: `D:\Projects\Admuse\muse`. The parent `D:\Projects\Admuse` is not a git repository.
-- Pull requests #1 to #8 are merged.
+- Pull requests #1 to #10 are merged.
 
 If you can open the repository, these hold the detail:
 
 1. `AGENTS.md`: the rules, design invariants, known gotchas and workflow. It is the source of truth.
 2. `CLAUDE.md`: the current state and test accounts.
 3. `docs/data-model.md`: the agreed database design. Read it before touching data.
-4. `prompts/01` to `prompts/08`: one plan per feature. For a finished one, read from `## Result`.
+4. `prompts/01` to `prompts/09`: one plan per feature. For a finished one, read from `## Result`.
 
 ## Stack
 
@@ -65,6 +67,7 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 | 06 Real ads | Two ads per prompt, live status, retry | #8 |
 | 07 Edits | Edit, Background and Remove on the selected ad, with linked versions | #9 |
 | 08 Teams | Clerk organizations: create, invite, accept and switch from the account menu, shared chats, and sender names on prompts | #10 |
+| 09 Headline and sizes | A headline drawn on the ad, a smart 4:5 crop, one stored 16:9 fill per ad, and named downloads | none yet |
 
 ## How it works
 
@@ -94,6 +97,8 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 
 **Versions.** An edit is a new Asset with `parentId` (the version it came from) and `rootId` (the original ad). Nothing is overwritten. Going back only changes `Chat.selectedAssetId`. A finished edit is selected only if its source is still selected. The strip under the preview lists the versions.
 
+**Sizes and headlines.** 1:1 and 4:5 are signed URLs, cut on delivery. 16:9 is made by AI once, after the user presses Extend, and stored as a `fill` Asset under its ad. The headline is text on the ad's Asset, drawn over any size by the URL, so changing it is free. `lib/cloudinary/render.ts` builds these URLs.
+
 **Model.** The default is `gpt-image-2.6-flare-edit`. `IMAGE_MODEL` can switch to another model listed in `lib/cloudinary/image-models.ts`; the others have not been tested. The default was measured at 18 to 19 seconds and 7 image credits per ad, so 14 per prompt.
 
 ## Not finished
@@ -101,8 +106,7 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 | Item | Current behavior |
 |---|---|
 | Billing and limits | Nothing is charged. The limit is fixed at 200 for everyone, and new ads and edits do not move the credits counter. `lib/entitlements.ts` and `lib/plans.ts` do not exist |
-| Headline, 16:9 fill, upscale | Not built |
-| Resize and Download | Resize only changes the preview. Every size downloads the same uncropped image |
+| Upscale | Not built |
 | `/pricing` | In the header and open to visitors, but there is no page |
 | Profile page | Design only |
 | Home page `/` | Still the Next.js starter page |
@@ -115,7 +119,7 @@ Designs for pricing and profile are in `prompt-assets/`.
 ## Risks
 
 - **Uncapped spending.** Any signed-in user with their own photo can generate and edit without limit.
-- **Little Cloudinary quota left.** 38 of 50 free monthly image credits are used. The remaining 12 cover one Edit, but not a new prompt, which needs 14. Background and Remove use the plan quota instead, which is almost unused (under 1 of 25 credits).
+- **Little Cloudinary quota left.** 46 of 50 free monthly image credits are used. The remaining 4 cover neither an Edit (8) nor a new prompt (14). Background and Remove use the plan quota instead, which is almost unused (under 1 of 25 credits).
 - **Uncharged jobs already exist.** The agreed audit expects a charge for every Generation that did not fail. Ads and edits made since plan 06 have none, so the billing plan must decide how to treat them.
 - **Remove can't tell when it finds nothing.** Cloudinary returns the same picture and reports success, so the user gets an identical version. Detecting it needs an image library.
 - **Background can keep small props.** One coffee bean stayed in a test.

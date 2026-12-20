@@ -1,6 +1,6 @@
 # 09 · Headline, resize and download
 
-Status: approved
+Status: done
 
 **Request:** Add a headline, resize, and download to the preview using the Cloudinary plugin. Draw the headline on the image with a text overlay instead of saving a new file. Make 4:5 a smart crop, and make 16:9 a generative fill that runs once and is reused after that. Give downloads a readable file name.
 
@@ -79,19 +79,19 @@ From the docs: `c_fill,g_auto` needs no add-on. A fill costs about 50 transforma
 
 Branch `feat/09-headline-resize-download` from `main`. Commit each step once its check passes.
 
-- [ ] 1. Copy this plan to `prompts/09-headline-resize-download.md`, set it to `approved`, and index it.
-- [ ] 2. **Headline rules**, `lib/headline.ts`, shared by browser and server: tidy spaces, 80 characters, 24 per word, and an allow list of letters, digits and common punctuation. Accept only scripts that render in step 3.
-- [ ] 3. **Rendering**, `lib/cloudinary/render.ts`: the frame for each size, font choice and size, text encoding, the file name, and signed preview and download URLs built on `credentials()` and the options in `delivery.ts`. Prove it with the new free script `npm run check:render`, which uploads a tiny private image, then deletes it.
-- [ ] 4. **Fill engine:** move the upload and error handling in `effects.ts` into a shared helper, and add `runFill()`. Add `--action=fill` to `check:provider`. (check: 1 real fill, look at it and note time and cost)
-- [ ] 5. **Queue:** `queueFill()` and `fillStatus()` in `lib/data/generations.ts`. Let `insertJob` and `claimJob` accept a job with no message or prompt. `completeJob` saves a fill as kind `fill` without touching the selection, and copies the headline to a new variation. (check: `check:jobs`)
-- [ ] 6. **Studio data:** `saveHeadline()`, and replace `downloads` with `headline` and one view per size: ready (image, download URL, file name), missing, queued, running or failed.
-- [ ] 7. **Actions and status:** `saveHeadlineAction`, `fillAction`, and `app/studio/[chatId]/fills/[jobId]/route.ts`, which answers in the same shape as the message route so `useGenerationStatus` can poll both.
-- [ ] 8. **UI:**
+- [x] 1. Copy this plan to `prompts/09-headline-resize-download.md`, set it to `approved`, and index it.
+- [x] 2. **Headline rules**, `lib/headline.ts`, shared by browser and server: tidy spaces, 80 characters, 24 per word, and an allow list of letters, digits and common punctuation. Accept only scripts that render in step 3.
+- [x] 3. **Rendering**, `lib/cloudinary/render.ts`: the frame for each size, font choice and size, text encoding, the file name, and signed preview and download URLs built on `credentials()` and the options in `delivery.ts`. Prove it with the new free script `npm run check:render`, which uploads a tiny private image, then deletes it.
+- [x] 4. **Fill engine:** move the upload and error handling in `effects.ts` into a shared helper, and add `runFill()`. Add `--action=fill` to `check:provider`. (check: 1 real fill, look at it and note time and cost)
+- [x] 5. **Queue:** `queueFill()` and `fillStatus()` in `lib/data/generations.ts`. Let `insertJob` and `claimJob` accept a job with no message or prompt. `completeJob` saves a fill as kind `fill` without touching the selection, and copies the headline to a new variation. (check: `check:jobs`)
+- [x] 6. **Studio data:** `saveHeadline()`, and replace `downloads` with `headline` and one view per size: ready (image, download URL, file name), missing, queued, running or failed.
+- [x] 7. **Actions and status:** `saveHeadlineAction`, `fillAction`, and `app/studio/[chatId]/fills/[jobId]/route.ts`, which answers in the same shape as the message route so `useGenerationStatus` can poll both.
+- [x] 8. **UI:**
   - Add a Headline button that opens a field with Save and Remove.
   - Show the real image for each size.
   - Give 16:9 its missing state (the square ad in a wide frame with "Extend to 16:9" and "Uses 1 generation"), plus its extending and failed states.
   - Four buttons don't fit the 490 px panel, so Edit, Headline and Resize share a row and Download sits full width below. This differs from the design.
-- [ ] 9. Update `/design-system`, `docs/data-model.md` (headlines carry over) and the stale lines in `CLAUDE.md`. Fill in Result, propose `AGENTS.md` lines and ask before saving them, then rewrite the handoff, which still lists pull requests 9 and 10 as open.
+- [x] 9. Update `/design-system`, `docs/data-model.md` (headlines carry over) and the stale lines in `CLAUDE.md`. Fill in Result, propose `AGENTS.md` lines and ask before saving them, then rewrite the handoff, which still lists pull requests 9 and 10 as open.
 
 ## Files
 
@@ -124,3 +124,31 @@ Branch `feat/09-headline-resize-download` from `main`. Commit each step once its
 - A product high in the frame can sit behind the headline. That comes with the single style.
 - White text on a pale photo relies on the shadow. If it reads badly on a real ad, I'll show you options.
 - Fills add one more action that nothing limits until billing exists.
+
+## Result
+
+Built on `feat/09-headline-resize-download`. No migration and no new dependency.
+
+- **The fill works.** Measured at 6 and 7 s, exactly 16:9 (1820x1024 from a 1024 square), stored private. The product stayed untouched.
+- **One fill per ad.** A real double click made one job, and 16:9 opened after a reload without a new one.
+- **Downloads** are 1024x1024, 819x1024 and 1820x1024 JPGs, named like `soft-light-perfume-campaign-ad-1-16x9.jpg`.
+- **Spent:** 2 of the 3 real fills, and no image credits.
+- **Checks:** `check:render` (39, new), `check:jobs` (64), `check:db` (28), `check:uploads` (23), lint, types and build pass. The API secret isn't in the browser bundle.
+
+Differences from the plan:
+- **Fonts.** Built-in Montserrat cut a Cyrillic headline to "М…" without an error, because it draws those letters with a fallback font but measures with its own. Cyrillic now uses `Montserrat@google`, and Chinese and Japanese use the built-in WenQuanYi Zen Hei. Noto Sans SC is over Cloudinary's 10 MB font limit. Other alphabets are refused with a message.
+- **The `@` in a font name must be `%40`.** A raw `@` works on public images, but a private image's signature is refused with a 401.
+- **The preview shrinks while its controls are open** on desktop. At full size, the headline scrolled out of view while it was being typed.
+- **Tested as Nia Newcomer, not Ada,** because the browser was signed in as her. Her test chat used sample photos stored in Cloudinary, and it and its images were deleted.
+
+Known limits:
+- The headline covers a product that sits high in the frame, and it is likelier at 16:9.
+- Headlines don't show on thumbnails.
+
+Not tested: a fill that times out with an unknown outcome, Try again on a failed fill in the browser (`check:jobs` covers its logic), a real AI edit keeping its headline (also covered there), and clicking Download in the browser (the files and their names were checked over HTTP).
+
+## What we learned
+
+- Store what is expensive and derive what is cheap. The fill is one stored picture, so any number of headlines can be drawn over it for free.
+- A unique index makes "once" true. Three requests at the same moment still make one job, without any locking code.
+- A successful response isn't proof that a picture is right. The cut-off headline returned 200, and only looking at it showed the problem.
