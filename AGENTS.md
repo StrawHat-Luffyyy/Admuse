@@ -23,10 +23,10 @@ This file is the project's memory and holds every decision that is still true. E
 ## Commands
 
 ```bash
-nvm use                                # Node 24 (.nvmrc), because Prisma 8 wants Node 22.18, 24.11 or 26
+nvm use 24                             # Node 24 (there is no .nvmrc yet), because Prisma 8 wants Node 22.18, 24.11 or 26
 npm run dev                            # starts the app on localhost port 3000
 npm run lint
-npm run typecheck                      # tsc --noEmit (add the script if missing)
+npm run typecheck                      # tsc --noEmit
 npm run build
 npx prisma contract emit               # after any change to the contract
 npx prisma migration plan --name <what>   # plan a migration from the contract, then commit it
@@ -37,8 +37,9 @@ npx tsx prisma/seed.ts <clerkUserId>   # dev sample chats for one user (skips a 
 npm run check:db                       # prove the database refuses every forbidden write (rolled back)
 npm run check:uploads                  # prove Cloudinary refuses unsigned access and access from another user
 npm run setup:cloudinary               # create or fix the results upload preset
-npm run check:provider -- --yes        # one real, paid generation through the provider; without --yes it only explains
+npm run check:provider -- --yes        # one real, paid image; add --action=background or remove for an effect; without --yes it only explains
 npm run check:jobs                     # prove double sends, retries, races and crashes are safe, on the database (free)
+powershell -ExecutionPolicy Bypass -File scripts/context-usage.ps1   # how full the latest Claude Code session is (free; -Live keeps watching)
 npm run check:credits                  # prove double clicks, retries and races never overcharge, on the database (added with billing)
 npm run sweep                          # resolve stuck jobs (added with failure handling)
 npm run audit:credits                  # check the credit invariant (added with failure handling)
@@ -50,8 +51,8 @@ Never assume a version. Read `package.json` and `npm ls`, then the docs for thos
 
 - **Next.js.** Use the bundled docs in `node_modules/next/dist/docs/`. Next.js 16 uses `proxy.ts`, not `middleware.ts`.
 - **Clerk.** Use the Clerk skills (`clerk`, `clerk-setup`, `clerk-nextjs-patterns`, `clerk-billing`) and the Clerk MCP.
-- **Cloudinary.** Use the Cloudinary plugin's MCP servers and skills (`cloudinary-docs`, `cloudinary-transformations`, `cloudinary-upload`, `cloudinary-next`). For Image Generation read the API reference at https://cloudinary.com/documentation/image_generation_api_reference
-- **Prisma and Postgres.** Prisma ORM 8, which is a release candidate. Pin one exact version, because Prisma promises no compatibility between release candidates. Never write version 7 code from memory (`PrismaClient`, `schema.prisma`, `prisma migrate`). Use the Prisma 8 docs, the `prisma-orm-setup` skill, the Prisma MCP, and the PostgreSQL docs for constraints, transactions and locking.
+- **Cloudinary.** Use the Cloudinary MCP, and find docs pages through https://cloudinary.com/documentation/llms.txt. If the `cloudinary-docs`, `cloudinary-transformations`, `cloudinary-upload` and `cloudinary-next` skills are installed, use them too. For Image Generation read the API reference at https://cloudinary.com/documentation/image_generation_api_reference
+- **Prisma and Postgres.** Prisma ORM 8, which is a release candidate. Pin one exact version, because Prisma promises no compatibility between release candidates. Never write version 7 code from memory (`PrismaClient`, `schema.prisma`, `prisma migrate`). Use the Prisma 8 docs, the skill that ships with the package (`node_modules/@prisma/orm-postgres/skills/prisma-8/SKILL.md`), the Prisma MCP, and the PostgreSQL docs for constraints, transactions and locking.
 - **Browser.** Use the browser pane for screenshots, at 1440 px and 390 px.
 - When a skill and the installed package disagree, trust the package source.
 
@@ -65,7 +66,8 @@ Each kind of data has one source of truth. Ask before moving a responsibility.
 - **Deleting.** Deleting a chat deletes its messages, assets and Generation rows; its CreditEntry rows stay (with `generationId` cleared), so credits never come back. A Clerk `user.deleted` webhook deletes an account: the User row cascades, then the Cloudinary images are deleted by the `user:<id>` tag (`docs/data-model.md`).
 - **Images.** Cloudinary makes and stores every pixel. All calls are in `lib/cloudinary/`, and jobs only call its start, check and find. Product photos live at `admuse/users/<userId>/products/<uploadId>`: the browser holds only the upload id, and the server rebuilds the path from the session, so a request can't name another user's file (plan 05). There is no fake image provider.
 - **Jobs.** `lib/jobs/` claims, starts, completes, fails and sweeps, and once billing is built it also reserves (the message first, then a conditional charge). The `Generation` table is the queue, and the append-only `CreditEntry` table is the ledger: every change to `UsagePeriod.used`, including support grants, is one entry in the same transaction. Jobs run in `after()` once the transaction commits and check Cloudinary every 2 s, and the studio polls a narrow route per message every 2 s. A job gets 120 s; past that, the status route of an open chat finishes or fails it, because `after()` dies with its server (plan 06). A retry is a new row keyed `retry:<failedJobId>`, so a double click can't pay twice (plan 06).
-- **Actions.** `lib/actions/` maps each pill to its provider call and credit cost.
+- **Actions.** `lib/actions/` maps each pill to its cost, its number of images and what Cloudinary is sent, and `lib/jobs/run.ts` picks the engine. Edit uses the image model with the product photo as a second reference, so the product doesn't drift over many edits. Background and Remove use Cloudinary effects, which change only their part of the ad and bill as transformations (plan 07).
+- **Versions.** An edit is a new `variation` Asset under the version it was made from, so going back only moves `Chat.selectedAssetId`. A finished job selects its result only while its source is still selected, so it never overrides the user (plan 07).
 - **UI.** Primitives are in `components/ui/` and tokens are in `app/globals.css` (`@theme`). No raw colors, fonts or radii anywhere else. Variants use cva, classes merge with `cn()` from `lib/cn.ts` (add every new token name to its merge list, or tailwind-merge drops classes like `text-h1`), and icons come from lucide-react. Studio components take typed props and get server actions from pages as props, and import only `lib/data/types` from `lib/data/`, so the data source can change without touching them (plan 02).
 - **Derived values.** Shadows, glows and gradients reference color tokens through `color-mix()` on `var(--color-…)`, never raw `rgb()`, so changing one token changes every place it appears.
 - **Design system page.** `/design-system` is dev only (`notFound()` in production). Update it whenever a component or state changes, and never let `proxy.ts` allow it in production.
@@ -123,8 +125,10 @@ Designs arrive as images attached to the prompt. Pages match them in layout, spa
 - **Seed and Studio.** Prisma 8 has no seed command and no Studio. Seed with a plain script that imports `db`, and browse data with Prisma 7's Studio from outside the project.
 - **Prisma Postgres URLs.** Use `postgres://…`. The `prisma+postgres://accelerate…` URLs are retired on 1 Dec 2026. A database from `npx create-db` is deleted after 24 hours unless you claim it. End `DATABASE_URL` with `sslmode=verify-full`, because `pg` is changing what `require` means.
 - **Cache Components and the clock.** Call `connection()` (from `next/server`) before `new Date()` or `randomUUID()` in a server render, inside a Suspense boundary. The Prisma runtime calls `randomUUID()` on every query, so every read in `lib/data/` calls `connection()` first. Stamp times with the database's `now()`, never the app server's clock, so rows sort consistently.
-- **Image model.** `gpt-image-2.6-flare-edit` by default, about 19 s and 7 Cloudinary credits per 1K image. `IMAGE_MODEL` switches it to another model listed in `lib/cloudinary/image-models.ts` (plan 06).
+- **Image model.** `gpt-image-2.6-flare-edit` by default, about 19 s and 7 Cloudinary credits per 1K image, or 26 s and 8 credits with two references. `IMAGE_MODEL` switches it to another model listed in `lib/cloudinary/image-models.ts` (plan 06).
 - **Image Generation.** It uses `image_to_image`, `"async": true`, one image per request, takes 20 to 40 s, and refers to the photo by its `asset_id`. It ignores the preset's `type`, so results land as public `upload` and the job renames them to `authenticated`. A repeat start to the same public id bills again. A key without upload permission returns a temporary image, which counts as a failure. A 403 "no active subscription" means the add on was never activated.
+- **Effects.** Upload the source's signed URL with the effect as `transformation`, and the result is stored once, already private (7 to 15 s). User text goes through `lib/actions/effect-text.ts`, because `/`, `,` and `:` in it are commands that could overlay another user's image. Remove returns the same picture when it finds nothing, with no error (plan 07).
+- **Cloudinary error text.** It can contain a signed URL, which never expires. Strip URLs before logging (plan 07).
 - **Double billing.** An eager AI edit must match the delivered URL exactly, and saving results as new assets avoids this. `f_auto` and widths run the AI again on AI URLs.
 - **Silent failures.** A failed AI transformation that runs on request only shows in `X-Cld-Error`. Give up after 90 s and refund.
 - **Folders.** Check dynamic or fixed folder mode first. In fixed mode the folder is the public id's path, so there is no `asset_folder`, and the Admin API reports `folder`.
@@ -139,6 +143,19 @@ Designs arrive as images attached to the prompt. Pages match them in layout, spa
 - **notFound() and status.** With Cache Components, `notFound()` inside `<Suspense>` runs after the shell is sent, so the page keeps HTTP 200 and gets `noindex`. Prove ownership by what is sent, not by the status code; a real 404 needs the check before the shell (in `proxy.ts`).
 - **Stale dev CSS.** Turbopack's dev cache can serve an old `globals.css`. Delete `.next/dev` and restart `npm run dev`.
 
+## Context
+
+Whatever enters a session is paid for again on every later call, so keep it small.
+
+- **Start.** Read the `Next session` block in `docs/handoff-report.md`, then the active plan. Read the rest of the report only when you need it.
+- **Finished plans.** Read from `## Result` to the end. Read the earlier sections only when you need the reason for a decision.
+- **Code.** Search first, then read the lines you need. Don't print several whole files in one command.
+- **Docs.** Send large lookups (Prisma docs search, Cloudinary's `get-tx-reference`, wide exploration) to a subagent that returns only the answer and its source. Check exact signatures in the package source yourself.
+- **Output.** Show the summary line of a passing check, and a failure in full.
+- **Screenshots.** Use half scale while iterating, and full size for the final comparison.
+- **Measuring.** Don't run `/context` in a session that is doing work: on desktop 2.1.353 its output (about 52,000 tokens here) goes to the model with the next prompt and stays. Run `scripts/context-usage.ps1` in a separate terminal instead.
+- **Compaction.** Compact after a committed step, never in the middle of one. The `PreCompact` hook in `.claude/settings.json` says what the summary must keep.
+
 ## How we build features
 
 **Design session** ("plan with me", "walk me through", "interview me"). No code. Start from zero and go step by step, first what the app remembers, then the tables, then one at a time. Ask one or two simple questions per turn, each with a recommended answer and its trade off. Save the hard questions for last, and push back when an answer breaks an invariant. Finish with a summary to approve, then write the document and add a line here pointing at it.
@@ -149,11 +166,13 @@ Designs arrive as images attached to the prompt. Pages match them in layout, spa
 
 1. **Understand.** Load every skill the request names and any that fits. Study attached designs, the code involved and the docs for every API.
 2. **Ask.** If scope, behavior, data shape or cost is unclear, ask in the question panel. Pick sensible defaults for the rest and list them.
-3. **Plan.** Copy `prompts/TEMPLATE.md` to `prompts/NN-feature-name.md` and fill it in, including the Design section. Set its status to `review` and index it. The plan must be self contained, so a fresh session can build from this file plus the plan.
-4. **Stop for approval.** Write no app code until the user approves. Summarize in five lines and ask with three options, "Approve and build now", "Approve, I'll build in a fresh session" and "Change something".
+3. **Plan.** Use plan mode for complex, high risk or architectural work, which means anything that touches an invariant, the schema, auth, paid jobs or several parts of the app. For smaller work, write the plan file directly and leave out the template sections that don't apply, because plan mode puts the whole plan in the context several times. Either way, copy `prompts/TEMPLATE.md` to `prompts/NN-feature-name.md` and fill it in, including the Design section for anything that needed plan mode. Set its status to `review` and index it. The plan must be self contained, so a fresh session can build from this file plus the plan.
+4. **Stop for approval.** Write no app code until the user approves. Summarize in five lines and ask with three options, "Approve, I'll build in a fresh session" (the default, recommended first), "Approve and build now" and "Change something". For a fresh session, set the status to `approved`, hand off as below, and give the user the prompt to start it with, "build plan NN".
 5. **Build** step by step ("build plan NN" starts here). Tick and commit each step as its check passes. If a step needs something the plan didn't approve, stop and ask.
 6. **Verify** with evidence. Run every check in the plan's Verification section and show the output.
-7. **Close out.** Write `## Result` and `## What we learned`, set the status to `done`, and update the index. Propose edits to this file, with one line and its reason for each lasting choice the plan made. Rewrite or delete stale lines, and keep it under 170 lines. Ask before saving.
+7. **Close out.** Write `## Result` and `## What we learned`, set the status to `done`, and update the index. Propose edits to this file, with one line and its reason for each lasting choice the plan made. Rewrite or delete stale lines. The target is under 170 lines; the file is over it until the gotchas move to path scoped rules, so add a line only when it earns its place. Ask before saving. Then hand off as below.
+
+**Handing off.** Progress lives in the repo, because a new session can't see this chat. When a plan is approved for a fresh session, when a plan closes, when work stops partway, or when the user asks for a handoff (including `/handoff`, whose default temp folder is not used here), rewrite the `Next session` block in `docs/handoff-report.md` and commit it. Replace the block instead of adding to it, keep it near 15 lines, and link to plans instead of repeating them. Correct any other line of the report that the work made wrong.
 
 ## Reporting
 

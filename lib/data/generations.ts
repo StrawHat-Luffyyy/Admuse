@@ -3,7 +3,7 @@
 // function takes the caller's userId and only touches that user's rows.
 
 import { randomUUID } from "node:crypto";
-import { adPrompt, VARIATIONS_PER_PROMPT } from "@/lib/ad-prompt";
+import { ACTIONS, isPillAction, type PillAction } from "@/lib/actions";
 import { resultPublicId, type ResultImage } from "@/lib/cloudinary/generate";
 import { isCloudinaryPublicId } from "@/lib/cloudinary/delivery";
 import type { VariationStatus } from "@/lib/data/types";
@@ -20,7 +20,16 @@ export function isUniqueViolation(error: unknown): boolean {
   return (error as { sqlState?: string } | null)?.sqlState === "23505";
 }
 
-type NewJob = { userId: string; chatId: string; messageId: string; slot: number; sourceAssetId: string; prompt: string; key: string };
+type NewJob = {
+  userId: string;
+  chatId: string;
+  messageId: string;
+  slot: number;
+  action: PillAction;
+  sourceAssetId: string;
+  prompt: string;
+  key: string;
+};
 
 /** Times and the month come from the database's clock. The cost is recorded but not charged until billing. */
 async function insertJob(tx: Tx, job: NewJob): Promise<string> {
@@ -28,7 +37,7 @@ async function insertJob(tx: Tx, job: NewJob): Promise<string> {
   await tx.execute(
     tx.raw.sql`INSERT INTO "Generation"
       ("id", "userId", "chatId", "messageId", "slot", "action", "sourceAssetId", "prompt", "cost", "periodStart", "status", "idempotencyKey", "deadlineAt")
-      VALUES (${id}::uuid, ${job.userId}, ${job.chatId}::uuid, ${job.messageId}::uuid, ${job.slot}::int, 'generate', ${job.sourceAssetId}::uuid, ${job.prompt}, 1,
+      VALUES (${id}::uuid, ${job.userId}, ${job.chatId}::uuid, ${job.messageId}::uuid, ${job.slot}::int, ${job.action}, ${job.sourceAssetId}::uuid, ${job.prompt}, ${ACTIONS[job.action].cost}::int,
         date_trunc('month', now() AT TIME ZONE 'UTC')::date, 'queued', ${job.key}, now() + ${DEADLINE_SECONDS}::int * interval '1 second')`
       .affectedCount()
       .build(),
@@ -40,21 +49,23 @@ function submitKey(submitId: string, slot: number): string {
   return `${submitId}:${slot}`;
 }
 
-/** Saves one queued job per variation. A repeat of the same submit breaks the unique key. */
-export async function queueAds(
+/** Saves one queued job per image the action makes. A repeat of the same submit breaks the unique key. */
+export async function queueJobs(
   tx: Tx,
-  input: { userId: string; chatId: string; messageId: string; productId: string; brief: string; submitId: string },
+  input: { userId: string; chatId: string; messageId: string; action: PillAction; sourceAssetId: string; text: string; submitId: string },
 ): Promise<string[]> {
+  const { images, prompt } = ACTIONS[input.action];
   const ids: string[] = [];
-  for (let slot = 0; slot < VARIATIONS_PER_PROMPT; slot += 1) {
+  for (let slot = 0; slot < images; slot += 1) {
     ids.push(
       await insertJob(tx, {
         userId: input.userId,
         chatId: input.chatId,
         messageId: input.messageId,
         slot,
-        sourceAssetId: input.productId,
-        prompt: adPrompt(input.brief, slot),
+        action: input.action,
+        sourceAssetId: input.sourceAssetId,
+        prompt: prompt(input.text, slot),
         key: submitKey(input.submitId, slot),
       }),
     );
@@ -68,7 +79,14 @@ export async function wasSubmitted(userId: string, chatId: string, submitId: str
   return job !== null;
 }
 
-export type ClaimedJob = { id: string; prompt: string; productPublicId: string };
+export type ClaimedJob = {
+  id: string;
+  action: PillAction;
+  prompt: string;
+  /** The image to work from: the product photo for Generate, the chosen version for an edit. */
+  sourcePublicId: string;
+  productPublicId: string;
+};
 
 /** queued → running. Null when another process has the job, or it is too late to start. */
 export async function claimJob(userId: string, id: string): Promise<ClaimedJob | null> {
@@ -80,10 +98,12 @@ export async function claimJob(userId: string, id: string): Promise<ClaimedJob |
         .build(),
     );
     if (affectedRows !== 1) return null;
-    const job = await tx.orm.public.Generation.where({ id, userId }).select("prompt", "sourceAssetId").first();
-    const product = job && (await tx.orm.public.Asset.where({ id: job.sourceAssetId, userId }).select("publicId").first());
-    if (!job?.prompt || !product) throw new Error("A queued job has no prompt or product photo.");
-    return { id, prompt: job.prompt, productPublicId: product.publicId };
+    const job = await tx.orm.public.Generation.where({ id, userId }).select("chatId", "action", "prompt", "sourceAssetId").first();
+    const source = job && (await tx.orm.public.Asset.where({ id: job.sourceAssetId, userId }).select("publicId").first());
+    const product = job && (await tx.orm.public.Asset.where({ chatId: job.chatId, userId, kind: "product" }).select("publicId").first());
+    if (!job?.prompt || !source || !product) throw new Error("A queued job has no prompt, source or product photo.");
+    if (!isPillAction(job.action)) throw new Error("Nothing runs this kind of job yet.");
+    return { id, action: job.action, prompt: job.prompt, sourcePublicId: source.publicId, productPublicId: product.publicId };
   });
 }
 
@@ -96,7 +116,12 @@ export async function saveTask(userId: string, id: string, providerTaskId: strin
   );
 }
 
-/** running → succeeded, with its Asset. The chat's first finished ad becomes the selected one. */
+/**
+ * running → succeeded, with its Asset. A version joins the family (root) of the
+ * one it was made from, and an ad made from the product starts its own. It is
+ * selected only while nothing is, or while its source still is, so a user who
+ * moved on keeps their choice. (The product itself is never selected.)
+ */
 export async function completeJob(userId: string, id: string, image: ResultImage): Promise<boolean> {
   if (image.publicId !== resultPublicId(id)) throw new Error("That image belongs to another job.");
   return db.transaction(async (tx) => {
@@ -110,6 +135,9 @@ export async function completeJob(userId: string, id: string, image: ResultImage
     const job = await tx.orm.public.Generation.where({ id, userId }).select("chatId", "sourceAssetId").first();
     if (!job) throw new Error("The job disappeared while it was finishing.");
 
+    const source = await tx.orm.public.Asset.where({ id: job.sourceAssetId, userId }).select("rootId").first();
+    if (!source) throw new Error("The job's source disappeared while it was finishing.");
+
     const assetId = randomUUID();
     await tx.orm.public.Asset.create({
       id: assetId,
@@ -117,13 +145,14 @@ export async function completeJob(userId: string, id: string, image: ResultImage
       userId,
       kind: "variation",
       parentId: job.sourceAssetId,
-      rootId: assetId,
+      rootId: source.rootId ?? assetId,
       generationId: id,
       ...image,
     });
     await tx.execute(
       tx.raw.sql`UPDATE "Chat" SET "selectedAssetId" = ${assetId}::uuid
-        WHERE "id" = ${job.chatId}::uuid AND "userId" = ${userId} AND "selectedAssetId" IS NULL`
+        WHERE "id" = ${job.chatId}::uuid AND "userId" = ${userId}
+          AND ("selectedAssetId" IS NULL OR "selectedAssetId" = ${job.sourceAssetId}::uuid)`
         .affectedCount()
         .build(),
     );
@@ -148,18 +177,18 @@ export async function failJob(userId: string, id: string, reason: string): Promi
  */
 export async function retryJob(userId: string, chatId: string, failedId: string): Promise<{ queued: string } | "already" | "missing"> {
   const failed = await db.orm.public.Generation.where({ id: failedId, chatId, userId, status: "failed" })
-    .select("messageId", "slot", "sourceAssetId", "prompt")
+    .select("messageId", "slot", "action", "sourceAssetId", "prompt")
     .first();
-  if (!failed?.messageId || !failed.prompt) return "missing";
-  const product = await db.orm.public.Asset.where({ id: failed.sourceAssetId, userId }).select("publicId").first();
-  // Seeded chats have a sample photo that Cloudinary doesn't hold.
-  if (!product || !isCloudinaryPublicId(product.publicId)) return "missing";
+  if (!failed?.messageId || !failed.prompt || !isPillAction(failed.action)) return "missing";
+  const source = await db.orm.public.Asset.where({ id: failed.sourceAssetId, userId }).select("publicId").first();
+  // Seeded chats have sample images that Cloudinary doesn't hold.
+  if (!source || !isCloudinaryPublicId(source.publicId)) return "missing";
 
-  const { messageId, slot, sourceAssetId, prompt } = failed;
+  const { messageId, slot, action, sourceAssetId, prompt } = failed;
   try {
     return {
       queued: await db.transaction((tx) =>
-        insertJob(tx, { userId, chatId, messageId, slot, sourceAssetId, prompt, key: `retry:${failedId}` }),
+        insertJob(tx, { userId, chatId, messageId, slot, action, sourceAssetId, prompt, key: `retry:${failedId}` }),
       ),
     };
   } catch (error) {

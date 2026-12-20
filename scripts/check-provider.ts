@@ -1,7 +1,11 @@
-// Makes ONE real ad through Cloudinary, proves it ends up private, then deletes
-// the files it made. It spends Image Generation credits, so it needs --yes.
+// Makes ONE real image through Cloudinary, proves it ends up private, then
+// deletes the files it made. It spends credits, so it needs --yes.
 //
 //   npm run check:provider -- --yes
+//   npm run check:provider -- --yes --action=remove --text="the cup"
+//   npm run check:provider -- --yes --action=background --text="a sunny beach"
+//
+// --photo=<file> picks the picture to start from, --out=<file> saves the result.
 
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
@@ -11,6 +15,7 @@ import { cloudinary, credentials, withTimeout } from "@/lib/cloudinary/client";
 import { signedImageUrl } from "@/lib/cloudinary/delivery";
 import { checkGeneration, claimResult, GenerationRefused, resultPublicId, startGeneration } from "@/lib/cloudinary/generate";
 import { imageModel } from "@/lib/cloudinary/image-models";
+import { runEffect, type EffectName } from "@/lib/cloudinary/effects";
 import { signUpload } from "@/lib/cloudinary/uploads";
 import { adPrompt } from "@/lib/ad-prompt";
 
@@ -23,9 +28,41 @@ function check(name: string, ok: boolean, detail = "") {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
 }
 
-async function creditsUsed(): Promise<number | undefined> {
-  const usage = (await withTimeout(cloudinary.api.usage(credentials()))) as { image_generation?: { usage: number; limit: number } };
-  return usage.image_generation?.usage;
+function argument(name: string): string | undefined {
+  return process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+}
+
+const action = (argument("action") ?? "generate") as "generate" | EffectName;
+
+/** Effects bill as transformations, models as Image Generation credits. */
+async function creditsUsed(): Promise<string> {
+  const usage = (await withTimeout(cloudinary.api.usage(credentials()))) as {
+    image_generation?: { usage: number };
+    transformations?: { usage: number };
+  };
+  return `${usage.image_generation?.usage} image credits and ${usage.transformations?.usage} transformations`;
+}
+
+/** Makes one ad with the image model. Returns how it ended. */
+async function generate(productPublicId: string): Promise<string> {
+  const refused = await startGeneration({ generationId: randomUUID(), references: [`${productPublicId}-missing`], prompt: "x" }).catch((e: unknown) => e);
+  check("a missing photo is refused before anything starts", refused instanceof GenerationRefused);
+  const began = Date.now();
+  const taskId = await startGeneration({ generationId, references: [productPublicId], prompt: adPrompt("Morning light on a wooden table, warm and calm.", 0) });
+  let state = await checkGeneration(taskId);
+  while (state === "running" && Date.now() - began < 180_000) {
+    await sleep(2_000);
+    state = await checkGeneration(taskId);
+  }
+  return state;
+}
+
+async function effect(name: EffectName, sourcePublicId: string): Promise<string> {
+  const text = argument("text") ?? (name === "remove" ? "the cup" : "a sunny beach");
+  const hostile = await runEffect({ userId, generationId: randomUUID(), sourcePublicId, effect: name, text: "x/l_secret" }).catch((e: unknown) => e);
+  check("text with commands in it is refused before anything starts", hostile instanceof GenerationRefused);
+  await runEffect({ userId, generationId, sourcePublicId, effect: name, text });
+  return "completed";
 }
 
 async function statusOf(url: string): Promise<number> {
@@ -35,8 +72,10 @@ async function statusOf(url: string): Promise<number> {
 }
 
 async function main() {
+  if (!["generate", "background", "remove"].includes(action)) throw new Error("--action must be generate, background or remove.");
+  const engine = action === "generate" ? imageModel() : `the ${action} effect`;
   if (!process.argv.includes("--yes")) {
-    console.log(`This makes one real image with ${imageModel()} and spends Cloudinary credits.\nRun it with: npm run check:provider -- --yes`);
+    console.log(`This makes one real image with ${engine} and spends Cloudinary credits.\nRun it with: npm run check:provider -- --yes`);
     return;
   }
   const photo = signUpload(userId);
@@ -45,23 +84,14 @@ async function main() {
   try {
     const body = new FormData();
     for (const [key, value] of Object.entries(photo.fields)) body.set(key, value);
-    body.set("file", new Blob([await readFile("public/sample/coffee-product.webp")]), "photo");
+    body.set("file", new Blob([await readFile(argument("photo") ?? "public/sample/coffee-product.webp")]), "photo");
     const uploaded = await fetch(photo.url, { method: "POST", body, signal: AbortSignal.timeout(30_000) });
     check("the test photo is uploaded privately", uploaded.ok, `${uploaded.status}`);
 
-    const refused = await startGeneration({ generationId: randomUUID(), productPublicId: `${productPublicId}-missing`, prompt: "x" }).catch((e: unknown) => e);
-    check("a missing photo is refused before anything starts", refused instanceof GenerationRefused);
-
     const before = await creditsUsed();
     const began = Date.now();
-    const taskId = await startGeneration({ generationId, productPublicId, prompt: adPrompt("Morning light on a wooden table, warm and calm.", 0) });
-    console.log(`Started with ${imageModel()}.`);
-
-    let state = await checkGeneration(taskId);
-    while (state === "running" && Date.now() - began < 180_000) {
-      await sleep(2_000);
-      state = await checkGeneration(taskId);
-    }
+    console.log(`Starting with ${engine}.`);
+    const state = action === "generate" ? await generate(productPublicId) : await effect(action, productPublicId);
     const seconds = Math.round((Date.now() - began) / 1000);
     check("the task completes", state === "completed", `${state} after ${seconds} s`);
 
@@ -75,13 +105,13 @@ async function main() {
     const signed = await fetch(signedImageUrl(resultPublicId(generationId), 800), { signal: AbortSignal.timeout(30_000) });
     const pixels = Buffer.from(await signed.arrayBuffer());
     check("the signed URL opens", signed.status === 200, `${signed.status}`);
-    const out = process.argv.find((arg) => arg.startsWith("--out="))?.slice(6);
+    const out = argument("out");
     if (out) await (await import("node:fs/promises")).writeFile(out, pixels);
     for (const type of ["upload", "authenticated"]) {
       const status = await statusOf(`${base}/${type}/${resultPublicId(generationId)}.jpg`);
       check(`the unsigned ${type} URL is refused`, status === 401 || status === 404, `${status}`);
     }
-    console.log(`Image Generation credits used this month: ${before} before, ${await creditsUsed()} after (may lag).`);
+    console.log(`Used this month: ${before} before, ${await creditsUsed()} after (may lag).`);
   } finally {
     for (const [publicId, type] of [
       [productPublicId, "authenticated"],

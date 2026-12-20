@@ -43,27 +43,29 @@ async function call(path: string, timeoutMs: number, body?: object): Promise<{ s
   return { status: response.status, json: await response.json().catch(() => null) };
 }
 
+/** Runs before anything starts, so a failure here is a definite no. */
+async function assetIdOf(publicId: string): Promise<string> {
+  const found: unknown = await withTimeout(
+    cloudinary.api.resource(publicId, { ...credentials(), resource_type: "image", type: "authenticated" }),
+  ).catch((error: unknown) => {
+    throw new GenerationRefused(isNotFound(error) ? 404 : 503, "a reference image couldn't be read");
+  });
+  return z.object({ asset_id: z.string().min(1) }).parse(found).asset_id;
+}
+
 const started = z.object({ data: z.object({ task_id: z.string().min(1) }) });
 
 /**
- * Starts one image and returns its task id. Never call it twice for one
+ * Starts one image and returns its task id. The prompt calls the references [1],
+ * [2] and so on, by their order. Never call it twice for one
  * generation: a second start is a second bill.
  */
-export async function startGeneration(input: { generationId: string; productPublicId: string; prompt: string }): Promise<string> {
-  const photo = z
-    .object({ asset_id: z.string().min(1) })
-    .parse(
-      await withTimeout(
-        cloudinary.api.resource(input.productPublicId, { ...credentials(), resource_type: "image", type: "authenticated" }),
-      ).catch((error: unknown) => {
-        // Nothing has started yet, so this is a definite no.
-        throw new GenerationRefused(isNotFound(error) ? 404 : 503, "the product photo couldn't be read");
-      }),
-    );
+export async function startGeneration(input: { generationId: string; references: string[]; prompt: string }): Promise<string> {
+  const assetIds = await Promise.all(input.references.map(assetIdOf));
 
   const { status, json } = await call("image_to_image", START_TIMEOUT_MS, {
     prompt: input.prompt,
-    reference_images: [{ source_type: "managed_asset", asset_id: photo.asset_id }],
+    reference_images: assetIds.map((asset_id) => ({ source_type: "managed_asset", asset_id })),
     model: { id: imageModel() },
     image_size: { aspect_ratio: "1:1", resolution: "1K" },
     format: "jpeg",

@@ -1,9 +1,10 @@
 "use client";
 
-import { Crop, Pencil, Plus, Sparkles, Zap } from "lucide-react";
+import { Crop, Plus, Sparkles, Zap } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Composer } from "@/components/studio/composer";
 import { MessageBubble } from "@/components/studio/message-bubble";
+import { EDIT_MODES, MODES } from "@/components/studio/modes";
 import { ProductUpload, uploadProblem, type UploadStatus } from "@/components/studio/product-upload";
 import { uploadPhoto } from "@/components/studio/upload-photo";
 import { Button } from "@/components/ui/button";
@@ -109,9 +110,11 @@ export function NewChatForm({ create, signUpload, variations }: NewChatFormProps
           <Button type="submit" variant="action" icon={Sparkles} loading={pending} disabled={!ready} className="shrink-0">
             Generate
           </Button>
-          <Button variant="secondary" icon={Pencil} disabled className="shrink-0">
-            Edit
-          </Button>
+          {EDIT_MODES.map((mode) => (
+            <Button key={mode} variant="secondary" icon={MODES[mode].icon} disabled className="shrink-0">
+              {MODES[mode].label}
+            </Button>
+          ))}
           <Button variant="secondary" icon={Crop} disabled className="shrink-0">
             Resize
           </Button>

@@ -12,13 +12,14 @@
 import { connection } from "next/server";
 import { z } from "zod";
 import { db } from "@/prisma/db";
+import type { PillAction } from "@/lib/actions";
 import { VARIATIONS_PER_PROMPT } from "@/lib/ad-prompt";
 import { ASPECT_RATIOS, type AspectRatio } from "@/lib/aspect";
 import { isCloudinaryPublicId, signedImageUrl } from "@/lib/cloudinary/delivery";
 import type { UploadedPhoto } from "@/lib/cloudinary/uploads";
-import { isUniqueViolation, queueAds, wasSubmitted } from "@/lib/data/generations";
+import { isUniqueViolation, queueJobs, wasSubmitted } from "@/lib/data/generations";
 import { isSamplePublicId, SAMPLE_PRODUCT, sampleSrc } from "@/lib/data/sample-images";
-import type { Chat, ChatSummary, ImageRef, Message, Usage, Variation } from "@/lib/data/types";
+import type { Chat, ChatSummary, ImageRef, Message, Usage, Variation, Version } from "@/lib/data/types";
 
 type AssetRow = { id: string; kind: string; publicId: string; format: string; width: number; height: number; generationId: string | null };
 
@@ -69,6 +70,26 @@ export async function listChats(userId: string): Promise<ChatSummary[]> {
   }));
 }
 
+type VersionRow = { id: string; kind: string; parentId: string | null; rootId: string | null; generationId: string | null; createdAt: string };
+
+/** Numbers the versions of each ad in the order they finished. Keyed by asset id. */
+function versionsOf(assets: VersionRow[]): Map<string, Version> {
+  const generationOf = new Map(assets.map((asset) => [asset.id, asset.generationId]));
+  const counts = new Map<string, number>();
+  const versions = new Map<string, Version>();
+  const ads = assets.filter((asset) => asset.kind === "variation");
+  // The original finished before anything made from it, so it is always first.
+  ads.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  for (const ad of ads) {
+    const rootId = ad.rootId && generationOf.get(ad.rootId);
+    if (!ad.rootId || !rootId) continue;
+    const number = (counts.get(ad.rootId) ?? 0) + 1;
+    counts.set(ad.rootId, number);
+    versions.set(ad.id, { rootId, number, from: ad.parentId ? versions.get(ad.parentId)?.number : undefined });
+  }
+  return versions;
+}
+
 export async function getChat(userId: string, chatId: string): Promise<Chat | null> {
   await connection();
   if (!isId(chatId)) return null;
@@ -88,6 +109,7 @@ export async function getChat(userId: string, chatId: string): Promise<Chat | nu
   const title = chat.title;
   const product = assets.find((asset) => asset.kind === "product");
   const assetById = new Map(assets.map((asset) => [asset.id, asset]));
+  const versions = versionsOf(assets);
   const resultByGeneration = new Map(assets.filter((a) => a.generationId).map((asset) => [asset.generationId!, asset]));
 
   function variationsFor(messageId: string): Variation[] {
@@ -102,14 +124,12 @@ export async function getChat(userId: string, chatId: string): Promise<Chat | nu
         const variation: Variation = { id: generation.id, status: generation.status };
         const result = resultByGeneration.get(generation.id);
         if (generation.status === "succeeded" && result) {
-          variation.image = imageOf(result, `Ad concept ${slot + 1} for ${title}`, FULL);
+          variation.version = versions.get(result.id);
+          const name = generation.action === "generate" ? `Ad concept ${slot + 1}` : `Version ${variation.version?.number} of an ad`;
+          variation.image = imageOf(result, `${name} for ${title}`, FULL);
           variation.downloads = downloadsFor(variation.image);
         }
         if (generation.status === "failed") variation.error = generation.error ?? "This one didn't come through.";
-        if (generation.action !== "generate") {
-          const parentGeneration = assetById.get(generation.sourceAssetId)?.generationId;
-          if (parentGeneration) variation.parentId = parentGeneration;
-        }
         return variation;
       });
   }
@@ -129,6 +149,8 @@ export async function getChat(userId: string, chatId: string): Promise<Chat | nu
         role: message.role,
         text: message.text,
         createdAt: message.createdAt,
+        action: message.action ?? undefined,
+        sourceId: (message.sourceAssetId && assetById.get(message.sourceAssetId)?.generationId) || undefined,
         variations: message.role === "assistant" ? variationsFor(message.id) : [],
       }),
     ),
@@ -144,7 +166,12 @@ export async function getUsage(userId: string): Promise<Usage> {
 }
 
 /** True whatever state the ads under it are in. */
-const REPLY = "Two ads from your product photo.";
+const REPLY: Record<PillAction, string> = {
+  generate: "Two ads from your product photo.",
+  edit: "A new version with your edit.",
+  background: "A new version with a new background.",
+  remove: "A new version without it.",
+};
 
 function titleFrom(prompt: string): string {
   const words = prompt.trim().split(/\s+/).slice(0, 4).join(" ");
@@ -177,29 +204,58 @@ async function saveChat(userId: string, { prompt, photo, submitId }: { prompt: s
     const chat = await tx.orm.public.Chat.select("id").create({ userId, title: titleFrom(prompt) });
     const product = await tx.orm.public.Asset.select("id").create({ chatId: chat.id, userId, kind: "product", ...photo });
     await tx.orm.public.Message.create({ chatId: chat.id, userId, seq: 1, role: "user", text: prompt, action: "generate" });
-    const reply = await tx.orm.public.Message.select("id").create({ chatId: chat.id, userId, seq: 2, role: "assistant", text: REPLY });
-    const jobIds = await queueAds(tx, { userId, chatId: chat.id, messageId: reply.id, productId: product.id, brief: prompt, submitId });
+    const reply = await tx.orm.public.Message.select("id").create({ chatId: chat.id, userId, seq: 2, role: "assistant", text: REPLY.generate });
+    const jobIds = await queueJobs(tx, {
+      userId,
+      chatId: chat.id,
+      messageId: reply.id,
+      action: "generate",
+      sourceAssetId: product.id,
+      text: prompt,
+      submitId,
+    });
     return { chatId: chat.id, jobIds };
   });
 }
 
-type SendInput = { prompt: string; submitId: string };
+/** An edit names the version it starts from, as the variation id the user saw. */
+type SendInput = { prompt: string; submitId: string } & ({ action: "generate" } | { action: Exclude<PillAction, "generate">; sourceId: string });
 
-/** "missing": not the caller's chat. "no-photo": a sample chat, whose photo Cloudinary doesn't hold. */
-type SendResult = Saved | "missing" | "no-photo";
+/**
+ * "missing": not the caller's chat. "no-source": no finished ad of this chat to
+ * edit. "no-photo": a sample chat, whose images Cloudinary doesn't hold.
+ */
+type SendResult = Saved | "missing" | "no-source" | "no-photo";
 
 async function saveTurn(userId: string, chatId: string, input: SendInput): Promise<SendResult> {
   return db.transaction(async (tx) => {
     const chat = await tx.orm.public.Chat.where({ id: chatId, userId }).select("id").first();
     if (!chat) return "missing";
-    const product = await tx.orm.public.Asset.where({ chatId, userId, kind: "product" }).select("id", "publicId").first();
-    if (!product || !isCloudinaryPublicId(product.publicId)) return "no-photo";
+    const { action } = input;
+    const ads = tx.orm.public.Asset.where({ chatId, userId });
+    const found = action === "generate" ? ads.where({ kind: "product" }) : ads.where({ kind: "variation", generationId: input.sourceId });
+    const source = await found.select("id", "publicId").first();
+    if (!source && action !== "generate") return "no-source";
+    if (!source || !isCloudinaryPublicId(source.publicId)) return "no-photo";
 
     const { top } = await tx.orm.public.Message.where({ chatId }).aggregate((a) => ({ top: a.max("seq") }));
     const seq = (top ?? 0) + 1;
-    await tx.orm.public.Message.create({ chatId, userId, seq, role: "user", text: input.prompt, action: "generate" });
-    const reply = await tx.orm.public.Message.select("id").create({ chatId, userId, seq: seq + 1, role: "assistant", text: REPLY });
-    const jobIds = await queueAds(tx, { userId, chatId, messageId: reply.id, productId: product.id, brief: input.prompt, submitId: input.submitId });
+    await tx.orm.public.Message.create({ chatId, userId, seq,
+      role: "user",
+      text: input.prompt,
+      action,
+      sourceAssetId: action === "generate" ? null : source.id,
+    });
+    const reply = await tx.orm.public.Message.select("id").create({ chatId, userId, seq: seq + 1, role: "assistant", text: REPLY[action] });
+    const jobIds = await queueJobs(tx, {
+      userId,
+      chatId,
+      messageId: reply.id,
+      action,
+      sourceAssetId: source.id,
+      text: input.prompt,
+      submitId: input.submitId,
+    });
     // The database's clock, like the defaults on insert, so chats sort the same way however they changed.
     await tx.execute(
       tx.raw.sql`UPDATE "Chat" SET "updatedAt" = now() WHERE "id" = ${chatId} AND "userId" = ${userId}`.affectedCount().build(),
@@ -208,9 +264,10 @@ async function saveTurn(userId: string, chatId: string, input: SendInput): Promi
   });
 }
 
-/** Adds a prompt, its reply and its queued ads. Sending the same submitId again saves nothing new. */
+/** Adds a prompt, its reply and its queued images. Sending the same submitId again saves nothing new. */
 export async function sendMessage(userId: string, chatId: string, input: SendInput): Promise<SendResult> {
   if (!isId(chatId)) return "missing";
+  if (input.action !== "generate" && !isId(input.sourceId)) return "no-source";
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await saveTurn(userId, chatId, input);

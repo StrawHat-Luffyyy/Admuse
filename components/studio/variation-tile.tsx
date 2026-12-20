@@ -8,6 +8,8 @@ type VariationTileProps = {
   variation: Variation;
   /** 1-based position, for the accessible name. */
   index: number;
+  /** Replaces "Variation 2" in the accessible name. */
+  name?: string;
   selected?: boolean;
   /** Makes a finished tile a button. */
   onSelect?: () => void;
@@ -27,6 +29,7 @@ const LABEL = { queued: "Waiting", running: "Generating", succeeded: "Done", fai
 export function VariationTile({
   variation,
   index,
+  name: ownName,
   selected = false,
   onSelect,
   onRetry,
@@ -34,7 +37,7 @@ export function VariationTile({
   sizes = "160px",
   className,
 }: VariationTileProps) {
-  const name = `Variation ${index}, ${LABEL[variation.status]}`;
+  const name = `${ownName ?? `Variation ${index}`}, ${LABEL[variation.status]}`;
   const frame = cn(
     "relative overflow-hidden rounded-md border-2 border-transparent",
     selected && "border-teal",

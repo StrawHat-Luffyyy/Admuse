@@ -5,6 +5,7 @@ import { AspectToggle } from "@/components/ui/aspect-toggle";
 import { Barcode } from "@/components/ui/barcode";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { VariationTile } from "@/components/studio/variation-tile";
+import { VersionStrip } from "@/components/studio/version-strip";
 import { cn } from "@/lib/cn";
 import type { AspectRatio, Variation } from "@/lib/data/types";
 
@@ -19,10 +20,14 @@ type PreviewPanelProps = {
   current: Variation | null;
   /** Its siblings from the same reply, shown as thumbnails. */
   siblings: Variation[];
+  /** The versions of the ad shown large. They take the siblings' place once there are two. */
+  versions: Variation[];
   selectedId: string | null;
   onSelect: (id: string) => void;
   /** Makes the ad shown large again, when it failed. */
   onRetry?: () => void;
+  /** Starts an edit of the ad shown large. */
+  onEdit?: () => void;
   ratio: AspectRatio;
   onRatioChange: (ratio: AspectRatio) => void;
   resizeOpen: boolean;
@@ -33,9 +38,11 @@ type PreviewPanelProps = {
 export function PreviewPanel({
   current,
   siblings,
+  versions,
   selectedId,
   onSelect,
   onRetry,
+  onEdit,
   ratio,
   onRatioChange,
   resizeOpen,
@@ -64,7 +71,9 @@ export function PreviewPanel({
         <Barcode orientation="vertical" className="h-48 w-4 shrink-0 max-sm:hidden" />
       </div>
 
-      {siblings.length > 1 && (
+      {versions.length > 1 && <VersionStrip versions={versions} selectedId={selectedId} onSelect={onSelect} />}
+
+      {versions.length <= 1 && siblings.length > 1 && (
         <div
           role="group"
           aria-label="Variations"
@@ -89,7 +98,7 @@ export function PreviewPanel({
       )}
 
       <div className="mt-auto flex shrink-0 flex-wrap gap-3">
-        <Button variant="secondary" icon={Pencil} disabled>
+        <Button variant="secondary" icon={Pencil} onClick={onEdit} disabled={!ready || !onEdit}>
           Edit
         </Button>
         <Button variant="secondary" icon={Crop} onClick={onResizeToggle} aria-pressed={resizeOpen} disabled={!ready} className={cn(resizeOpen && "bg-subtle")}>
