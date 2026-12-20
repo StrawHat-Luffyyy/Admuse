@@ -11,6 +11,7 @@
     "contract:emit": "prisma contract emit",
     "check:db": "tsx prisma/check-constraints.ts",
     "check:uploads": "tsx --conditions=react-server scripts/check-uploads.ts",
+    "check:render": "tsx --conditions=react-server scripts/check-render.ts",
     "setup:cloudinary": "tsx --conditions=react-server scripts/setup-cloudinary.ts",
     "check:provider": "tsx --conditions=react-server scripts/check-provider.ts",
     "check:jobs": "tsx --conditions=react-server scripts/check-jobs.ts"
