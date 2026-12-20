@@ -21,6 +21,8 @@ import type { AspectRatio, Chat, Message, PillAction } from "@/lib/data/types";
 
 type ChatWorkspaceProps = {
   chat: Chat;
+  /** Names by sender id. Only in a team's chat. */
+  senders?: Record<string, string>;
   send: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   retry: (variationId: string) => Promise<ActionState>;
   select: (variationId: string) => Promise<ActionState>;
@@ -34,7 +36,7 @@ function isDesktop() {
 }
 
 /** The conversation and the preview of one chat. */
-export function ChatWorkspace({ chat, send, retry, select }: ChatWorkspaceProps) {
+export function ChatWorkspace({ chat, senders, send, retry, select }: ChatWorkspaceProps) {
   const [prompt, setPrompt] = useState("");
   // Names one submit, so sending the same text again after a lost answer can't make it twice.
   const submit = useRef<{ what: string; id: string }>(null);
@@ -174,7 +176,14 @@ export function ChatWorkspace({ chat, send, retry, select }: ChatWorkspaceProps)
         <ol className="mt-6 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pb-4 lg:pr-2">
           {chat.messages.map((message, i) => {
             return (
-              <MessageBubble key={message.id} role={message.role} text={message.text} createdAt={message.createdAt} note={noteFor(message)}>
+              <MessageBubble
+                key={message.id}
+                role={message.role}
+                text={message.text}
+                createdAt={message.createdAt}
+                sender={message.senderId && senders?.[message.senderId]}
+                note={noteFor(message)}
+              >
                 {i === 0 && !chat.product.sample && (
                   <ImageTile src={chat.product.src} alt={chat.product.alt} priority className="size-40" />
                 )}

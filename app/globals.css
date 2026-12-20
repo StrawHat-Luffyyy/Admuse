@@ -2,6 +2,8 @@
    Clerk elements win (cssLayerName on ClerkProvider). */
 @layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
+/* Clerk's account menu (components/account-button.tsx). */
+@import "@clerk/nextjs/preview/styles.css" layer(clerk);
 
 /*
   AdMuse design tokens. The single source of truth for look: no raw colors,
@@ -104,6 +106,24 @@
 
   /* Spacing: the image's 8 pt system (8, 16, 24, 32, 48) is Tailwind's default
      4 px base, so use 2, 4, 6, 8 and 12. */
+}
+
+/* Clerk's account menu reads these. color-scheme picks the light half of its light-dark() colors. */
+:root {
+  color-scheme: light;
+  --cl-color-neutral: var(--color-ink);
+  --cl-color-page: var(--color-cream);
+  --cl-color-surface: var(--color-surface);
+  --cl-color-foreground: var(--color-ink);
+  --cl-color-foreground-secondary: var(--color-muted);
+  --cl-color-brand: var(--color-ink);
+  --cl-color-brand-foreground: var(--color-cream);
+  --cl-color-negative: var(--color-danger);
+  --cl-color-ring: var(--color-teal);
+  --cl-font-family-sans: var(--font-sans);
+  --cl-radius-md: var(--radius-sm);
+  --cl-radius-lg: var(--radius-md);
+  --cl-radius-xl: var(--radius-lg);
 }
 
 @utility border-hairline {

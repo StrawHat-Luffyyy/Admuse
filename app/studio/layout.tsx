@@ -3,6 +3,7 @@ import { AccountButton } from "@/components/account-button";
 import { AppHeader } from "@/components/app-header";
 import { ChatSidebar } from "@/components/studio/chat-sidebar";
 import { ChatsDrawer } from "@/components/studio/chats-drawer";
+import { RefreshOnReturn } from "@/components/studio/refresh-on-return";
 import { StudioPanel } from "@/components/studio/studio-panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireWorkspace } from "@/lib/auth";
@@ -50,6 +51,7 @@ function ChatsFallback() {
 export default function StudioLayout({ children }: LayoutProps<"/studio">) {
   return (
     <div className="flex min-h-dvh flex-col gap-3 p-3 sm:gap-4 sm:p-4 lg:h-dvh lg:p-6">
+      <RefreshOnReturn />
       <Suspense fallback={<Skeleton className="h-28 shrink-0 rounded-xl md:h-19" />}>
         <StudioHeader />
       </Suspense>

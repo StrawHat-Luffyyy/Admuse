@@ -22,7 +22,7 @@ export function credentials() {
 export async function withTimeout<T>(call: Promise<T>, ms = TIMEOUT_MS): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const expired = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`Cloudinary didn't answer within ${ms} ms.`)), ms);
+    timer = setTimeout(() => reject(new Error(`No answer within ${ms} ms.`)), ms);
   });
   try {
     return await Promise.race([call, expired]);

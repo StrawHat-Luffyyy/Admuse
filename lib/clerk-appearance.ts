@@ -1,3 +1,7 @@
+import type { ClerkProvider } from "@clerk/nextjs";
+import type { UIProvider } from "@clerk/nextjs/preview";
+import type { ComponentProps } from "react";
+
 // How Clerk's own components look. Variables go on ClerkProvider and point at
 // our tokens. Element classes go on each component, never on the provider,
 // because there they leak into the profile modal. Clerk caps inputs at 36 px,
@@ -20,11 +24,39 @@ export const clerkVariables = {
   borderRadius: "var(--radius-md)",
 };
 
-/** The first step of each form sits under our own heading, so it needs none. */
+/**
+ * Clerk's forms and windows. The first step of sign-in and sign-up sits under our
+ * own heading, so it needs none. Organizations are called teams.
+ */
 export const clerkLocalization = {
   signIn: { start: { title: "", subtitle: "", titleCombined: "", subtitleCombined: "" } },
   signUp: { start: { title: "", subtitle: "", titleCombined: "", subtitleCombined: "" } },
-};
+  formFieldInputPlaceholder__organizationName: "Team name",
+  createOrganization: { title: "Create team", formButtonSubmit: "Create team" },
+  organizationProfile: {
+    navbar: { title: "Team", description: "Manage your team." },
+    profilePage: {
+      dangerSection: {
+        leaveOrganization: {
+          title: "Leave team",
+          messageLine1: "Are you sure you want to leave this team? You will lose access to its chats.",
+          messageLine2: "An admin can invite you back.",
+          successMessage: "You have left the team.",
+        },
+      },
+    },
+  },
+} satisfies ComponentProps<typeof ClerkProvider>["localization"];
+
+/** The account menu, which says "organization" where we say "team". Anything left out keeps Clerk's English. */
+export const accountMenuLocalization = {
+  messages: {
+    userButton: {
+      organizations: { personal: "Personal", notSelected: "No team open", loading: "Loading teams…" },
+      manage: { organization: "Manage team", createOrganization: "Create team", invite: "Invite people" },
+    },
+  },
+} satisfies ComponentProps<typeof UIProvider>["localization"];
 
 /** <SignIn /> and <SignUp />: flat on the page, under our own heading. */
 export const authAppearance = {
@@ -72,27 +104,5 @@ export const authAppearance = {
     identityPreview: "rounded-full border-hairline border-line/60 bg-surface",
     otpCodeFieldInput: "border-line/60",
     alert: "rounded-md",
-  },
-} as const;
-
-/** <UserButton /> in the header (avatar) and at the bottom of the sidebar (row). */
-export const userButtonAppearance = {
-  elements: {
-    userButtonTrigger: "rounded-full focus:shadow-glow-teal",
-    userButtonAvatarBox: "size-11",
-    userButtonPopoverCard: "rounded-lg border-hairline border-line/60 bg-surface shadow-panel",
-    userButtonPopoverActionButton: "text-body-sm text-ink hover:bg-subtle",
-    userButtonPopoverFooter: "hidden",
-  },
-} as const;
-
-export const userRowAppearance = {
-  elements: {
-    ...userButtonAppearance.elements,
-    rootBox: "w-full",
-    userButtonTrigger: "w-full justify-start rounded-md px-1 py-2 hover:bg-subtle focus:shadow-glow-teal",
-    userButtonBox: "w-full flex-row-reverse justify-end gap-3",
-    userButtonOuterIdentifier: "truncate pl-0 text-body-sm font-medium text-ink",
-    userButtonAvatarBox: "size-10",
   },
 } as const;

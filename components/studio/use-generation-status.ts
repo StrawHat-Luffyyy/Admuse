@@ -5,6 +5,8 @@ import type { Chat, Variation } from "@/lib/data/types";
 
 const EVERY_MS = 2_000;
 const TIMEOUT_MS = 10_000;
+/** How many answers in a row may say the chat is missing before asking stops. */
+const MAX_MISSES = 5;
 
 const reply = z.object({ jobs: z.array(z.object({ id: z.string(), status: z.string() })) });
 
@@ -19,6 +21,10 @@ function fingerprint(jobs: { id: string; status: string }[]): string {
 /**
  * While a reply has unfinished ads, asks for its statuses and refreshes the page
  * when one changed. The server's render stays the only source of what is shown.
+ *
+ * Another tab may have put its own team in the shared session cookie, and then this
+ * chat is a 404 from here. That says nothing about the chat, so a tab out of focus
+ * keeps asking, and refreshes only once the cookie can see the chat again.
  */
 export function useGenerationStatus(chat: Chat) {
   const router = useRouter();
@@ -32,8 +38,9 @@ export function useGenerationStatus(chat: Chat) {
   useEffect(() => {
     const controller = new AbortController();
     let timer: number | undefined;
+    let misses = 0;
 
-    async function poll(messageId: string, shown: string): Promise<"changed" | "same" | "gone"> {
+    async function poll(messageId: string, shown: string): Promise<"changed" | "same" | "missing"> {
       const response = await fetch(`/studio/${chat.id}/messages/${messageId}`, {
         cache: "no-store",
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(TIMEOUT_MS)]),
@@ -41,7 +48,7 @@ export function useGenerationStatus(chat: Chat) {
       if (response.status >= 500) return "same";
       // A 404, or the sign-in page after the session ended.
       const parsed = reply.safeParse(response.ok ? await response.json().catch(() => null) : null);
-      if (!parsed.success) return "gone";
+      if (!parsed.success) return "missing";
       return fingerprint(parsed.data.jobs) === shown ? "same" : "changed";
     }
 
@@ -49,10 +56,12 @@ export function useGenerationStatus(chat: Chat) {
       // A request that failed on the way is asked again.
       const results = await Promise.all(waiting.map(({ messageId, shown }) => poll(messageId, shown).catch(() => "same" as const)));
       if (controller.signal.aborted) return;
-      if (results.includes("changed")) router.refresh();
+      const missing = results.includes("missing");
+      if (!missing && results.includes("changed")) router.refresh();
+      // In focus the cookie is ours again within a moment, so a chat still missing is gone.
+      misses = missing && document.hasFocus() ? misses + 1 : 0;
       // Keep asking even after a refresh: if it fails, the next change or tick refreshes again.
-      const next = waiting.filter((_, i) => results[i] !== "gone");
-      if (next.length > 0) timer = window.setTimeout(() => void tick(next), EVERY_MS);
+      if (misses < MAX_MISSES) timer = window.setTimeout(() => void tick(waiting), EVERY_MS);
     }
 
     const waiting = JSON.parse(live) as { messageId: string; shown: string }[];
