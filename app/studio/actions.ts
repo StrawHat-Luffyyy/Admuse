@@ -7,8 +7,9 @@ import { z } from "zod";
 import { ACTIONS } from "@/lib/actions";
 import { requireWorkspace } from "@/lib/auth";
 import { findUpload, signUpload } from "@/lib/cloudinary/uploads";
-import { retryJob } from "@/lib/data/generations";
-import { createChat, selectVariation, sendMessage } from "@/lib/data/studio";
+import { queueFill, retryJob } from "@/lib/data/generations";
+import { createChat, saveHeadline, selectVariation, sendMessage } from "@/lib/data/studio";
+import { parseHeadline } from "@/lib/headline";
 import { runJobs } from "@/lib/jobs/run";
 
 // Server actions are public endpoints: every one checks the user first, then
@@ -94,6 +95,32 @@ export async function retryAction(chatId: string, variationId: string): Promise<
   const retried = await retryJob(workspaceId, parsed.data.chatId, parsed.data.variationId);
   if (retried === "missing") return { error: "That ad can't be tried again." };
   if (retried !== "already") after(() => runJobs(workspaceId, [retried.queued]));
+  refresh();
+  return {};
+}
+
+const adInput = z.object({ chatId: z.uuid(), variationId: z.uuid() });
+
+/** Makes the 16:9 version of one ad with AI. Each ad gets one, so pressing it twice starts one job. */
+export async function fillAction(chatId: string, variationId: string): Promise<ActionState> {
+  const { workspaceId } = await requireWorkspace();
+  const parsed = adInput.safeParse({ chatId, variationId });
+  const fill = parsed.success ? await queueFill(workspaceId, parsed.data.chatId, parsed.data.variationId) : "missing";
+  if (fill === "missing") return { error: "That ad can't be extended." };
+  if (fill !== "already") after(() => runJobs(workspaceId, [fill.queued]));
+  refresh();
+  return {};
+}
+
+/** Puts a headline on one ad, or takes it off when the text is empty. */
+export async function saveHeadlineAction(chatId: string, variationId: string, text: string): Promise<ActionState> {
+  const { workspaceId } = await requireWorkspace();
+  const parsed = adInput.extend({ text: z.string().max(500) }).safeParse({ chatId, variationId, text });
+  if (!parsed.success) return { error: "That headline can't be saved." };
+  const result = parseHeadline(parsed.data.text);
+  if ("error" in result) return result;
+  const saved = await saveHeadline(workspaceId, parsed.data.chatId, parsed.data.variationId, result.headline || null);
+  if (!saved) return { error: "That ad isn't available." };
   refresh();
   return {};
 }

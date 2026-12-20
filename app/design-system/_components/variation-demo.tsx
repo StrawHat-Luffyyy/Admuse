@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { ExtendFrame } from "@/components/studio/extend-frame";
+import { HeadlineForm } from "@/components/studio/headline-form";
 import { VariationTile } from "@/components/studio/variation-tile";
 import { VersionStrip } from "@/components/studio/version-strip";
 import type { Variation } from "@/lib/data/types";
@@ -26,6 +28,22 @@ const VERSIONS: Variation[] = [
 export function VersionDemo() {
   const [selectedId, setSelectedId] = useState("v3");
   return <VersionStrip versions={VERSIONS} selectedId={selectedId} onSelect={setSelectedId} />;
+}
+
+const nothing = async () => ({});
+
+/** The headline field, and the 16:9 size before its picture exists. */
+export function PreviewDemo() {
+  return (
+    <div className="grid w-full gap-6">
+      <Labeled label="Headline"><HeadlineForm saved="Morning in a cup" onSave={nothing} /></Labeled>
+      <div className="grid gap-6 sm:grid-cols-3">
+        <ExtendFrame image={DONE} view={{ status: "missing" }} onExtend={nothing} />
+        <ExtendFrame image={DONE} view={{ status: "running", jobId: "r" }} />
+        <ExtendFrame image={DONE} view={{ status: "failed", error: "This one took too long." }} onExtend={nothing} />
+      </div>
+    </div>
+  );
 }
 
 /** The four states of an ad, as the studio shows them. */

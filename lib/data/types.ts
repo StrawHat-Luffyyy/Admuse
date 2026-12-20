@@ -24,13 +24,22 @@ export type Variation = {
   status: VariationStatus;
   /** Set once the variation succeeded. */
   image?: ImageRef;
-  /** One download URL per size. Set once the variation succeeded. */
-  downloads?: Record<AspectRatio, string>;
+  /** Drawn on every size below, but not on image, because edits start from the clean ad. */
+  headline?: string;
+  /** Set once the variation succeeded. */
+  sizes?: Record<AspectRatio, SizeView>;
   /** A short reason, shown when the variation failed. */
   error?: string;
   /** Where this ad sits among the versions of one ad. Set once it succeeded. */
   version?: Version;
 };
+
+/** One ad at one size. Only 16:9 can be anything but ready: it is made by AI, once, when asked for. */
+export type SizeView =
+  | { status: "ready"; image: ImageRef; download: string; fileName: string }
+  | { status: "missing" }
+  | { status: "queued" | "running"; jobId: string }
+  | { status: "failed"; error: string };
 
 /** The original ad is number 1. Every edit adds the next number, whichever version it was made from. */
 export type Version = {

@@ -19,8 +19,8 @@ function fingerprint(jobs: { id: string; status: string }[]): string {
 }
 
 /**
- * While a reply has unfinished ads, asks for its statuses and refreshes the page
- * when one changed. The server's render stays the only source of what is shown.
+ * While a reply has unfinished ads, or an ad is being extended, asks for the statuses
+ * and refreshes the page when one changed. The server's render stays the only source of what is shown.
  *
  * Another tab may have put its own team in the shared session cookie, and then this
  * chat is a 404 from here. That says nothing about the chat, so a tab out of focus
@@ -29,19 +29,21 @@ function fingerprint(jobs: { id: string; status: string }[]): string {
 export function useGenerationStatus(chat: Chat) {
   const router = useRouter();
   // A string, so the effect restarts only when a status really changed.
-  const live = JSON.stringify(
-    chat.messages
-      .filter((message) => message.variations.some(isLive))
-      .map((message) => ({ messageId: message.id, shown: fingerprint(message.variations) })),
-  );
+  const replies = chat.messages
+    .filter((message) => message.variations.some(isLive))
+    .map((message) => ({ path: `messages/${message.id}`, shown: fingerprint(message.variations) }));
+  const fills = chat.messages
+    .flatMap((message) => message.variations.map((variation) => variation.sizes?.["16:9"]))
+    .flatMap((size) => (size && "jobId" in size ? [{ path: `fills/${size.jobId}`, shown: fingerprint([{ id: size.jobId, status: size.status }]) }] : []));
+  const live = JSON.stringify([...replies, ...fills]);
 
   useEffect(() => {
     const controller = new AbortController();
     let timer: number | undefined;
     let misses = 0;
 
-    async function poll(messageId: string, shown: string): Promise<"changed" | "same" | "missing"> {
-      const response = await fetch(`/studio/${chat.id}/messages/${messageId}`, {
+    async function poll(path: string, shown: string): Promise<"changed" | "same" | "missing"> {
+      const response = await fetch(`/studio/${chat.id}/${path}`, {
         cache: "no-store",
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(TIMEOUT_MS)]),
       });
@@ -52,9 +54,9 @@ export function useGenerationStatus(chat: Chat) {
       return fingerprint(parsed.data.jobs) === shown ? "same" : "changed";
     }
 
-    async function tick(waiting: { messageId: string; shown: string }[]) {
+    async function tick(waiting: { path: string; shown: string }[]) {
       // A request that failed on the way is asked again.
-      const results = await Promise.all(waiting.map(({ messageId, shown }) => poll(messageId, shown).catch(() => "same" as const)));
+      const results = await Promise.all(waiting.map(({ path, shown }) => poll(path, shown).catch(() => "same" as const)));
       if (controller.signal.aborted) return;
       const missing = results.includes("missing");
       if (!missing && results.includes("changed")) router.refresh();
@@ -64,7 +66,7 @@ export function useGenerationStatus(chat: Chat) {
       if (misses < MAX_MISSES) timer = window.setTimeout(() => void tick(waiting), EVERY_MS);
     }
 
-    const waiting = JSON.parse(live) as { messageId: string; shown: string }[];
+    const waiting = JSON.parse(live) as { path: string; shown: string }[];
     if (waiting.length > 0) timer = window.setTimeout(() => void tick(waiting), EVERY_MS);
     return () => {
       controller.abort();

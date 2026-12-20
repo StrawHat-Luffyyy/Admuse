@@ -1,7 +1,7 @@
 import "server-only";
 import { setTimeout as sleep } from "node:timers/promises";
 import { checkGeneration, claimResult, GenerationRefused, startGeneration } from "@/lib/cloudinary/generate";
-import { runEffect } from "@/lib/cloudinary/effects";
+import { runEffect, runFill } from "@/lib/cloudinary/effects";
 import { claimJob, type ClaimedJob, completeJob, DEADLINE_SECONDS, failJob, saveTask } from "@/lib/data/generations";
 import type { WorkspaceId } from "@/lib/workspace";
 
@@ -35,7 +35,11 @@ export async function runJobs(workspaceId: WorkspaceId, ids: string[]): Promise<
 
 /** Starts a job once. Returns the task to follow, or null when an effect has already finished. */
 async function start(workspaceId: WorkspaceId, job: ClaimedJob): Promise<string | null> {
-  const { id: generationId, action, prompt, sourcePublicId, productPublicId } = job;
+  const { id: generationId, action, prompt, sourcePublicId, sourceHeight, productPublicId } = job;
+  if (action === "fill") {
+    await runFill({ workspaceId, generationId, sourcePublicId, height: sourceHeight });
+    return null;
+  }
   if (action === "background" || action === "remove") {
     await runEffect({ workspaceId, generationId, sourcePublicId, effect: action, text: prompt });
     return null;

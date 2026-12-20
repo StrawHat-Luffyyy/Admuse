@@ -3,7 +3,7 @@
 // function takes the open workspaceId and only touches that workspace's rows.
 
 import { randomUUID } from "node:crypto";
-import { ACTIONS, isPillAction, type PillAction } from "@/lib/actions";
+import { ACTIONS, FILL_COST, isPillAction, type JobAction, type PillAction } from "@/lib/actions";
 import { resultPublicId, type ResultImage } from "@/lib/cloudinary/generate";
 import { isCloudinaryPublicId } from "@/lib/cloudinary/delivery";
 import type { VariationStatus } from "@/lib/data/types";
@@ -24,21 +24,24 @@ export function isUniqueViolation(error: unknown): boolean {
 type NewJob = {
   workspaceId: WorkspaceId;
   chatId: string;
-  messageId: string;
+  /** Null for a fill, which adds no message. */
+  messageId: string | null;
   slot: number;
-  action: PillAction;
+  action: JobAction;
   sourceAssetId: string;
-  prompt: string;
+  /** Null for a fill, which has no words. */
+  prompt: string | null;
   key: string;
 };
 
 /** Times and the month come from the database's clock. The cost is recorded but not charged until billing. */
 async function insertJob(tx: Tx, job: NewJob): Promise<string> {
   const id = randomUUID();
+  const cost = job.action === "fill" ? FILL_COST : ACTIONS[job.action].cost;
   await tx.execute(
     tx.raw.sql`INSERT INTO "Generation"
       ("id", "workspaceId", "chatId", "messageId", "slot", "action", "sourceAssetId", "prompt", "cost", "periodStart", "status", "idempotencyKey", "deadlineAt")
-      VALUES (${id}::uuid, ${job.workspaceId}, ${job.chatId}::uuid, ${job.messageId}::uuid, ${job.slot}::int, ${job.action}, ${job.sourceAssetId}::uuid, ${job.prompt}, ${ACTIONS[job.action].cost}::int,
+      VALUES (${id}::uuid, ${job.workspaceId}, ${job.chatId}::uuid, NULLIF(${job.messageId ?? ""}, '')::uuid, ${job.slot}::int, ${job.action}, ${job.sourceAssetId}::uuid, NULLIF(${job.prompt ?? ""}, ''), ${cost}::int,
         date_trunc('month', now() AT TIME ZONE 'UTC')::date, 'queued', ${job.key}, now() + ${DEADLINE_SECONDS}::int * interval '1 second')`
       .affectedCount()
       .build(),
@@ -82,10 +85,12 @@ export async function wasSubmitted(workspaceId: WorkspaceId, chatId: string, sub
 
 export type ClaimedJob = {
   id: string;
-  action: PillAction;
+  action: JobAction;
+  /** Empty for a fill. */
   prompt: string;
-  /** The image to work from: the product photo for Generate, the chosen version for an edit. */
+  /** The image to work from: the product photo for Generate, the chosen version otherwise. */
   sourcePublicId: string;
+  sourceHeight: number;
   productPublicId: string;
 };
 
@@ -100,11 +105,13 @@ export async function claimJob(workspaceId: WorkspaceId, id: string): Promise<Cl
     );
     if (affectedRows !== 1) return null;
     const job = await tx.orm.public.Generation.where({ id, workspaceId }).select("chatId", "action", "prompt", "sourceAssetId").first();
-    const source = job && (await tx.orm.public.Asset.where({ id: job.sourceAssetId, workspaceId }).select("publicId").first());
+    const source = job && (await tx.orm.public.Asset.where({ id: job.sourceAssetId, workspaceId }).select("publicId", "height").first());
     const product = job && (await tx.orm.public.Asset.where({ chatId: job.chatId, workspaceId, kind: "product" }).select("publicId").first());
-    if (!job?.prompt || !source || !product) throw new Error("A queued job has no prompt, source or product photo.");
-    if (!isPillAction(job.action)) throw new Error("Nothing runs this kind of job yet.");
-    return { id, action: job.action, prompt: job.prompt, sourcePublicId: source.publicId, productPublicId: product.publicId };
+    if (!job || !source || !product) throw new Error("A queued job has no source or product photo.");
+    const { action } = job;
+    if (action !== "fill" && !isPillAction(action)) throw new Error("Nothing runs this kind of job yet.");
+    if (action !== "fill" && !job.prompt) throw new Error("A queued job has no prompt.");
+    return { id, action, prompt: job.prompt ?? "", sourcePublicId: source.publicId, sourceHeight: source.height, productPublicId: product.publicId };
   });
 }
 
@@ -121,7 +128,9 @@ export async function saveTask(workspaceId: WorkspaceId, id: string, providerTas
  * running → succeeded, with its Asset. A version joins the family (root) of the
  * one it was made from, and an ad made from the product starts its own. It is
  * selected only while nothing is, or while its source still is, so a user who
- * moved on keeps their choice. (The product itself is never selected.)
+ * moved on keeps their choice. (The product itself is never selected.) A version
+ * starts with its source's headline. A fill stays hidden under its ad: it is never
+ * selected and is not a version.
  */
 export async function completeJob(workspaceId: WorkspaceId, id: string, image: ResultImage): Promise<boolean> {
   if (image.publicId !== resultPublicId(id)) throw new Error("That image belongs to another job.");
@@ -133,23 +142,26 @@ export async function completeJob(workspaceId: WorkspaceId, id: string, image: R
         .build(),
     );
     if (affectedRows !== 1) return false;
-    const job = await tx.orm.public.Generation.where({ id, workspaceId }).select("chatId", "sourceAssetId").first();
+    const job = await tx.orm.public.Generation.where({ id, workspaceId }).select("chatId", "action", "sourceAssetId").first();
     if (!job) throw new Error("The job disappeared while it was finishing.");
 
-    const source = await tx.orm.public.Asset.where({ id: job.sourceAssetId, workspaceId }).select("rootId").first();
+    const source = await tx.orm.public.Asset.where({ id: job.sourceAssetId, workspaceId }).select("rootId", "headline").first();
     if (!source) throw new Error("The job's source disappeared while it was finishing.");
 
+    const isFill = job.action === "fill";
     const assetId = randomUUID();
     await tx.orm.public.Asset.create({
       id: assetId,
       chatId: job.chatId,
       workspaceId,
-      kind: "variation",
+      kind: isFill ? "fill" : "variation",
       parentId: job.sourceAssetId,
       rootId: source.rootId ?? assetId,
       generationId: id,
+      headline: isFill ? null : source.headline,
       ...image,
     });
+    if (isFill) return true;
     await tx.execute(
       tx.raw.sql`UPDATE "Chat" SET "selectedAssetId" = ${assetId}::uuid
         WHERE "id" = ${job.chatId}::uuid AND "workspaceId" = ${workspaceId}
@@ -198,6 +210,30 @@ export async function retryJob(workspaceId: WorkspaceId, chatId: string, failedI
   }
 }
 
+/**
+ * Queues the 16:9 fill of one finished ad. Each ad gets one, so asking again while
+ * it runs or after it finished is "already". Only a failure can be tried again,
+ * once each. "missing": no such ad of the caller's that Cloudinary holds.
+ */
+export async function queueFill(workspaceId: WorkspaceId, chatId: string, variationId: string): Promise<{ queued: string } | "already" | "missing"> {
+  try {
+    return await db.transaction(async (tx) => {
+      const ad = await tx.orm.public.Asset.where({ chatId, workspaceId, kind: "variation", generationId: variationId }).select("id", "publicId").first();
+      if (!ad || !isCloudinaryPublicId(ad.publicId)) return "missing";
+      const last = await tx.orm.public.Generation.where({ sourceAssetId: ad.id, workspaceId, action: "fill" })
+        .select("id", "status")
+        .orderBy((g) => g.createdAt.desc())
+        .first();
+      if (last && last.status !== "failed") return "already";
+      const key = last ? `retry:${last.id}` : `fill:${ad.id}`;
+      return { queued: await insertJob(tx, { workspaceId, chatId, messageId: null, slot: 0, action: "fill", sourceAssetId: ad.id, prompt: null, key }) };
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) return "already";
+    throw error;
+  }
+}
+
 export type JobStatus = { id: string; status: VariationStatus };
 
 /**
@@ -217,11 +253,18 @@ export async function replyStatus(
     .orderBy((g) => g.createdAt.asc())
     .all();
   const newest = new Map(rows.map((row) => [row.slot, row]));
+  return { jobs: [...newest.values()].map(({ id, status }) => ({ id, status })), overdue: overdueOf(rows) };
+}
+
+/** The same answer for one fill, which has no reply to ask about. */
+export async function fillStatus(workspaceId: WorkspaceId, chatId: string, jobId: string): Promise<{ jobs: JobStatus[]; overdue: string[] } | null> {
+  const row = await db.orm.public.Generation.where({ id: jobId, chatId, workspaceId, action: "fill" }).select("id", "status", "deadlineAt").first();
+  return row && { jobs: [{ id: row.id, status: row.status }], overdue: overdueOf([row]) };
+}
+
+function overdueOf(rows: { id: string; status: VariationStatus; deadlineAt: string }[]): string[] {
   const late = Date.now() - SETTLE_GRACE_MS;
-  return {
-    jobs: [...newest.values()].map(({ id, status }) => ({ id, status })),
-    overdue: rows
-      .filter((row) => (row.status === "queued" || row.status === "running") && new Date(row.deadlineAt).getTime() < late)
-      .map((row) => row.id),
-  };
+  return rows
+    .filter((row) => (row.status === "queued" || row.status === "running") && new Date(row.deadlineAt).getTime() < late)
+    .map((row) => row.id);
 }

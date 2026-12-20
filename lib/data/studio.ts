@@ -16,11 +16,12 @@ import type { PillAction } from "@/lib/actions";
 import { VARIATIONS_PER_PROMPT } from "@/lib/ad-prompt";
 import { ASPECT_RATIOS, type AspectRatio } from "@/lib/aspect";
 import { isCloudinaryPublicId, signedImageUrl } from "@/lib/cloudinary/delivery";
+import { fileNameOf, renderAd } from "@/lib/cloudinary/render";
 import type { UploadedPhoto } from "@/lib/cloudinary/uploads";
 import { isUniqueViolation, queueJobs, wasSubmitted } from "@/lib/data/generations";
 import { isSamplePublicId, SAMPLE_PRODUCT, sampleSrc } from "@/lib/data/sample-images";
 import type { Workspace, WorkspaceId } from "@/lib/workspace";
-import type { Chat, ChatSummary, ImageRef, Message, Usage, Variation, Version } from "@/lib/data/types";
+import type { Chat, ChatSummary, ImageRef, Message, SizeView, Usage, Variation, Version } from "@/lib/data/types";
 
 type AssetRow = { id: string; kind: string; publicId: string; format: string; width: number; height: number; generationId: string | null };
 
@@ -44,9 +45,30 @@ function imageOf(asset: AssetRow, alt: string, maxSize: number): ImageRef {
   return { src: sampleSrc(asset.publicId, asset.format), alt, width: asset.width, height: asset.height, sample: true };
 }
 
-/** shortcut: every size points at the original file, until Cloudinary signs a crop URL per size. */
-function downloadsFor(image: ImageRef): Record<AspectRatio, string> {
-  return Object.fromEntries(ASPECT_RATIOS.map((ratio) => [ratio, image.src])) as Record<AspectRatio, string>;
+type FillJob = { id: string; status: Variation["status"]; error: string | null };
+
+/** One ad at every size. The fill is the ad's newest 16:9 job, with its picture once it has one. */
+function sizesOf(
+  ad: AssetRow & { headline: string | null },
+  image: ImageRef,
+  fill: { job?: FillJob; picture?: AssetRow },
+  nameFor: (ratio: AspectRatio) => string,
+): Record<AspectRatio, SizeView> {
+  function sizeOf(ratio: AspectRatio): SizeView {
+    const name = nameFor(ratio);
+    // Cloudinary doesn't hold the samples, so the page crops them and every size saves the same file.
+    if (image.sample) return { status: "ready", image, download: image.src, fileName: `${name}.${ad.format}` };
+    const source = ratio === "16:9" ? fill.picture : ad;
+    if (!source) {
+      if (!fill.job) return { status: "missing" };
+      const { id, status, error } = fill.job;
+      return status === "queued" || status === "running" ? { status, jobId: id } : { status: "failed", error: error ?? "This one didn't come through." };
+    }
+    const { src, download, width, height } = renderAd(source, ratio, ad.headline, name);
+    const alt = ad.headline ? `${image.alt}, with the headline "${ad.headline}"` : image.alt;
+    return { status: "ready", image: { src, alt, width, height }, download, fileName: `${name}.jpg` };
+  }
+  return Object.fromEntries(ASPECT_RATIOS.map((ratio) => [ratio, sizeOf(ratio)])) as Record<AspectRatio, SizeView>;
 }
 
 function productImage(product: AssetRow | undefined, title: string, maxSize: number): ImageRef {
@@ -113,6 +135,14 @@ export async function getChat(workspaceId: WorkspaceId, chatId: string): Promise
   const versions = versionsOf(assets);
   const resultByGeneration = new Map(assets.filter((a) => a.generationId).map((asset) => [asset.generationId!, asset]));
 
+  // Numbers the ads made from the product, for file names.
+  const originals = generations
+    .filter((g) => g.action === "generate" && resultByGeneration.has(g.id))
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.slot - b.slot);
+  const adNumber = new Map(originals.map((g, i) => [g.id, i + 1]));
+  // Generations are oldest first, so the newest fill of each ad wins.
+  const fillByAd = new Map(generations.filter((g) => g.action === "fill").map((g) => [g.sourceAssetId, g]));
+
   function variationsFor(messageId: string): Variation[] {
     // The newest attempt in each slot wins, so a retry replaces a failed one.
     const latestBySlot = new Map<number, (typeof generations)[number]>();
@@ -128,7 +158,12 @@ export async function getChat(workspaceId: WorkspaceId, chatId: string): Promise
           variation.version = versions.get(result.id);
           const name = generation.action === "generate" ? `Ad concept ${slot + 1}` : `Version ${variation.version?.number} of an ad`;
           variation.image = imageOf(result, `${name} for ${title}`, FULL);
-          variation.downloads = downloadsFor(variation.image);
+          variation.headline = result.headline ?? undefined;
+          const { rootId, number } = variation.version ?? { rootId: generation.id, number: 1 };
+          const job = fillByAd.get(result.id);
+          variation.sizes = sizesOf(result, variation.image, { job, picture: job && resultByGeneration.get(job.id) }, (ratio) =>
+            fileNameOf(title, adNumber.get(rootId) ?? 1, number, ratio),
+          );
         }
         if (generation.status === "failed") variation.error = generation.error ?? "This one didn't come through.";
         return variation;
@@ -285,6 +320,13 @@ export async function sendMessage(workspace: Workspace, chatId: string, input: S
       if (attempt === SEND_ATTEMPTS) throw error;
     }
   }
+}
+
+/** Sets or clears (null) an ad's headline. The text must come from lib/headline.ts. False when the ad isn't the caller's. */
+export async function saveHeadline(workspaceId: WorkspaceId, chatId: string, variationId: string, headline: string | null): Promise<boolean> {
+  if (!isId(chatId) || !isId(variationId)) return false;
+  const updated = await db.orm.public.Asset.where({ chatId, workspaceId, kind: "variation", generationId: variationId }).select("id").update({ headline });
+  return updated !== null;
 }
 
 /** Picks the variation shown in the preview. Only finished variations of this chat can be picked. */

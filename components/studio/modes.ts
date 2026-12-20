@@ -32,3 +32,6 @@ export const EDIT_MODES = ["edit", "background", "remove"] as const;
 export function versionName(number: number): string {
   return number === 1 ? "the original" : `version ${number}`;
 }
+
+/** Three buttons in a row, with Download under them. */
+export const PREVIEW_ACTIONS = "mt-auto grid shrink-0 grid-cols-3 gap-3 [&>*]:px-2 [&>*]:gap-2";

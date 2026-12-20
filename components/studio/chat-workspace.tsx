@@ -26,6 +26,9 @@ type ChatWorkspaceProps = {
   send: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   retry: (variationId: string) => Promise<ActionState>;
   select: (variationId: string) => Promise<ActionState>;
+  /** Makes an ad's 16:9 version. */
+  extend: (variationId: string) => Promise<ActionState>;
+  saveHeadline: (variationId: string, text: string) => Promise<ActionState>;
 };
 
 // Tiles keep one size: up to 3 across, 4 across when a reply has 4. Phones show 2, except for a reply with 3.
@@ -36,7 +39,7 @@ function isDesktop() {
 }
 
 /** The conversation and the preview of one chat. */
-export function ChatWorkspace({ chat, senders, send, retry, select }: ChatWorkspaceProps) {
+export function ChatWorkspace({ chat, senders, send, retry, select, extend, saveHeadline }: ChatWorkspaceProps) {
   const [prompt, setPrompt] = useState("");
   // Names one submit, so sending the same text again after a lost answer can't make it twice.
   const submit = useRef<{ what: string; id: string }>(null);
@@ -159,6 +162,8 @@ export function ChatWorkspace({ chat, senders, send, retry, select }: ChatWorksp
             }
           : undefined
       }
+      onExtend={canEdit ? () => extend(selected.id) : undefined}
+      onHeadline={canEdit ? (text) => saveHeadline(selected.id, text) : undefined}
       ratio={ratio}
       onRatioChange={setRatio}
       resizeOpen={resizeOpen}

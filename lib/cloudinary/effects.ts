@@ -1,11 +1,12 @@
 import "server-only";
+import type { TransformationOptions } from "cloudinary";
 import { cloudinary, credentials, withTimeout } from "@/lib/cloudinary/client";
 import { originalImageUrl } from "@/lib/cloudinary/delivery";
 import { GenerationRefused, resultPublicId } from "@/lib/cloudinary/generate";
 import { ownerOf } from "@/lib/cloudinary/owner";
 import type { WorkspaceId } from "@/lib/workspace";
 
-// Background and Remove: Cloudinary's own AI effects. The source is uploaded
+// Background, Remove and the 16:9 fill: Cloudinary's own AI effects. The source is uploaded
 // again through the effect, so the effect runs once and its result is stored as
 // a new private image at generations/<generationId>. It is never public.
 
@@ -22,18 +23,20 @@ function effectOf(name: EffectName, text: string): string {
 /** Answers that don't say whether the effect ran: too slow, still working, or busy. */
 const UNKNOWN = [408, 420, 423, 499];
 
-/**
- * Runs one effect and waits for it. Never call it twice for one generation: a
- * second run is a second bill. claimResult() then finds what it stored.
- */
-export async function runEffect(input: {
-  workspaceId: WorkspaceId;
-  generationId: string;
-  sourcePublicId: string;
-  effect: EffectName;
-  text: string;
-}): Promise<void> {
-  const effect = effectOf(input.effect, input.text);
+type Target = { workspaceId: WorkspaceId; generationId: string; sourcePublicId: string };
+
+/** Background or Remove. Never call it twice for one generation: a second run is a second bill. */
+export async function runEffect({ effect, text, ...target }: Target & { effect: EffectName; text: string }): Promise<void> {
+  await store(target, { effect: effectOf(effect, text) });
+}
+
+/** Extends an ad to 16:9, keeping its height. Never call it twice for one generation either. */
+export async function runFill({ height, ...target }: Target & { height: number }): Promise<void> {
+  await store(target, { aspect_ratio: "16:9", background: "gen_fill", crop: "pad", height });
+}
+
+/** Runs one step and waits for it. claimResult() then finds what it stored. */
+async function store(input: Target, step: TransformationOptions): Promise<void> {
   try {
     await withTimeout(
       cloudinary.uploader.upload(originalImageUrl(input.sourcePublicId), {
@@ -45,7 +48,7 @@ export async function runEffect(input: {
         overwrite: false,
         tags: ownerOf(input.workspaceId).tag,
         // Saved near full quality, because the next edit starts from this file.
-        transformation: [{ effect }, { quality: "auto:best" }],
+        transformation: [step, { quality: "auto:best" }],
       }),
       EFFECT_TIMEOUT_MS,
     );
