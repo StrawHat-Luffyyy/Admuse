@@ -125,7 +125,7 @@ It also lists jobs more than a day past their deadline, because then the timer i
 
 Branch `feat/12-failure-handling`, cut from `main`.
 
-- [ ] 1. The 1 hour rule in `settleJob()`, and reading overdue jobs for one workspace or all of them. (check: `npm run check:sweep` covers found, not found, no answer early, and no answer after an hour)
+- [x] 1. The 1 hour rule in `settleJob()`, and reading overdue jobs for one workspace or all of them. (check: `npm run check:sweep` covers found, not found, no answer early, and no answer after an hour)
 - [ ] 2. `settleVisit()`, in the studio layout and pages. (check: a stuck made-up job is refunded by opening `/studio`, and a slow Cloudinary doesn't hold the page past 5 s)
 - [ ] 3. `sweep()` and `npm run sweep`, with late pictures. (check: a pretend late picture is deleted; those of a running job and an unknown id stay)
 - [ ] 4. The route, `proxy.ts`, `vercel.json` and the name in `.env.example`. (check: 401 with no secret, a wrong one, and none set; 200 with the right one; nearby paths still go to sign-in)

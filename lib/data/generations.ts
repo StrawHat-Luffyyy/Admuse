@@ -18,7 +18,9 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** How long a job may take, from being saved to being finished. */
 export const DEADLINE_SECONDS = 120;
 /** Only settle a job from outside once its own worker has had time to give up. */
-const SETTLE_GRACE_MS = 10_000;
+const SETTLE_GRACE_SECONDS = 10;
+/** How long past its deadline a job waits for Cloudinary to say whether its picture exists. */
+export const NO_ANSWER_SECONDS = 3_600;
 
 export function isUniqueViolation(error: unknown): boolean {
   return (error as { sqlState?: string } | null)?.sqlState === "23505";
@@ -239,13 +241,17 @@ export async function completeJob(workspaceId: WorkspaceId, id: string, image: R
 /**
  * queued or running → failed, with a reason the user can read, and its cost given
  * back to the month that paid. Only the call that changes the status refunds. A job
- * from before billing has no charge, so it gets nothing back.
+ * from before billing has no charge, so it gets nothing back. With pastDeadline,
+ * only a job at least that many seconds past its deadline is failed, by the
+ * database's clock.
  */
-export async function failJob(workspaceId: WorkspaceId, id: string, reason: string): Promise<boolean> {
+export async function failJob(workspaceId: WorkspaceId, id: string, reason: string, options: { pastDeadline?: number } = {}): Promise<boolean> {
+  const { pastDeadline = null } = options;
   return db.transaction(async (tx) => {
     const failed = await tx.execute(
       tx.raw.sql`UPDATE "Generation" SET "status" = 'failed', "error" = ${reason}, "finishedAt" = now()
-        WHERE "id" = ${id}::uuid AND "workspaceId" = ${workspaceId} AND "status" IN ('queued', 'running')`
+        WHERE "id" = ${id}::uuid AND "workspaceId" = ${workspaceId} AND "status" IN ('queued', 'running')
+          AND (${pastDeadline === null} OR "deadlineAt" <= now() - ${pastDeadline ?? 0}::int * interval '1 second')`
         .affectedCount()
         .build(),
     );
@@ -352,8 +358,35 @@ export async function fillStatus(workspaceId: WorkspaceId, chatId: string, jobId
 }
 
 function overdueOf(rows: { id: string; status: VariationStatus; deadlineAt: string }[]): string[] {
-  const late = Date.now() - SETTLE_GRACE_MS;
+  const late = Date.now() - SETTLE_GRACE_SECONDS * 1_000;
   return rows
     .filter((row) => (row.status === "queued" || row.status === "running") && new Date(row.deadlineAt).getTime() < late)
     .map((row) => row.id);
+}
+
+/** A job to settle. The sweep reads every workspace, so each job names its own. */
+export type OverdueJob = { id: string; workspaceId: WorkspaceId };
+
+/** One workspace's overdue jobs, oldest first, also in chats its plan hides. Callers rendering must call connection() first. */
+export async function overdueIn(workspaceId: WorkspaceId, limit: number): Promise<string[]> {
+  const rows = await db.query(
+    db.raw.sql`SELECT "id"::text AS "id" FROM "Generation"
+      WHERE "workspaceId" = ${workspaceId} AND "status" IN ('queued', 'running') AND "deadlineAt" < now() - ${SETTLE_GRACE_SECONDS}::int * interval '1 second'
+      ORDER BY "deadlineAt" LIMIT ${limit}::int`
+      .returnsRow({ id: "pg/text@1" })
+      .build(),
+  );
+  return rows.map((row) => row.id);
+}
+
+/** The overdue jobs of every workspace, oldest first. Only for the sweep, which has no user: it never returns these to anyone. */
+export async function overdueEverywhere(limit: number): Promise<OverdueJob[]> {
+  const rows = await db.query(
+    db.raw.sql`SELECT "id"::text AS "id", "workspaceId" FROM "Generation"
+      WHERE "status" IN ('queued', 'running') AND "deadlineAt" < now() - ${SETTLE_GRACE_SECONDS}::int * interval '1 second'
+      ORDER BY "deadlineAt" LIMIT ${limit}::int`
+      .returnsRow({ id: "pg/text@1", workspaceId: "pg/text@1" })
+      .build(),
+  );
+  return rows.map((row) => ({ id: row.id, workspaceId: row.workspaceId as WorkspaceId }));
 }
