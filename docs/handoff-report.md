@@ -6,11 +6,11 @@ Updated 2026-12-20. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/13-profile`, in the worktree `D:\Projects\Admuse\muse-profile`, not pushed. It contains all of `feat/12-failure-handling`, which isn't pushed either. Pull requests #1 to #15 are merged, and their branches are deleted.
+- **Branch:** `feat/13-profile`, in the worktree `D:\Projects\Admuse\muse-profile`, not pushed, and up to date with `main`. Pull requests #1 to #16 are merged, and their branches are deleted.
 - **Active plan:** none. Plans 01 to 13 are done.
 - **Uncommitted work:** none.
-- **Next step:** push plan 12 and open a pull request, then plan 13, when the user asks.
-- **Waiting on the user:** turn off "Allow users to delete their accounts" in the Clerk dashboard (the Muse app's user settings), because Clerk's own button skips our cleanup; `npm run check:delete` fails on that one check until then. A random `CRON_SECRET` (16 characters or more) in `.env`, and in Vercel at deploy. Until then the sweep route refuses every call, and `npm run sweep` does the same work by hand. Also their yes to the `AGENTS.md` and `CLAUDE.md` edits proposed when plan 12 closed, if those files don't mention `check:sweep` yet.
+- **Next step:** push plan 13 and open a pull request, when the user asks.
+- **Waiting on the user:** turn off "Allow users to delete their accounts" in the Clerk dashboard (the Muse app's user settings), because Clerk's own button skips our cleanup; `npm run check:delete` fails on that one check until then. A random `CRON_SECRET` (16 characters or more) in `.env`, and in Vercel at deploy. Until then the sweep route refuses every call, and `npm run sweep` does the same work by hand.
 - **At deploy:** the timer in `vercel.json` runs daily, because Vercel's free plan allows no more. Change it to every 10 minutes on the paid plan, and look at the first run in Vercel's logs.
 - **Billing:** the user tried it and confirmed it works, on Clerk's dev instance with test payments. Production is not set up.
 - **Before launch:** check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys. Vercel's free plan is for non-commercial use, so selling plans needs its paid plan.
@@ -72,7 +72,7 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 | 09 Headline and sizes | A headline drawn on the ad, a smart 4:5 crop, one stored 16:9 fill per ad, and named downloads | #11 |
 | 10 Pricing page | Free, Pro and Team on `/pricing`, drawn from `lib/plans.ts` | #13 |
 | 11 Billing | Clerk checkout for Pro and Team, monthly limits, charges and refunds, 720 px and 30 days of chats on Free | #14 |
-| 12 Failure handling | Late jobs settled on a visit and by a daily timer, late pictures deleted, and a credit audit | not opened yet |
+| 12 Failure handling | Late jobs settled on a visit and by a daily timer, late pictures deleted, and a credit audit | #16 |
 | 13 Profile and deletion | `/profile`, delete chat and delete account, images first and Clerk last | not opened yet |
 
 ## How it works
