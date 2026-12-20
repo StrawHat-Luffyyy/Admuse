@@ -20,6 +20,7 @@ import { fileNameOf, renderAd } from "@/lib/cloudinary/render";
 import type { UploadedPhoto } from "@/lib/cloudinary/uploads";
 import { isUniqueViolation, queueJobs, wasSubmitted } from "@/lib/data/generations";
 import { isSamplePublicId, SAMPLE_PRODUCT, sampleSrc } from "@/lib/data/sample-images";
+import { PLANS } from "@/lib/plans";
 import type { Workspace, WorkspaceId } from "@/lib/workspace";
 import type { Chat, ChatSummary, ImageRef, Message, SizeView, Usage, Variation, Version } from "@/lib/data/types";
 
@@ -199,7 +200,7 @@ export async function getUsage(workspaceId: WorkspaceId): Promise<Usage> {
   const periodStart = `${new Date().toISOString().slice(0, 7)}-01`;
   const period = await db.orm.public.UsagePeriod.where({ workspaceId, periodStart }).select("used").first();
   // shortcut: a Pro limit until lib/entitlements.ts reads the plan from Clerk Billing.
-  return { used: period?.used ?? 0, limit: 200, variations: VARIATIONS_PER_PROMPT };
+  return { used: period?.used ?? 0, limit: PLANS.pro.generations, variations: VARIATIONS_PER_PROMPT };
 }
 
 /** True whatever state the ads under it are in. */

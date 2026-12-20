@@ -6,14 +6,14 @@ Updated 2026-12-20. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `fix/home-and-account-menu`, cut from `main`. It sends `/` to the studio and refreshes the account menu's styles. Pull requests #1 to #11 are merged.
-- **Active plan:** none. Plans 01 to 09 are done.
+- **Branch:** `feat/10-pricing`, cut from `origin/main`. It adds the pricing page and is not pushed yet. Pull requests #1 to #12 are merged.
+- **Active plan:** none. Plans 01 to 10 are done.
 - **Uncommitted work:** none.
 - **Next step:** open and merge a pull request for that branch.
-- **Then, suggested:** plan 10, billing and limits. It closes the spending risk, and its tables already exist. The user has not chosen the next plan.
-- **Open decisions for billing:** 2 variations per prompt on Free and 4 on Pro are agreed, but the app makes 2 for everyone. Ads, edits and fills made so far were never charged. Each team has its own allowance, so decide what a free team gets, or one person can make many teams.
+- **Then, suggested:** plan 11, billing and limits. It closes the spending risk, its tables already exist, and its numbers are in `lib/plans.ts`. The user has not chosen the next plan.
+- **Open decisions for billing:** 2 variations per prompt on Free and 4 on Pro and Team are agreed, but the app makes 2 for everyone. Ads, edits and fills made so far were never charged. Each team has its own allowance, so decide what a team without the Team plan gets, or one person can make many teams. Decide too how Team's limit of 5 people is enforced.
 - **Failed approaches:** for headlines, built-in Montserrat for Cyrillic, Noto Sans SC, and a raw `@` in a font name. See plan 09's Result.
-- **Checks not yet run:** see "Not tested" in plans 08 and 09.
+- **Checks not yet run:** see "Not tested" in plans 08, 09 and 10.
 - **If the account menu shows a huge picture and icons:** the dev server is serving an old `globals.css` without Clerk's styles (see "Stale dev CSS" in `AGENTS.md`). Production builds were never affected.
 - **Budget:** 4 Cloudinary image credits are left this month, too few for an Edit (8) or a prompt (14). Fills, Background and Remove use plan credits instead.
 
@@ -21,9 +21,9 @@ Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
 AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
 
-**Working today:** sign in, upload a product photo, send a prompt, get two real ads from Cloudinary, retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Plans 01 to 09 are merged. In a team, people share chats, and each prompt shows who sent it.
+**Working today:** sign in, upload a product photo, send a prompt, get two real ads from Cloudinary, retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`. Plans 01 to 09 are merged. In a team, people share chats, and each prompt shows who sent it.
 
-**Not built yet:** billing and limits, upscaling, the pricing and profile pages, and a landing page.
+**Not built yet:** billing and limits, upscaling, the profile page, and a landing page.
 
 **Biggest risk:** generation costs real money and nothing limits it yet. Keep sign-ups closed until billing exists.
 
@@ -31,14 +31,14 @@ AdMuse is an AI product ad studio. A signed-in user uploads a product photo, des
 
 - Repository: https://github.com/StrawHat-Luffyyy/Admuse
 - Local folder: `D:\Projects\Admuse\muse`. The parent `D:\Projects\Admuse` is not a git repository.
-- Pull requests #1 to #11 are merged.
+- Pull requests #1 to #12 are merged.
 
 If you can open the repository, these hold the detail:
 
 1. `AGENTS.md`: the rules, design invariants, known gotchas and workflow. It is the source of truth.
 2. `CLAUDE.md`: the current state and test accounts.
 3. `docs/data-model.md`: the agreed database design. Read it before touching data.
-4. `prompts/01` to `prompts/09`: one plan per feature. For a finished one, read from `## Result`.
+4. `prompts/01` to `prompts/10`: one plan per feature. For a finished one, read from `## Result`.
 
 ## Stack
 
@@ -67,10 +67,11 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 | 07 Edits | Edit, Background and Remove on the selected ad, with linked versions | #9 |
 | 08 Teams | Clerk organizations: create, invite, accept and switch from the account menu, shared chats, and sender names on prompts | #10 |
 | 09 Headline and sizes | A headline drawn on the ad, a smart 4:5 crop, one stored 16:9 fill per ad, and named downloads | #11 |
+| 10 Pricing page | Free, Pro and Team on `/pricing`, drawn from `lib/plans.ts`. The paid buttons say "Coming soon" | Not opened yet |
 
 ## How it works
 
-**Access.** `proxy.ts` sends signed-out visitors to `/sign-in`, except on `/sign-in`, `/sign-up` and `/pricing`. The real check is `requireWorkspace()`, which runs in every studio page, action and route. It returns the open workspace, a person or a team, and every data function filters by that `workspaceId`. A chat from another workspace looks the same as a missing one.
+**Access.** `proxy.ts` sends signed-out visitors to `/sign-in`, except on `/sign-in`, `/sign-up` and `/pricing`. The real check is `requireWorkspace()`, which runs in every studio page, action and route. `/pricing` uses `getWorkspace()`, which returns null for visitors. It returns the open workspace, a person or a team, and every data function filters by that `workspaceId`. A chat from another workspace looks the same as a missing one.
 
 **Data.** The tables are Workspace, Chat, Message, Asset, Generation, UsagePeriod and CreditEntry. Components never touch the database: they get typed props, and queries live in `lib/data/`.
 
@@ -104,16 +105,16 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 
 | Item | Current behavior |
 |---|---|
-| Billing and limits | Nothing is charged. The limit is fixed at 200 for everyone, and new ads and edits do not move the credits counter. `lib/entitlements.ts` and `lib/plans.ts` do not exist |
+| Billing and limits | Nothing is charged. The limit is fixed at 200 for everyone, and new ads and edits do not move the credits counter. The agreed numbers are in `lib/plans.ts`, but `lib/entitlements.ts` does not exist |
 | Upscale | Not built |
-| `/pricing` | In the header and open to visitors, but there is no page |
+| Buying a plan | `/pricing` shows Pro and Team, but their buttons are disabled. HD downloads and 4 variations are listed there and not built |
 | Profile page | Design only |
-| Home page `/` | Still the Next.js starter page |
+| Home page `/` | Redirects to `/studio`. There is no landing page |
 | Deleting or renaming chats, deleting accounts | Designed in `docs/data-model.md`, not built |
 | Scheduled cleanup (`npm run sweep`) | Not built. A stuck job waits until its chat is opened |
 | Credit audit (`npm run audit:credits`, `check:credits`) | Not built |
 
-Designs for pricing and profile are in `prompt-assets/`.
+The profile design is in `prompt-assets/`.
 
 ## Risks
 
