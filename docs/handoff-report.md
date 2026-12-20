@@ -10,7 +10,6 @@ Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 - **Active plan:** none. Plans 01 to 08 are done.
 - **Uncommitted work:** none.
 - **Next step:** push and merge plan 07, then plan 08. Do it soon: the shared database already has plan 08's migration, so `main` doesn't run against it.
-- **Waiting on the user:** the `AGENTS.md` edits that plan 08 proposes. Until they are saved, that file still says `userId` and `requireUserId()` where the code says `workspaceId` and `requireWorkspace()`.
 - **Then, suggested:** plan 09, billing and limits. It closes the spending risk, and its tables already exist. The user has not chosen the next plan.
 - **Open decisions for billing:** 2 variations per prompt on Free and 4 on Pro are agreed, but the app makes 2 for everyone. Ads made since plan 06 were never charged. Each team has its own allowance, so decide what a free team gets, or one person can make many teams.
 - **Failed approaches:** sending each tab's own token with polls, and Clerk's `paths` settings for invitation links. See plan 08's Result.
