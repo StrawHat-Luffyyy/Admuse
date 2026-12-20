@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Barcode } from "@/components/ui/barcode";
 import { Crop, Download, Pencil, Type } from "lucide-react";
 import { requireWorkspace } from "@/lib/auth";
+import { settleVisit } from "@/lib/jobs/visit";
 import { studioLimits } from "@/lib/limits";
 
 export const metadata: Metadata = { title: "Studio · AdMuse" };
@@ -18,7 +19,9 @@ export const metadata: Metadata = { title: "Studio · AdMuse" };
 export const maxDuration = 150;
 
 async function EmptyStudio() {
-  const limits = await studioLimits(await requireWorkspace());
+  const session = await requireWorkspace();
+  await settleVisit(session.workspaceId);
+  const limits = await studioLimits(session);
   return (
     <>
       <StudioPanel aria-label="New chat" flushBelowLg>
