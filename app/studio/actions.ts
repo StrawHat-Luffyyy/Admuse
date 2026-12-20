@@ -10,36 +10,42 @@ import { findUpload, signUpload } from "@/lib/cloudinary/uploads";
 import { queueFill, retryJob } from "@/lib/data/generations";
 import { createChat, saveHeadline, selectVariation, sendMessage } from "@/lib/data/studio";
 import { parseHeadline } from "@/lib/headline";
+import { refusal } from "@/lib/limits";
 import { runJobs } from "@/lib/jobs/run";
 
 // Server actions are public endpoints: every one checks the user first, then
 // validates every argument (bound ones too), then scopes by the open workspace.
+// What a request may spend comes from the plan in the session.
 
 import type { ActionState } from "@/lib/action-state";
 import type { SignedUpload } from "@/lib/upload";
 
 const prompt = z.string().trim().min(1, "Describe the ad first.").max(500, "Keep it under 500 characters.");
 const id = z.string().min(1).max(100);
+/** Fewer ads than the plan makes, when it has no room for all of them. It can only lower the number. */
+const fewer = z.coerce.number().int().min(1).max(4).optional();
 
 function firstError(error: z.ZodError): ActionState {
   return { error: error.issues[0]?.message ?? "Something is wrong with that request." };
 }
 
 /** Where the browser may send one product photo: a new private place in the open workspace's folder. */
-export async function signUploadAction(): Promise<SignedUpload | Required<ActionState>> {
-  const { workspaceId } = await requireWorkspace();
+export async function signUploadAction(): Promise<SignedUpload | { error: string }> {
+  const session = await requireWorkspace();
+  // A photo is only good for making ads.
+  if (session.entitlements.generations === 0) return { error: "This team needs the Team plan to make ads." };
   try {
-    return signUpload(workspaceId);
+    return signUpload(session.workspaceId);
   } catch {
     return { error: "Uploads aren't available right now." };
   }
 }
 
-const newChatInput = z.object({ prompt, uploadId: z.uuid("Add a product photo first.") });
+const newChatInput = z.object({ prompt, uploadId: z.uuid("Add a product photo first."), images: fewer });
 
 export async function createChatAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const workspace = await requireWorkspace();
-  const parsed = newChatInput.safeParse({ prompt: formData.get("prompt"), uploadId: formData.get("uploadId") });
+  const parsed = newChatInput.safeParse({ prompt: formData.get("prompt"), uploadId: formData.get("uploadId"), images: formData.get("images") ?? undefined });
   if (!parsed.success) return firstError(parsed.error);
 
   let photo;
@@ -52,13 +58,16 @@ export async function createChatAction(_prev: ActionState, formData: FormData): 
   if (!photo) return { error: "We couldn't find that photo. Add it again." };
 
   // One photo starts one chat, so its upload id also names this submit.
-  const { chatId, jobIds } = await createChat(workspace, { prompt: parsed.data.prompt, photo, submitId: parsed.data.uploadId });
-  after(() => runJobs(workspace.workspaceId, jobIds));
+  const { generations, variations } = workspace.entitlements;
+  const images = Math.min(variations, parsed.data.images ?? variations);
+  const saved = await createChat(workspace, { prompt: parsed.data.prompt, photo, submitId: parsed.data.uploadId, images, limit: generations });
+  if ("left" in saved) return refusal(workspace, saved.left, images);
+  after(() => runJobs(workspace.workspaceId, saved.jobIds));
   refresh();
-  redirect(`/studio/${chatId}`);
+  redirect(`/studio/${saved.chatId}`);
 }
 
-const sendBase = { chatId: id, prompt, submitId: z.uuid() };
+const sendBase = { chatId: id, prompt, submitId: z.uuid(), images: fewer };
 const sendInput = z.discriminatedUnion("action", [
   z.object({ ...sendBase, action: z.literal("generate") }),
   z.object({ ...sendBase, action: z.enum(["edit", "background", "remove"]), sourceId: z.uuid("Pick an ad to edit first.") }),
@@ -72,15 +81,19 @@ export async function sendMessageAction(chatId: string, _prev: ActionState, form
     submitId: formData.get("submitId"),
     action: formData.get("mode"),
     sourceId: formData.get("sourceId") ?? undefined,
+    images: formData.get("images") ?? undefined,
   });
   if (!parsed.success) return firstError(parsed.error);
   const { chatId: toChat, ...input } = parsed.data;
   if (!ACTIONS[input.action].prompt(input.prompt, 0)) return { error: "Describe it in words, like \"the cup\"." };
 
-  const saved = await sendMessage(workspace, toChat, input);
+  const { generations, variations } = workspace.entitlements;
+  const images = input.action === "generate" ? Math.min(variations, input.images ?? variations) : 1;
+  const saved = await sendMessage(workspace, toChat, { ...input, images, limit: generations });
   if (saved === "missing") return { error: "That chat isn't available." };
   if (saved === "no-source") return { error: "That ad isn't available." };
   if (saved === "no-photo") return { error: "This sample chat has no photo of yours. Start a new chat with your own." };
+  if ("left" in saved) return refusal(workspace, saved.left, images);
   after(() => runJobs(workspace.workspaceId, saved.jobIds));
   refresh();
   return {};
@@ -88,12 +101,14 @@ export async function sendMessageAction(chatId: string, _prev: ActionState, form
 
 /** Makes one failed ad again, in its place. Pressing it twice starts one job. */
 export async function retryAction(chatId: string, variationId: string): Promise<ActionState> {
-  const { workspaceId } = await requireWorkspace();
+  const session = await requireWorkspace();
+  const { workspaceId, entitlements } = session;
   const parsed = z.object({ chatId: z.uuid(), variationId: z.uuid() }).safeParse({ chatId, variationId });
   if (!parsed.success) return { error: "That ad can't be tried again." };
 
-  const retried = await retryJob(workspaceId, parsed.data.chatId, parsed.data.variationId);
+  const retried = await retryJob(workspaceId, parsed.data.chatId, parsed.data.variationId, entitlements.generations);
   if (retried === "missing") return { error: "That ad can't be tried again." };
+  if (typeof retried === "object" && "left" in retried) return refusal(session, retried.left, 1);
   if (retried !== "already") after(() => runJobs(workspaceId, [retried.queued]));
   refresh();
   return {};
@@ -103,10 +118,12 @@ const adInput = z.object({ chatId: z.uuid(), variationId: z.uuid() });
 
 /** Makes the 16:9 version of one ad with AI. Each ad gets one, so pressing it twice starts one job. */
 export async function fillAction(chatId: string, variationId: string): Promise<ActionState> {
-  const { workspaceId } = await requireWorkspace();
+  const session = await requireWorkspace();
+  const { workspaceId, entitlements } = session;
   const parsed = adInput.safeParse({ chatId, variationId });
-  const fill = parsed.success ? await queueFill(workspaceId, parsed.data.chatId, parsed.data.variationId) : "missing";
+  const fill = parsed.success ? await queueFill(workspaceId, parsed.data.chatId, parsed.data.variationId, entitlements.generations) : "missing";
   if (fill === "missing") return { error: "That ad can't be extended." };
+  if (typeof fill === "object" && "left" in fill) return refusal(session, fill.left, 1);
   if (fill !== "already") after(() => runJobs(workspaceId, [fill.queued]));
   refresh();
   return {};

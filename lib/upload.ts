@@ -1,6 +1,5 @@
 // The product photo's rules and shapes, shared by the browser and the server.
 
-import type { ActionState } from "@/lib/action-state";
 
 export const UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp"];
 /** The same three, as Cloudinary names them. */
@@ -14,4 +13,4 @@ export type SignedUpload = {
   fields: Record<string, string>;
 };
 
-export type SignUpload = () => Promise<SignedUpload | Required<ActionState>>;
+export type SignUpload = () => Promise<SignedUpload | { error: string }>;

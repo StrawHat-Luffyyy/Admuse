@@ -1,25 +1,27 @@
 "use client";
 
-import { Crop, Plus, Sparkles, Zap } from "lucide-react";
+import { Crop, Plus, Sparkles } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Composer } from "@/components/studio/composer";
+import { FewerOrUpgrade, LimitNotice } from "@/components/studio/limit-notice";
 import { MessageBubble } from "@/components/studio/message-bubble";
 import { EDIT_MODES, MODES } from "@/components/studio/modes";
 import { ProductUpload, uploadProblem, type UploadStatus } from "@/components/studio/product-upload";
+import { StudioPill } from "@/components/studio/studio-pill";
 import { uploadPhoto } from "@/components/studio/upload-photo";
 import { Button } from "@/components/ui/button";
-import { Pill } from "@/components/ui/pill";
 import type { ActionState } from "@/lib/action-state";
+import type { StudioLimits } from "@/lib/data/types";
 import type { SignUpload } from "@/lib/upload";
 
 type NewChatFormProps = {
   create: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   signUpload: SignUpload;
-  variations: number;
+  limits: StudioLimits;
 };
 
 /** The empty studio: a product photo and a prompt start a chat. */
-export function NewChatForm({ create, signUpload, variations }: NewChatFormProps) {
+export function NewChatForm({ create, signUpload, limits }: NewChatFormProps) {
   const [state, action, pending] = useActionState(create, {});
   const [photo, setPhoto] = useState<{ url: string; file: File } | null>(null);
   const [upload, setUpload] = useState<{ status: UploadStatus; uploadId?: string } | null>(null);
@@ -66,16 +68,23 @@ export function NewChatForm({ create, signUpload, variations }: NewChatFormProps
   const uploaded = upload?.status === "ready";
   const ready = uploaded && prompt.trim().length > 0;
 
+  if (limits.left === 0) {
+    return (
+      <>
+        <StudioPill />
+        <LimitNotice text={limits.full} canUpgrade={limits.canUpgrade} className="mt-6" />
+      </>
+    );
+  }
+
   return (
     <>
-      <Pill tone="subtle" icon={Zap} className="self-start [&_svg]:fill-teal [&_svg]:text-teal">
-        AI product ad generator
-      </Pill>
+      <StudioPill />
 
       <ol className="mt-6 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pb-4 lg:pr-2">
         <MessageBubble
           role="assistant"
-          text={`Upload a product photo and describe the ad. I'll make ${variations} variations.`}
+          text={`Upload a product photo and describe the ad. I'll make ${limits.variations} variations.`}
         >
           <ProductUpload
             previewUrl={photo?.url ?? null}
@@ -122,6 +131,7 @@ export function NewChatForm({ create, signUpload, variations }: NewChatFormProps
             New chat
           </Button>
         </div>
+        {state.limit && !pending && <FewerOrUpgrade {...state.limit} />}
         {!ready && (
           <p className="text-caption text-muted">
             {!photo ? "Add a product photo to start." : uploaded ? "Now describe the ad." : upload?.status === "failed" ? "Your photo didn't upload." : "Uploading your photo…"}

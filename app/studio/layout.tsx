@@ -14,12 +14,12 @@ import { getUsage, listChats } from "@/lib/data/studio";
 // user's data checks the user first and streams in behind its own fallback.
 
 async function StudioHeader() {
-  const { workspaceId } = await requireWorkspace();
-  const usage = await getUsage(workspaceId);
+  const { workspaceId, entitlements } = await requireWorkspace();
+  const { left } = await getUsage(workspaceId, entitlements.generations);
   return (
     <AppHeader
       active="studio"
-      credits={Math.max(0, usage.limit - usage.used)}
+      credits={left}
       account={<AccountButton />}
       className="shrink-0"
     />
@@ -27,14 +27,14 @@ async function StudioHeader() {
 }
 
 async function StudioChats() {
-  const { workspaceId } = await requireWorkspace();
-  const chats = await listChats(workspaceId);
+  const { workspaceId, entitlements } = await requireWorkspace();
+  const history = await listChats(workspaceId, entitlements.historyDays);
   return (
     <>
       <StudioPanel aria-label="Chats" className="max-xl:hidden">
-        <ChatSidebar chats={chats} />
+        <ChatSidebar {...history} />
       </StudioPanel>
-      <ChatsDrawer chats={chats} className="lg:col-span-2 xl:hidden" />
+      <ChatsDrawer {...history} className="lg:col-span-2 xl:hidden" />
     </>
   );
 }

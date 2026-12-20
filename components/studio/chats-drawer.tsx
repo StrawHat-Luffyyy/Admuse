@@ -8,10 +8,10 @@ import { ChatSidebar } from "@/components/studio/chat-sidebar";
 import { IconButton } from "@/components/ui/icon-button";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
-import type { ChatSummary } from "@/lib/data/types";
+import type { ChatHistory } from "@/lib/data/types";
 
 /** Phones and tablets: a bar with the chat's title and a button that opens the chat list. */
-export function ChatsDrawer({ chats, className }: { chats: ChatSummary[]; className?: string }) {
+export function ChatsDrawer({ chats, hidden, className }: ChatHistory & { className?: string }) {
   const [open, setOpen] = useState(false);
   const portalRef = useRef<HTMLDivElement>(null);
   const { chatId } = useParams<{ chatId?: string }>();
@@ -27,7 +27,7 @@ export function ChatsDrawer({ chats, className }: { chats: ChatSummary[]; classN
             wider than the sheet by default, so it takes the width of the list. */}
         <div ref={portalRef} className="flex h-full flex-col px-4 pb-4 [&_.cl-switcher-popover]:w-72 [&_.cl-switcher-popover]:min-w-0">
           <PortalProvider container={portalRef}>
-            <ChatSidebar chats={chats} onNavigate={() => setOpen(false)} />
+            <ChatSidebar chats={chats} hidden={hidden} onNavigate={() => setOpen(false)} />
           </PortalProvider>
         </div>
       </Sheet>

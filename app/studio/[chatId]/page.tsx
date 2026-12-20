@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import { fillAction, retryAction, saveHeadlineAction, selectVariationAction, sendMessageAction } from "@/app/studio/actions";
 import { WorkspaceFallback } from "@/app/studio/_workspace-fallback";
-import { ChatNotFound } from "@/components/studio/chat-not-found";
+import { ChatNotFound, ChatTooOld } from "@/components/studio/chat-not-found";
 import { ChatWorkspace } from "@/components/studio/chat-workspace";
 import { requireWorkspace } from "@/lib/auth";
 import { getChat } from "@/lib/data/studio";
+import { studioLimits } from "@/lib/limits";
 import { senderNames } from "@/lib/senders";
 import { isTeam } from "@/lib/workspace";
 
@@ -12,25 +13,28 @@ import { isTeam } from "@/lib/workspace";
 export const maxDuration = 150;
 
 export async function generateMetadata({ params }: PageProps<"/studio/[chatId]">) {
-  const { workspaceId } = await requireWorkspace();
-  const chat = await getChat(workspaceId, (await params).chatId);
-  return chat ? { title: `${chat.title} · AdMuse` } : { title: "AdMuse", robots: { index: false } };
+  const { workspaceId, entitlements } = await requireWorkspace();
+  const chat = await getChat(workspaceId, (await params).chatId, entitlements);
+  return chat && chat !== "hidden" ? { title: `${chat.title} · AdMuse` } : { title: "AdMuse", robots: { index: false } };
 }
 
 async function ChatContent({ params }: { params: PageProps<"/studio/[chatId]">["params"] }) {
-  const { workspaceId, userId } = await requireWorkspace();
+  const session = await requireWorkspace();
+  const { workspaceId, userId, entitlements } = session;
   const { chatId } = await params;
-  const chat = await getChat(workspaceId, chatId);
+  const chat = await getChat(workspaceId, chatId, entitlements);
   // Not yours and not found look the same.
   if (!chat) return <ChatNotFound />;
+  if (chat === "hidden") return <ChatTooOld days={entitlements.historyDays ?? 0} />;
   const senderIds = chat.messages.flatMap((message) => message.senderId ?? []);
-  const senders = isTeam(workspaceId) ? await senderNames(senderIds, userId) : undefined;
+  const [senders, limits] = await Promise.all([isTeam(workspaceId) ? senderNames(senderIds, userId) : undefined, studioLimits(session)]);
 
   return (
     <ChatWorkspace
       key={chat.id}
       chat={chat}
       senders={senders}
+      limits={limits}
       send={sendMessageAction.bind(null, chat.id)}
       retry={retryAction.bind(null, chat.id)}
       select={selectVariationAction.bind(null, chat.id)}

@@ -10,11 +10,13 @@ import type { ChatSummary } from "@/lib/data/types";
 
 type ChatSidebarProps = {
   chats: ChatSummary[];
+  /** Older chats the plan doesn't show. */
+  hidden: number;
   onNavigate?: () => void;
 };
 
 /** New chat, then the recent chats. Used in the desktop column and the phone drawer. */
-export function ChatSidebar({ chats, onNavigate }: ChatSidebarProps) {
+export function ChatSidebar({ chats, hidden, onNavigate }: ChatSidebarProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Link
@@ -30,6 +32,14 @@ export function ChatSidebar({ chats, onNavigate }: ChatSidebarProps) {
       <nav aria-label="Recent chats" className="-mx-1 mt-1 min-h-0 flex-1 overflow-y-auto px-1">
         <ChatList chats={chats} onNavigate={onNavigate} />
         <Divider />
+        {hidden > 0 && (
+          <p className="px-2 py-4 text-caption text-muted">
+            {hidden === 1 ? "1 older chat is" : `${hidden} older chats are`} hidden on this plan.{" "}
+            <Link href="/pricing" onClick={onNavigate} className="text-ink underline underline-offset-4">
+              See plans
+            </Link>
+          </p>
+        )}
       </nav>
       <Barcode className="mt-4 h-6 w-32 shrink-0" />
       <Divider className="mt-3" />

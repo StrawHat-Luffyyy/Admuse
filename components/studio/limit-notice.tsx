@@ -1,6 +1,6 @@
-import { Zap } from "lucide-react";
+import { Sparkles, Zap } from "lucide-react";
 import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
 type LimitNoticeProps = {
@@ -22,6 +22,25 @@ export function LimitNotice({ text, canUpgrade, className }: LimitNoticeProps) {
       {canUpgrade && (
         <Link href="/pricing" className={cn(buttonVariants({ variant: "action" }), "max-sm:w-full")}>
           Upgrade
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** After a refused prompt, inside its form: make as many as fit, or see the plans. */
+export function FewerOrUpgrade({ left, canUpgrade }: { left: number; canUpgrade: boolean }) {
+  if (left === 0 && !canUpgrade) return null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {left > 0 && (
+        <Button type="submit" name="images" value={left} variant="ghost" icon={Sparkles}>
+          Make {left} instead
+        </Button>
+      )}
+      {canUpgrade && (
+        <Link href="/pricing" className={buttonVariants({ variant: "secondary" })}>
+          See plans
         </Link>
       )}
     </div>

@@ -11,7 +11,7 @@ import { createCheckAuthorization } from "@clerk/shared/authorization";
 import { resultPublicId } from "@/lib/cloudinary/generate";
 import { claimJob, completeJob, failJob, queueFill, retryJob } from "@/lib/data/generations";
 import { createChat, sendMessage } from "@/lib/data/studio";
-import { entitlementsOf } from "@/lib/entitlements";
+import { type Entitlements, entitlementsOf } from "@/lib/entitlements";
 import { openWorkspace, type Workspace, type WorkspaceId } from "@/lib/workspace";
 import { db } from "@/prisma/db";
 
@@ -53,13 +53,13 @@ const used = async (id: WorkspaceId) => (await periods(id)).reduce((sum, period)
 const isLeft = (result: unknown, left: number) => typeof result === "object" && result !== null && "left" in result && result.left === left;
 
 /** Clerk's own has(), given the plans a session token would carry. */
-function plan(orgId: string | null, plans: string) {
+function plan(orgId: string | null, plans: string): Entitlements {
   const has = createCheckAuthorization({ userId: "user_x", orgId, orgRole: null, orgPermissions: null, factorVerificationAge: null, features: "", plans } as Parameters<typeof createCheckAuthorization>[0]);
   return entitlementsOf({ orgId, has });
 }
 
 function plans() {
-  const brief = ({ plan, generations, variations, hdDownload, historyDays }: ReturnType<typeof plan>) => [plan, generations, variations, hdDownload, historyDays].join();
+  const brief = (e: Entitlements) => [e.plan, e.generations, e.variations, e.hdDownload, e.historyDays].join();
   check("Personal without a plan is Free", brief(plan(null, "u:free_user")) === "free,10,2,false,30");
   check("Personal with Pro is Pro", brief(plan(null, "u:pro")) === "pro,200,4,true,");
   check("a team without a plan can't generate", brief(plan("org_x", "o:free_org")) === "unpaid-team,0,2,false,30");
@@ -72,9 +72,8 @@ function plans() {
 async function races() {
   const user = newUser();
   const id = user.workspaceId;
-  // One chat with 1 ad, then 20 sends of 1 at once against a limit of 10.
   const { chatId } = await chatOf(user, 1, 10);
-  // Sends to one chat also race for their place in it, so spread them over chats made under a wide limit.
+  // New chats, because sends to one chat also race for their place in it.
   const results = await Promise.all(Array.from({ length: 20 }, () => newChat(user, { images: 1, limit: 10 })));
   const saved = results.filter((result) => !("left" in result)).length;
   check("20 at once against 9 left: 9 are saved", saved === 9 && (await used(id)) === 10, { saved, used: await used(id) });
@@ -82,11 +81,7 @@ async function races() {
   check("the refused hear that 0 are left", results.filter((result) => "left" in result).every((result) => isLeft(result, 0)));
   check("a full month refuses a prompt in an old chat too", isLeft(await send(user, chatId, 1, 10), 0));
   check("a bigger plan makes room", !isLeft(await send(user, chatId, 4, 200), 0) && (await used(id)) === 14);
-  check("a smaller plan than what was used only blocks new work", isLeft(await send(user, chatId, 1, 10), 0) && (await used(id)) === 14 && (await getLeft(id, 10)) === 0);
-}
-
-async function getLeft(id: WorkspaceId, limit: number): Promise<number> {
-  return Math.max(0, limit - (await used(id)));
+  check("a smaller plan than what was used only blocks new work", isLeft(await send(user, chatId, 1, 10), 0) && (await used(id)) === 14);
 }
 
 async function allOrNothing() {

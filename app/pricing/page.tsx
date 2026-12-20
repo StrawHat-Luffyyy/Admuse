@@ -1,19 +1,17 @@
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { AccountButton } from "@/components/account-button";
 import { AppHeader } from "@/components/app-header";
+import { PlanAction, PlanActionFallback } from "@/components/pricing/plan-action";
 import { PlanCard } from "@/components/pricing/plan-card";
 import { Barcode } from "@/components/ui/barcode";
-import { Button, buttonVariants } from "@/components/ui/button";
 import { CornerFrame } from "@/components/ui/corner-frame";
 import { ImageTile } from "@/components/ui/image-tile";
 import { Pill } from "@/components/ui/pill";
 import { getWorkspace } from "@/lib/auth";
-import { cn } from "@/lib/cn";
 import { getUsage } from "@/lib/data/studio";
-import { PLANS, type Plan } from "@/lib/plans";
+import { PLANS, type Plan, type PlanKey } from "@/lib/plans";
 
 export const metadata: Metadata = {
   title: "Pricing · AdMuse",
@@ -21,21 +19,20 @@ export const metadata: Metadata = {
 };
 
 const { free, pro, team } = PLANS;
-const ACTION_SIZE = "h-13 w-full text-body";
 
 /** The only part that knows who is visiting. This page is public, so there may be nobody. */
 async function PricingHeader() {
   const workspace = await getWorkspace();
   if (!workspace) return <AppHeader active="pricing" className="shrink-0" />;
   // Prices must show even when the database doesn't answer.
-  const usage = await getUsage(workspace.workspaceId).catch((error: unknown) => {
+  const usage = await getUsage(workspace.workspaceId, workspace.entitlements.generations).catch((error: unknown) => {
     console.error("Pricing: could not read usage", error);
     return undefined;
   });
   return (
     <AppHeader
       active="pricing"
-      credits={usage && Math.max(0, usage.limit - usage.used)}
+      credits={usage?.left}
       account={<AccountButton />}
       className="shrink-0"
     />
@@ -46,13 +43,12 @@ function history({ historyDays }: Plan): string {
   return historyDays === null ? "Full chat history" : `${historyDays} days of chat history`;
 }
 
-function ComingSoon({ plan, variant }: { plan: Plan; variant: "action" | "secondary" }) {
+/** Depends on who is visiting, so it streams in and the prices don't wait for it. */
+function action(plan: PlanKey) {
   return (
-    <Button variant={variant} disabled className={ACTION_SIZE}>
-      <span>
-        <span className="sr-only">{plan.name}: </span>Coming soon
-      </span>
-    </Button>
+    <Suspense fallback={<PlanActionFallback plan={plan} />}>
+      <PlanAction plan={plan} />
+    </Suspense>
   );
 }
 
@@ -102,12 +98,7 @@ export default function PricingPage() {
                 { id: "sizes", label: "1:1, 4:5 and 16:9 sizes" },
                 { id: "history", label: history(free) },
               ]}
-              action={
-                // Signed in visitors go on to the studio from there (proxy.ts).
-                <Link href="/sign-up" className={cn(buttonVariants({ variant: "secondary" }), ACTION_SIZE)}>
-                  Get started
-                </Link>
-              }
+              action={action("free")}
             />
             <PlanCard
               plan={pro}
@@ -121,7 +112,7 @@ export default function PricingPage() {
                 ...(pro.hdDownload ? [{ id: "hd", label: "HD downloads" }] : []),
                 { id: "history", label: history(pro) },
               ]}
-              action={<ComingSoon plan={pro} variant="action" />}
+              action={action("pro")}
             />
             <PlanCard
               plan={team}
@@ -132,7 +123,7 @@ export default function PricingPage() {
                 { id: "generations", label: <><strong>{team.generations}</strong> generations / month, shared</> },
                 { id: "people", label: <>Up to <strong>{team.people}</strong> people</> },
               ]}
-              action={<ComingSoon plan={team} variant="secondary" />}
+              action={action("team")}
             />
           </div>
         </CornerFrame>
