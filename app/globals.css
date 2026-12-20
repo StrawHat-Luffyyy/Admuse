@@ -2,7 +2,8 @@
    Clerk elements win (cssLayerName on ClerkProvider). */
 @layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
-/* Clerk's account menu (components/account-button.tsx). */
+/* Clerk's account menu (components/account-button.tsx). Without it the menu's
+   picture and icons fill the page. */
 @import "@clerk/nextjs/preview/styles.css" layer(clerk);
 
 /*
