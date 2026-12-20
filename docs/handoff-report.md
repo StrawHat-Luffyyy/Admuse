@@ -6,11 +6,10 @@ Updated 2026-12-20. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/09-headline-resize-download`, cut from `main`. Not pushed, and no pull request yet. Pull requests #9 and #10 are merged.
+- **Branch:** `feat/09-headline-resize-download`, cut from `main`. Pushed, with [pull request #11](https://github.com/StrawHat-Luffyyy/Admuse/pull/11) open into `main`.
 - **Active plan:** none. Plans 01 to 09 are done.
 - **Uncommitted work:** none.
-- **Next step:** push the branch and open its pull request.
-- **Waiting for the user:** whether to add plan 09's lasting choices to `AGENTS.md`. They are in its Result.
+- **Next step:** review and merge pull request #11.
 - **Then, suggested:** plan 10, billing and limits. It closes the spending risk, and its tables already exist. The user has not chosen the next plan.
 - **Open decisions for billing:** 2 variations per prompt on Free and 4 on Pro are agreed, but the app makes 2 for everyone. Ads, edits and fills made so far were never charged. Each team has its own allowance, so decide what a free team gets, or one person can make many teams.
 - **Failed approaches:** for headlines, built-in Montserrat for Cyrillic, Noto Sans SC, and a raw `@` in a font name. See plan 09's Result.
@@ -22,7 +21,7 @@ Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
 AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
 
-**Working today:** sign in, upload a product photo, send a prompt, get two real ads from Cloudinary, retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Plans 01 to 08 are merged, and plan 09 is built and committed. In a team, people share chats, and each prompt shows who sent it.
+**Working today:** sign in, upload a product photo, send a prompt, get two real ads from Cloudinary, retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Plans 01 to 08 are merged, and plan 09 is in pull request #11. In a team, people share chats, and each prompt shows who sent it.
 
 **Not built yet:** billing and limits, upscaling, the pricing and profile pages, and a landing page.
 
@@ -32,7 +31,7 @@ AdMuse is an AI product ad studio. A signed-in user uploads a product photo, des
 
 - Repository: https://github.com/StrawHat-Luffyyy/Admuse
 - Local folder: `D:\Projects\Admuse\muse`. The parent `D:\Projects\Admuse` is not a git repository.
-- Pull requests #1 to #10 are merged.
+- Pull requests #1 to #10 are merged. #11 (plan 09) is open.
 
 If you can open the repository, these hold the detail:
 
@@ -67,7 +66,7 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 | 06 Real ads | Two ads per prompt, live status, retry | #8 |
 | 07 Edits | Edit, Background and Remove on the selected ad, with linked versions | #9 |
 | 08 Teams | Clerk organizations: create, invite, accept and switch from the account menu, shared chats, and sender names on prompts | #10 |
-| 09 Headline and sizes | A headline drawn on the ad, a smart 4:5 crop, one stored 16:9 fill per ad, and named downloads | none yet |
+| 09 Headline and sizes | A headline drawn on the ad, a smart 4:5 crop, one stored 16:9 fill per ad, and named downloads | #11 |
 
 ## How it works
 
