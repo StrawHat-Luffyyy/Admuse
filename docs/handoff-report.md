@@ -6,10 +6,10 @@ Updated 2026-12-20. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/11-billing`, cut from `feat/10-pricing`. Neither is pushed yet. Pull requests #1 to #12 are merged.
+- **Branch:** `feat/11-billing`, cut from `feat/10-pricing`. Both are pushed, as pull requests #13 (pricing, into `main`) and #14 (billing, into `feat/10-pricing`). Pull requests #1 to #12 are merged.
 - **Active plan:** none. Plans 01 to 11 are done.
 - **Uncommitted work:** none.
-- **Next step:** open and merge a pull request for `feat/10-pricing`, then one for `feat/11-billing`.
+- **Next step:** merge #13, then point #14 at `main` if GitHub has not, and merge it.
 - **Then, suggested:** failure handling (`npm run sweep` and `npm run audit:credits`), because a job that crashes in a chat nobody reopens keeps its charge. The user has not chosen the next plan.
 - **Before launch:** check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys.
 - **Test accounts:** both test subscriptions were ended, so Ada is on Free and "Sole Studio" is unpaid. Buy again with "Pay with test card" in the checkout window.
@@ -68,8 +68,8 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 | 07 Edits | Edit, Background and Remove on the selected ad, with linked versions | #9 |
 | 08 Teams | Clerk organizations: create, invite, accept and switch from the account menu, shared chats, and sender names on prompts | #10 |
 | 09 Headline and sizes | A headline drawn on the ad, a smart 4:5 crop, one stored 16:9 fill per ad, and named downloads | #11 |
-| 10 Pricing page | Free, Pro and Team on `/pricing`, drawn from `lib/plans.ts` | Not opened yet |
-| 11 Billing | Clerk checkout for Pro and Team, monthly limits, charges and refunds, 720 px and 30 days of chats on Free | Not opened yet |
+| 10 Pricing page | Free, Pro and Team on `/pricing`, drawn from `lib/plans.ts` | #13 |
+| 11 Billing | Clerk checkout for Pro and Team, monthly limits, charges and refunds, 720 px and 30 days of chats on Free | #14 |
 
 ## How it works
 
