@@ -273,11 +273,13 @@ async function cloudinaryDown() {
 async function cleanUp() {
   const quiet = (call: Promise<unknown>) => call.catch(() => undefined);
   await Promise.all([...workspaces].map((id) => db.execute(db.raw.sql`DELETE FROM "Workspace" WHERE "id" = ${id}`.affectedCount().build())));
-  await deleteSavedImages([...pictures]);
   await Promise.all([...teams].map((id) => quiet(clerk.organizations.deleteOrganization(id))));
   await Promise.all([...people].map((id) => quiet(clerk.users.deleteUser(id))));
   const left = await Promise.all([...people].map((id) => inClerk(clerk.users.getUser(id))));
   check("the script's people are gone", !left.includes(true));
+  // Last, because Cloudinary may be what stopped the checks.
+  const gone = await deleteSavedImages([...pictures]).then(() => true, () => false);
+  check("the script's pictures are gone", gone, gone ? undefined : [...pictures]);
 }
 
 function messageOf(error: unknown): string {

@@ -2,6 +2,7 @@
 
 import { setTimeout as sleep } from "node:timers/promises";
 import { auth, clerkClient, reverificationError } from "@clerk/nextjs/server";
+import { refresh } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { deletionSteps, type Step, StillWorking, TeamsChanged } from "@/lib/account/delete";
@@ -18,8 +19,8 @@ const input = z.object({ typed: z.literal("DELETE"), teams: z.array(z.string().m
 const STOPPED: Record<Step | "nothing", string> = {
   nothing: "That didn't go through, and nothing was deleted. Try again.",
   checked: "We couldn't end your plan, and nothing was deleted. Try again.",
-  billing: "Your account is still here, but a team may be partly deleted. Try again to finish.",
-  teams: "Your account is still here, but some of your images may be gone. Try again to finish.",
+  billing: "Any paid plan has ended, but your account is still here. A team may be partly deleted. Try again to finish.",
+  teams: "Any paid plan has ended, but your account is still here. Some of your images may be gone. Try again to finish.",
   data: "Your images and chats are gone, but your account isn't closed yet. Try again to finish.",
   account: "Your account is gone.",
 };
@@ -49,6 +50,7 @@ export async function deleteAccountAction(typed: string, teams: string[]) {
     if (error instanceof StillWorking) return { error: "An ad is still being made. Try again in a few minutes." };
     if (error instanceof TeamsChanged) return { error: "Your teams have changed. Reload the page to see what would be deleted." };
     console.error(`An account deletion stopped after "${last}": ${messageOf(error)}`);
+    refresh();
     return { error: STOPPED[last] };
   }
 

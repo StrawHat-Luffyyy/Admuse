@@ -142,6 +142,7 @@ async function ProfileContent() {
     getUsage(workspaceId, entitlements.generations),
     getTeamsLeft(userId),
   ]);
+  if (!profile) return <p className="py-20 text-center text-nav">This account has been deleted.</p>;
 
   return (
     <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">

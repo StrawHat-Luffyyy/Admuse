@@ -16,4 +16,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 10 | [Pricing page](10-pricing.md) | done |
 | 11 | [Billing and limits](11-billing.md) | done |
 | 12 | [Failure handling](12-failure-handling.md) | done |
-| 13 | [Profile and deletion](13-profile-and-deletion.md) | approved |
+| 13 | [Profile and deletion](13-profile-and-deletion.md) | done |

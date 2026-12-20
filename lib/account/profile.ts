@@ -1,6 +1,6 @@
 import "server-only";
 import { clerkClient } from "@clerk/nextjs/server";
-import { type TeamsLeft, teamsLeftBy } from "@/lib/account/delete";
+import { isGone, type TeamsLeft, teamsLeftBy } from "@/lib/account/delete";
 import { withTimeout } from "@/lib/cloudinary/client";
 import { isTeam, type Workspace } from "@/lib/workspace";
 
@@ -21,9 +21,14 @@ export type Profile = {
   connections: { provider: string; label: string }[];
 };
 
-export async function getProfile(userId: string): Promise<Profile> {
+/** Null when the account was deleted: a session token works for up to a minute longer. */
+export async function getProfile(userId: string): Promise<Profile | null> {
   const clerk = await clerkClient();
-  const user = await withTimeout(clerk.users.getUser(userId), TIMEOUT_MS);
+  const user = await withTimeout(clerk.users.getUser(userId), TIMEOUT_MS).catch((error: unknown) => {
+    if (isGone(error)) return null;
+    throw error;
+  });
+  if (!user) return null;
   const email = user.primaryEmailAddress?.emailAddress ?? user.emailAddresses[0]?.emailAddress ?? "";
   const providers = new Set(user.externalAccounts.map((account) => account.provider.replace(/^oauth_/, "")));
   return {

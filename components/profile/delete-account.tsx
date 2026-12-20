@@ -3,7 +3,7 @@
 import { useClerk, useReverification } from "@clerk/nextjs";
 import { isReverificationCancelledError } from "@clerk/nextjs/errors";
 import { Trash2 } from "lucide-react";
-import { type FormEvent, useId, useState, useTransition } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -28,7 +28,8 @@ export function DeleteAccount({ teams, remove }: DeleteAccountProps) {
   const [asking, setAsking] = useState(false);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string>();
-  const [deleting, startDelete] = useTransition();
+  // Not a transition: signing out changes the page, and that would wait for the transition to end.
+  const [deleting, setDeleting] = useState(false);
   const fieldId = useId();
 
   function close() {
@@ -36,22 +37,25 @@ export function DeleteAccount({ teams, remove }: DeleteAccountProps) {
     setTyped("");
   }
 
-  function confirm(event: FormEvent) {
+  async function confirm(event: FormEvent) {
     event.preventDefault();
     if (typed !== "DELETE" || !teams) return;
     setError(undefined);
     // Closed first, or Clerk's window for the identity check opens behind it.
     close();
-    startDelete(async () => {
-      try {
-        const result = (await checkedRemove("DELETE", teams.alone.map((team) => team.id))) as Result;
-        if ("error" in result) return setError(result.error);
+    setDeleting(true);
+    try {
+      const result = (await checkedRemove("DELETE", teams.alone.map((team) => team.id))) as Result;
+      if ("deleted" in result) {
         // The session is already gone in Clerk. This clears it from the browser, and a reload asks to sign in.
-        await signOut({ redirectUrl: "/sign-in" }).catch(() => window.location.reload());
-      } catch (caught) {
-        if (!isReverificationCancelledError(caught)) setError("That didn't go through. Try again.");
+        // It stays on "Deleting" until the page changes.
+        return await signOut({ redirectUrl: "/sign-in" }).catch(() => window.location.reload());
       }
-    });
+      setError(result.error);
+    } catch (caught) {
+      if (!isReverificationCancelledError(caught)) setError("That didn't go through. Try again.");
+    }
+    setDeleting(false);
   }
 
   return (

@@ -14,7 +14,8 @@ const PAGE = 500;
 /** Passed in, because Clerk's Next.js package can't be loaded by the check script. */
 type Clerk = Awaited<ReturnType<typeof clerkClient>>;
 
-function isGone(error: unknown): boolean {
+/** Clerk has no such person, team or plan. */
+export function isGone(error: unknown): boolean {
   return (error as { status?: number } | null)?.status === 404;
 }
 

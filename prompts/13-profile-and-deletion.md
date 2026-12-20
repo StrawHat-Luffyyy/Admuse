@@ -1,6 +1,6 @@
 # 13 · Profile, delete chat, delete account
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -92,12 +92,12 @@ If step 3 fails the chat is still listed, so the user tries again. This reverses
 
 ## Steps
 
-- [ ] 1. Save the plan in `prompts/`, branch, recheck what plan 12 landed.
-- [ ] 2. `lib/cloudinary/delete.ts`. (check: private, public and never-used pictures go, another workspace's stay, a second run is fine)
-- [ ] 3. `deleteChat()`, action, dialog, trash button. (check: permissions, busy, race with a new prompt, ledger unchanged)
-- [ ] 4. `deleteAccount()` and its action. (check: fail after every step, run again, and it finishes)
-- [ ] 5. `/profile`, compared with the design at 1440 and 390 px.
-- [ ] 6. Full verification, docs, close out.
+- [x] 1. Save the plan in `prompts/`, branch, recheck what plan 12 landed.
+- [x] 2. `lib/cloudinary/delete.ts`. (check: private, public and never-used pictures go, another workspace's stay, a second run is fine)
+- [x] 3. `deleteChat()`, action, dialog, trash button. (check: permissions, busy, race with a new prompt, ledger unchanged)
+- [x] 4. `deleteAccount()` and its action. (check: fail after every step, run again, and it finishes)
+- [x] 5. `/profile`, compared with the design at 1440 and 390 px.
+- [x] 6. Full verification, docs, close out.
 
 ## Files
 
@@ -123,8 +123,34 @@ If step 3 fails the chat is still listed, so the user tries again. This reverses
 
 ## Result
 
-Filled at close-out.
+Shipped as planned. `/profile` shows the person's Clerk details, the open workspace's plan and usage, the reset date and links into Clerk's windows. A chat can be deleted from the list, and an account from `/profile`, images first and Clerk last.
+
+Differences from the plan:
+- It was built in a worktree cut from plan 12's branch before that plan closed, and plan 12's last commits were merged in. Both had written a `deleteImages()`. Plan 12's is the base now, and `deleteSavedImages()` looks for each id as both private and public.
+- Account deletion also stops if a team would be deleted that the window didn't name, because its last other member just left.
+- `Sheet` now ignores the close event of a window opened inside it. Without that, the trash button in the phone drawer closed the drawer and hid the question.
+- `/profile` settles late jobs first, like the studio pages. A person whose account is already gone sees "This account has been deleted" until their token runs out.
+- The account deletion window closes before Clerk's identity check opens, because Clerk's window would be behind it.
+
+Checked:
+- `lint`, `typecheck`, `build`, `check:db` (28 checks), `check:jobs`, `check:sweep`, `check:credits`, `check:uploads`, `check:billing`, and `audit:credits` (45 jobs, 5 counters, 0 mismatches after a real chat deletion). `check:jobs` failed once while it ran beside `check:sweep`, and passed alone.
+- `check:delete`: 35 pass and 1 fails, because Clerk's own "Delete account" button is still on. Account deletion was stopped after every step and run again, and it finished each time. Of 12 prompts racing a delete, 4 won and 8 were refused, and none was half saved.
+- A real failure: Cloudinary's hourly limit ran out in the middle of a test. The page said the account was still there, a second press skipped the billing already stopped, and a third after the reset finished it.
+- Clerk, with throwaway users and test payments: Pro ended at once. The team left without an admin kept its plan until 20 Jan 2027 and won't renew. The team with no other member was deleted. Clerk let a team's only admin go.
+- Browser: `/profile` at 1440 px on Free, Pro and Team and at 390 px on Free, Clerk's billing and security windows, both questions by keyboard, and the phone drawer.
+
+Not tested: `/profile` as a team member who isn't an admin, with a profile picture, or with a connected Google account; a canceled plan's "Ends on" date; more than 100 images in one workspace; and the cleanup 70 s after an account is deleted.
+
+Spent: 0 generations. Test payments only.
+
+One prompt that would have produced this in one pass: "Delete images, then rows, then the Clerk user, each step counting already done as done, with row locks against new prompts. Refuse while an ad may still arrive. Name the teams that go in the confirmation. Don't run the deletion in a transition, because signing out changes the page."
 
 ## What we learned
 
-Filled at close-out.
+Delete what can only be found through something else first. The rows are the only list of images, and the account is what lets someone press the button again. That order is why a failed step needs no repair code, only a second press.
+
+The end of a deletion needs as much care as the deletion. The data was right at the first try, but the page got stuck: the session token outlives its user by up to a minute, and signing out inside a React transition waits for itself.
+
+React sends a `<dialog>`'s close event to parent components, though the browser doesn't. Any dialog that can hold another must check that the event is its own.
+
+Cloudinary's admin calls have an hourly limit shared by every project on the account (500 here). Tests that upload and delete use it up quickly.
