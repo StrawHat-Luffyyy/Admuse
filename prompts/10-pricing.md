@@ -1,6 +1,6 @@
 # 10 · Pricing page
 
-Status: approved
+Status: done
 
 **Request:** "Build the pricing page from the attached design using our design system components. Show: the free plan with 10 generations a month and 2 variations; Pro at $19 a month with 200 generations, 4 variations, HD downloads, and a full chat history; Team at $49 a month for up to 5 people sharing 600 generations with everything in Pro. Keep the plan details in one place so billing can use them later. Make it work on phones, and don't connect payments yet."
 
@@ -102,11 +102,11 @@ Zero generations, in use and in tests.
 ## Steps
 
 - [x] 1. `git fetch`, then branch `feat/10-pricing` from `origin/main` (the current branch is already merged as #12, and local `main` is 8 commits behind). Save this plan as `prompts/10-pricing.md` and index it. (check: clean tree)
-- [ ] 2. Add `lib/plans.ts` and use it in `getUsage()`. (check: typecheck; the studio pill shows the same number as before)
-- [ ] 3. Add `getWorkspace()` and rebuild `requireWorkspace()` on it. (check: signed-out `/studio` still goes to `/sign-in`)
-- [ ] 4. Build the page and `PlanCard`. (check: lint and typecheck; the page opens signed out)
-- [ ] 5. Compare screenshots with the design at 1440 and 390 px, and fix differences. (check: no sideways scroll, cards line up)
-- [ ] 6. Verify, close out, and propose the doc edits below. (check: every item in Verification)
+- [x] 2. Add `lib/plans.ts` and use it in `getUsage()`. (check: typecheck; the studio pill shows the same number as before)
+- [x] 3. Add `getWorkspace()` and rebuild `requireWorkspace()` on it. (check: signed-out `/studio` still goes to `/sign-in`)
+- [x] 4. Build the page and `PlanCard`. (check: lint and typecheck; the page opens signed out)
+- [x] 5. Compare screenshots with the design at 1440 and 390 px, and fix differences. (check: no sideways scroll, cards line up)
+- [x] 6. Verify, close out, and propose the doc edits below. (check: every item in Verification)
 
 Commit after each step passes.
 
@@ -137,3 +137,23 @@ Commit after each step passes.
 - **The page describes limits the app doesn't enforce yet.** Everyone has a fixed 200 and gets 2 variations. Keep sign-ups closed until billing, as now.
 - **For billing to decide:** whether a team without the Team plan gets any allowance, and how the 5-person limit is enforced. Teams can already be created today.
 - A signed-in user may see the header shift slightly when credits load.
+
+## Result
+
+Shipped as planned: `/pricing` shows Free, Pro and Team from `lib/plans.ts`, works signed in and signed out, and starts no payment. `getUsage()` reads its limit from the same file, and `getWorkspace()` is the optional version of `requireWorkspace()` for public pages.
+
+Differences from the plan:
+- Pro's line is "For creators and small businesses.", because the longer one wrapped and pushed its divider below the others.
+- The Pro streak uses a stronger blur than the hero's, to match the design's soft corner.
+
+Checked: lint, typecheck and build; 1440, 1024 and 390 px signed in, and 1440 px signed out on a production build; keyboard focus; Get started in both states; a changed number reaching the card and the credits pill; a failed usage read. No generations spent.
+
+Not tested: 390 px signed out.
+
+One prompt that would have produced this in one pass: "Build /pricing from the design with the heading on top and three cards below (Free, Pro $19, Team $49), read every number from lib/plans.ts, disable the paid buttons as Coming soon, and show credits only when signed in."
+
+## What we learned
+
+A price page is a promise, so it should be drawn from the same data the system enforces. Keeping the plans as plain data, with no Clerk or React in the file, lets the page use it today and billing use it later. Streaming only the header keeps a public page fast, and keeps it up when the database is down.
+
+When testing a production build, don't start it with `-H 127.0.0.1`: the proxy calls `localhost` internally and every page returns 500.
