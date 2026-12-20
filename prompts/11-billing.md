@@ -1,6 +1,6 @@
 # 11 · Billing and limits
 
-Status: approved
+Status: done
 
 **Request:** "Now connect real billing with Clerk billing using the Clerk plugin, where a person buys Pro at a team, and admin buys Team. The upgrade button opens Clerk checkout, and limits and features come from the plan of whatever is open (personal or a team), checked on the server every time. An unpaid team can invite people but not generate."
 
@@ -121,14 +121,14 @@ Generate uses 1 per image, so 4 on Pro and Team. Everything else is unchanged. T
 
 Branch `feat/11-billing`, cut from `feat/10-pricing`, which is not merged yet.
 
-- [ ] 1. Add the plans to Clerk and write `npm run check:billing`, which compares slugs, payer types and prices with `lib/plans.ts`. (check: it passes, and fails when a price is changed)
-- [ ] 2. `lib/entitlements.ts` and the new `Session`. (check: all four workspaces resolve correctly, and personal Pro inside an unpaid team gets 0)
-- [ ] 3. Charge and refund in `lib/data/generations.ts` and `studio.ts`, with `npm run check:credits`. (check: races, repeats, refunds, and the ledger sum equals `used`)
-- [ ] 4. Wire the server actions, the image count, two more compositions in `lib/ad-prompt.ts`, and replies that name the real count. (check: `check:jobs` passes)
-- [ ] 5. Pricing buttons and checkout. (check: Ada buys Pro, then Team, and the pill changes without signing in again)
-- [ ] 6. Studio states: unpaid, out of generations, fewer left. (check: screenshots)
-- [ ] 7. 720 px cap in `renderAd()` and `imageOf()`, and the 30 day history. (check: `check:render`, and a Free page holds no larger URL)
-- [ ] 8. `/design-system`, full verification, close out.
+- [x] 1. Add the plans to Clerk and write `npm run check:billing`, which compares slugs, payer types and prices with `lib/plans.ts`. (check: it passes, and fails when a price is changed)
+- [x] 2. `lib/entitlements.ts` and the new `Session`. (check: all four workspaces resolve correctly, and personal Pro inside an unpaid team gets 0)
+- [x] 3. Charge and refund in `lib/data/generations.ts` and `studio.ts`, with `npm run check:credits`. (check: races, repeats, refunds, and the ledger sum equals `used`)
+- [x] 4. Wire the server actions, the image count, two more compositions in `lib/ad-prompt.ts`, and replies that name the real count. (check: `check:jobs` passes)
+- [x] 5. Pricing buttons and checkout. (check: Ada buys Pro, then Team, and the pill changes without signing in again)
+- [x] 6. Studio states: unpaid, out of generations, fewer left. (check: screenshots)
+- [x] 7. 720 px cap in `renderAd()` and `imageOf()`, and the 30 day history. (check: `check:render`, and a Free page holds no larger URL)
+- [x] 8. `/design-system`, full verification, close out.
 
 ## Files
 
@@ -163,8 +163,35 @@ Branch `feat/11-billing`, cut from `feat/10-pricing`, which is not merged yet.
 
 ## Result
 
-Filled at close-out.
+Shipped as planned. Clerk sells Pro to a person and Team to a team's admin, from the buttons on `/pricing`. `requireWorkspace()` returns the open workspace together with what its plan allows, and every job is charged in the transaction that saves it and refunded in the one that fails it.
+
+Differences from the plan:
+- The plan id lookup is split in two: `lib/clerk-plans.ts` compares Clerk with `lib/plans.ts`, and `lib/billing.ts` caches it for the page. `npm run check:billing` needs the first without the second.
+- At 0 generations the whole prompt form is replaced, and uploads are refused too, because a photo is only good for making ads.
+- The 30 day rule is checked when chats are read, not when a prompt is sent.
+- The credits pill says "1 credit" when one is left.
+
+Checked:
+- `lint`, `typecheck`, `build`, `check:billing`, `check:credits` (36), `check:db` (28), `check:uploads` (23), `check:render` (with three new 720 px checks) and `check:jobs` (64). `check:jobs` failed once on an empty Cloudinary error while the build ran beside it, and passed alone. The job involved stayed unfinished for the next look, as designed. 108 racing failures on the refund path gave no error and refunded every job once.
+- Browser, with Clerk's test card: the test admin bought Pro (pill to 197) and then Team (600), without signing in again. Personal did not change.
+- With personal Pro and an unpaid team open, nine direct calls (Generate, Generate with a count of 4, Edit, Background, Remove and four fills) were refused and added no row.
+- The unpaid team could still invite. A member saw no buy button, and Clerk refused their checkout with a 403.
+- One real Background in the paid team: charged once, 599 left.
+- Cancelling keeps Team until the end of the paid period. Once ended, the team was back at 0, its ads stopped at 720 px, and its chats stayed.
+- Free: "Make 1 instead", the empty month, 4 hidden chats, and a hidden chat opened by its link. The studio and pricing were also checked at 390 px.
+
+Not tested: four real ads from one prompt (too few Cloudinary credits), a renewal, a declined or past due payment, Clerk's checkout window at 390 px, and production billing.
+
+Spent: one Background, about 0.23 Cloudinary plan credits. The plan's "about 0.1" for two runs was too low. The payments were test payments.
+
+One prompt that would have produced this in one pass: "Sell pro (user) and team (org) with Clerk Billing. Read the plan with has({ plan: 'user:pro' }) or has({ plan: 'org:team' }) in the same call that finds the workspace, take every number from lib/plans.ts, charge in the transaction that saves the job and refund in the one that fails it, and give an unpaid team 0."
 
 ## What we learned
 
-Filled at close-out.
+Keep "who is asking" and "what they paid for" in one read. If they come from two calls, some caller will one day pair a team with a person's plan.
+
+Never read first and write later when spending. `UPDATE … WHERE used + cost <= limit` lets the database settle races, so there is nothing to lock or check in our code.
+
+A refusal is only proof when it is refused for the right reason. The first direct calls failed on a badly built form, which looked like success until the message was read. A FormData argument needs its keys sent as `_1_name`.
+
+Clerk saves a switch of workspace only from a focused window. A script in an unfocused browser pane sees the switch happen and then come back.
