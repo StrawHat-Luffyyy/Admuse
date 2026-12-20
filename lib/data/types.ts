@@ -86,6 +86,9 @@ export type Usage = {
   /** Generations used this calendar month (UTC). */
   used: number;
   limit: number;
-  /** Ads made for each prompt. */
-  variations: number;
+  /** Never below 0, even when a smaller plan took over. */
+  left: number;
 };
+
+/** The chats a plan shows, newest first, and how many older ones it hides. */
+export type ChatHistory = { chats: ChatSummary[]; hidden: number };

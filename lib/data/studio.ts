@@ -13,16 +13,16 @@ import { connection } from "next/server";
 import { z } from "zod";
 import { db } from "@/prisma/db";
 import type { PillAction } from "@/lib/actions";
-import { VARIATIONS_PER_PROMPT } from "@/lib/ad-prompt";
 import { ASPECT_RATIOS, type AspectRatio } from "@/lib/aspect";
 import { isCloudinaryPublicId, signedImageUrl } from "@/lib/cloudinary/delivery";
 import { fileNameOf, renderAd } from "@/lib/cloudinary/render";
 import type { UploadedPhoto } from "@/lib/cloudinary/uploads";
-import { isUniqueViolation, queueJobs, wasSubmitted } from "@/lib/data/generations";
+import { isUniqueViolation, OverLimit, queueJobs, type Spend, tooMany, type TooMany, usedThisMonth, wasSubmitted } from "@/lib/data/generations";
 import { isSamplePublicId, SAMPLE_PRODUCT, sampleSrc } from "@/lib/data/sample-images";
-import { PLANS } from "@/lib/plans";
+import type { Entitlements } from "@/lib/entitlements";
+import { STANDARD_SIZE } from "@/lib/plans";
 import type { Workspace, WorkspaceId } from "@/lib/workspace";
-import type { Chat, ChatSummary, ImageRef, Message, SizeView, Usage, Variation, Version } from "@/lib/data/types";
+import type { Chat, ChatHistory, ImageRef, Message, SizeView, Usage, Variation, Version } from "@/lib/data/types";
 
 type AssetRow = { id: string; kind: string; publicId: string; format: string; width: number; height: number; generationId: string | null };
 
@@ -54,6 +54,7 @@ function sizesOf(
   image: ImageRef,
   fill: { job?: FillJob; picture?: AssetRow },
   nameFor: (ratio: AspectRatio) => string,
+  longest: number,
 ): Record<AspectRatio, SizeView> {
   function sizeOf(ratio: AspectRatio): SizeView {
     const name = nameFor(ratio);
@@ -65,7 +66,7 @@ function sizesOf(
       const { id, status, error } = fill.job;
       return status === "queued" || status === "running" ? { status, jobId: id } : { status: "failed", error: error ?? "This one didn't come through." };
     }
-    const { src, download, width, height } = renderAd(source, ratio, ad.headline, name);
+    const { src, download, width, height } = renderAd(source, ratio, ad.headline, name, longest);
     const alt = ad.headline ? `${image.alt}, with the headline "${ad.headline}"` : image.alt;
     return { status: "ready", image: { src, alt, width, height }, download, fileName: `${name}.jpg` };
   }
@@ -76,9 +77,17 @@ function productImage(product: AssetRow | undefined, title: string, maxSize: num
   return product ? imageOf(product, `Product photo for ${title}`, maxSize) : SAMPLE_PRODUCT;
 }
 
-export async function listChats(workspaceId: WorkspaceId): Promise<ChatSummary[]> {
+/** Chats last changed before this are hidden, never deleted. null: the plan shows every chat. */
+function oldestShown(historyDays: number | null): string | null {
+  return historyDays === null ? null : new Date(Date.now() - historyDays * 86_400_000).toISOString();
+}
+
+export async function listChats(workspaceId: WorkspaceId, historyDays: number | null): Promise<ChatHistory> {
   await connection();
-  const chats = await db.orm.public.Chat.where({ workspaceId })
+  const all = db.orm.public.Chat.where({ workspaceId });
+  const oldest = oldestShown(historyDays);
+  const hidden = oldest === null ? 0 : (await all.where((c) => c.updatedAt.lt(oldest)).aggregate((a) => ({ count: a.count() }))).count;
+  const chats = await (oldest === null ? all : all.where((c) => c.updatedAt.gte(oldest)))
     .select("id", "title", "updatedAt")
     .include("assets", (assets) =>
       assets.where({ kind: "product" }).select("id", "kind", "publicId", "format", "width", "height", "generationId").limit(1),
@@ -86,12 +95,15 @@ export async function listChats(workspaceId: WorkspaceId): Promise<ChatSummary[]
     .orderBy((c) => c.updatedAt.desc())
     .all();
 
-  return chats.map((chat) => ({
-    id: chat.id,
-    title: chat.title,
-    thumbnail: productImage(chat.assets[0], chat.title, THUMBNAIL),
-    updatedAt: chat.updatedAt,
-  }));
+  return {
+    hidden,
+    chats: chats.map((chat) => ({
+      id: chat.id,
+      title: chat.title,
+      thumbnail: productImage(chat.assets[0], chat.title, THUMBNAIL),
+      updatedAt: chat.updatedAt,
+    })),
+  };
 }
 
 type VersionRow = { id: string; kind: string; parentId: string | null; rootId: string | null; generationId: string | null; createdAt: string };
@@ -114,12 +126,20 @@ function versionsOf(assets: VersionRow[]): Map<string, Version> {
   return versions;
 }
 
-export async function getChat(workspaceId: WorkspaceId, chatId: string): Promise<Chat | null> {
+/** null: no such chat of the caller's. "hidden": it is theirs, but older than their plan shows. */
+export async function getChat(
+  workspaceId: WorkspaceId,
+  chatId: string,
+  { historyDays, hdDownload }: Pick<Entitlements, "historyDays" | "hdDownload">,
+): Promise<Chat | "hidden" | null> {
   await connection();
   if (!isId(chatId)) return null;
 
   const chat = await db.orm.public.Chat.where({ id: chatId, workspaceId }).first();
   if (!chat) return null;
+  const oldest = oldestShown(historyDays);
+  if (oldest !== null && new Date(chat.updatedAt) < new Date(oldest)) return "hidden";
+  const longest = hdDownload ? FULL : STANDARD_SIZE;
 
   const [messages, assets, generations] = await Promise.all([
     db.orm.public.Message.where({ chatId, workspaceId }).orderBy((m) => m.seq.asc()).all(),
@@ -158,12 +178,16 @@ export async function getChat(workspaceId: WorkspaceId, chatId: string): Promise
         if (generation.status === "succeeded" && result) {
           variation.version = versions.get(result.id);
           const name = generation.action === "generate" ? `Ad concept ${slot + 1}` : `Version ${variation.version?.number} of an ad`;
-          variation.image = imageOf(result, `${name} for ${title}`, FULL);
+          variation.image = imageOf(result, `${name} for ${title}`, longest);
           variation.headline = result.headline ?? undefined;
           const { rootId, number } = variation.version ?? { rootId: generation.id, number: 1 };
           const job = fillByAd.get(result.id);
-          variation.sizes = sizesOf(result, variation.image, { job, picture: job && resultByGeneration.get(job.id) }, (ratio) =>
-            fileNameOf(title, adNumber.get(rootId) ?? 1, number, ratio),
+          variation.sizes = sizesOf(
+            result,
+            variation.image,
+            { job, picture: job && resultByGeneration.get(job.id) },
+            (ratio) => fileNameOf(title, adNumber.get(rootId) ?? 1, number, ratio),
+            longest,
           );
         }
         if (generation.status === "failed") variation.error = generation.error ?? "This one didn't come through.";
@@ -195,17 +219,20 @@ export async function getChat(workspaceId: WorkspaceId, chatId: string): Promise
   };
 }
 
-export async function getUsage(workspaceId: WorkspaceId): Promise<Usage> {
+export async function getUsage(workspaceId: WorkspaceId, limit: number): Promise<Usage> {
   await connection();
-  const periodStart = `${new Date().toISOString().slice(0, 7)}-01`;
-  const period = await db.orm.public.UsagePeriod.where({ workspaceId, periodStart }).select("used").first();
-  // shortcut: a Pro limit until lib/entitlements.ts reads the plan from Clerk Billing.
-  return { used: period?.used ?? 0, limit: PLANS.pro.generations, variations: VARIATIONS_PER_PROMPT };
+  const used = await usedThisMonth(workspaceId);
+  return { used, limit, left: Math.max(0, limit - used) };
 }
 
+const AMOUNT = ["No ads", "One ad", "Two ads", "Three ads", "Four ads"];
+
 /** True whatever state the ads under it are in. */
-const REPLY: Record<PillAction, string> = {
-  generate: "Two ads from your product photo.",
+function replyTo(action: PillAction, images: number): string {
+  return action === "generate" ? `${AMOUNT[images] ?? `${images} ads`} from your product photo.` : EDIT_REPLY[action];
+}
+
+const EDIT_REPLY: Record<Exclude<PillAction, "generate">, string> = {
   edit: "A new version with your edit.",
   background: "A new version with a new background.",
   remove: "A new version without it.",
@@ -222,13 +249,14 @@ type Saved = { chatId: string; jobIds: string[] };
 /**
  * Starts a chat from a prompt and a photo that findUpload() confirmed: the workspace
  * row (first write only), the chat, its product asset, its first two messages
- * and their queued ads, in one transaction. A repeat with the same photo
+ * and their queued ads, charged, in one transaction. A repeat with the same photo
  * returns the chat it already made.
  */
-export async function createChat(workspace: Workspace, input: { prompt: string; photo: UploadedPhoto; submitId: string }): Promise<Saved> {
+export async function createChat(workspace: Workspace, input: NewChat): Promise<Saved | TooMany> {
   try {
     return await saveChat(workspace, input);
   } catch (error) {
+    if (error instanceof OverLimit) return tooMany(workspace.workspaceId, input.limit);
     if (!isUniqueViolation(error)) throw error;
     const existing = await db.orm.public.Asset.where({ workspaceId: workspace.workspaceId, publicId: input.photo.publicId }).select("chatId").first();
     if (!existing) throw error;
@@ -236,13 +264,15 @@ export async function createChat(workspace: Workspace, input: { prompt: string; 
   }
 }
 
-async function saveChat({ workspaceId, userId }: Workspace, { prompt, photo, submitId }: { prompt: string; photo: UploadedPhoto; submitId: string }): Promise<Saved> {
+type NewChat = { prompt: string; photo: UploadedPhoto; submitId: string } & Spend;
+
+async function saveChat({ workspaceId, userId }: Workspace, { prompt, photo, submitId, images, limit }: NewChat): Promise<Saved> {
   return db.transaction(async (tx) => {
     await tx.execute(tx.raw.sql`INSERT INTO "Workspace" ("id") VALUES (${workspaceId}) ON CONFLICT ("id") DO NOTHING`.affectedCount().build());
     const chat = await tx.orm.public.Chat.select("id").create({ workspaceId, title: titleFrom(prompt) });
     const product = await tx.orm.public.Asset.select("id").create({ chatId: chat.id, workspaceId, kind: "product", ...photo });
     await tx.orm.public.Message.create({ chatId: chat.id, workspaceId, seq: 1, role: "user", senderId: userId, text: prompt, action: "generate" });
-    const reply = await tx.orm.public.Message.select("id").create({ chatId: chat.id, workspaceId, seq: 2, role: "assistant", text: REPLY.generate });
+    const reply = await tx.orm.public.Message.select("id").create({ chatId: chat.id, workspaceId, seq: 2, role: "assistant", text: replyTo("generate", images) });
     const jobIds = await queueJobs(tx, {
       workspaceId,
       chatId: chat.id,
@@ -251,25 +281,29 @@ async function saveChat({ workspaceId, userId }: Workspace, { prompt, photo, sub
       sourceAssetId: product.id,
       text: prompt,
       submitId,
+      images,
+      limit,
     });
     return { chatId: chat.id, jobIds };
   });
 }
 
 /** An edit names the version it starts from, as the variation id the user saw. */
-type SendInput = { prompt: string; submitId: string } & ({ action: "generate" } | { action: Exclude<PillAction, "generate">; sourceId: string });
+type SendInput = { prompt: string; submitId: string } & Spend & ({ action: "generate" } | { action: Exclude<PillAction, "generate">; sourceId: string });
 
 /**
  * "missing": not the caller's chat. "no-source": no finished ad of this chat to
  * edit. "no-photo": a sample chat, whose images Cloudinary doesn't hold.
+ * TooMany: the month has no room for it.
  */
-type SendResult = Saved | "missing" | "no-source" | "no-photo";
+type SendResult = Saved | TooMany | "missing" | "no-source" | "no-photo";
 
 async function saveTurn({ workspaceId, userId }: Workspace, chatId: string, input: SendInput): Promise<SendResult> {
   return db.transaction(async (tx) => {
     const chat = await tx.orm.public.Chat.where({ id: chatId, workspaceId }).select("id").first();
     if (!chat) return "missing";
     const { action } = input;
+    const images = action === "generate" ? input.images : 1;
     const ads = tx.orm.public.Asset.where({ chatId, workspaceId });
     const found = action === "generate" ? ads.where({ kind: "product" }) : ads.where({ kind: "variation", generationId: input.sourceId });
     const source = await found.select("id", "publicId").first();
@@ -285,7 +319,7 @@ async function saveTurn({ workspaceId, userId }: Workspace, chatId: string, inpu
       action,
       sourceAssetId: action === "generate" ? null : source.id,
     });
-    const reply = await tx.orm.public.Message.select("id").create({ chatId, workspaceId, seq: seq + 1, role: "assistant", text: REPLY[action] });
+    const reply = await tx.orm.public.Message.select("id").create({ chatId, workspaceId, seq: seq + 1, role: "assistant", text: replyTo(action, images) });
     const jobIds = await queueJobs(tx, {
       workspaceId,
       chatId,
@@ -294,6 +328,8 @@ async function saveTurn({ workspaceId, userId }: Workspace, chatId: string, inpu
       sourceAssetId: source.id,
       text: input.prompt,
       submitId: input.submitId,
+      images,
+      limit: input.limit,
     });
     // The database's clock, like the defaults on insert, so chats sort the same way however they changed.
     await tx.execute(
@@ -314,6 +350,7 @@ export async function sendMessage(workspace: Workspace, chatId: string, input: S
     try {
       return await saveTurn(workspace, chatId, input);
     } catch (error) {
+      if (error instanceof OverLimit) return tooMany(workspace.workspaceId, input.limit);
       if (!isUniqueViolation(error)) throw error;
       if (await wasSubmitted(workspace.workspaceId, chatId, input.submitId)) return { chatId, jobIds: [] };
       // Sends raced for the same seq. A loser's transaction rolled back, so try again. One always

@@ -9,10 +9,12 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { plainWords, thingToRemove } from "@/lib/actions/effect-text";
 import { resultPublicId } from "@/lib/cloudinary/generate";
-import { claimJob, completeJob, failJob, fillStatus, queueFill, replyStatus, retryJob } from "@/lib/data/generations";
-import { createChat, saveHeadline, selectVariation, sendMessage } from "@/lib/data/studio";
+import * as generations from "@/lib/data/generations";
+import { claimJob, completeJob, failJob, fillStatus, replyStatus, type TooMany } from "@/lib/data/generations";
+import * as studio from "@/lib/data/studio";
+import { saveHeadline, selectVariation } from "@/lib/data/studio";
 import { runJobs, settleJobs } from "@/lib/jobs/run";
-import { openWorkspace, type Workspace } from "@/lib/workspace";
+import { openWorkspace, type Workspace, type WorkspaceId } from "@/lib/workspace";
 import { db } from "@/prisma/db";
 
 const run = randomUUID().slice(0, 8);
@@ -26,6 +28,21 @@ const teamA = openWorkspace({ userId: a, orgId: team });
 const teamB = openWorkspace({ userId: b, orgId: team });
 const otherTeamB = openWorkspace({ userId: b, orgId: `org_check_two_${run}` });
 let failures = 0;
+
+// The plan here always has room. scripts/check-credits.ts checks the limits.
+const LIMIT = 1_000;
+const spend = { images: 2, limit: LIMIT };
+
+function fits<T>(result: T | TooMany): Exclude<T, TooMany> {
+  if (typeof result === "object" && result !== null && "left" in result) throw new Error("The limit was reached in a check that isn't about limits.");
+  return result as Exclude<T, TooMany>;
+}
+type NoSpend<T> = T extends unknown ? Omit<T, "images" | "limit"> : never;
+const createChat = async (user: Workspace, input: NoSpend<Parameters<typeof studio.createChat>[1]>) => fits(await studio.createChat(user, { ...input, ...spend }));
+const sendMessage = async (user: Workspace, chatId: string, input: NoSpend<Parameters<typeof studio.sendMessage>[2]>) =>
+  fits(await studio.sendMessage(user, chatId, { ...input, ...spend } as Parameters<typeof studio.sendMessage>[2]));
+const retryJob = async (id: WorkspaceId, chatId: string, failedId: string) => fits(await generations.retryJob(id, chatId, failedId, LIMIT));
+const queueFill = async (id: WorkspaceId, chatId: string, ad: string) => fits(await generations.queueFill(id, chatId, ad, LIMIT));
 
 function check(name: string, ok: boolean, detail: unknown = "") {
   if (!ok) failures += 1;

@@ -1,10 +1,9 @@
-/** Ads made for each prompt. */
-export const VARIATIONS_PER_PROMPT = 2;
-
-// One hint per slot, so the variations differ in more than chance.
+// One hint per slot, so the variations differ in more than chance. The most a plan makes is 4.
 const COMPOSITIONS = [
   "Composition: a close hero shot with the product large and centered.",
   "Composition: a wider scene that shows the product in a setting that suits it.",
+  "Composition: a flat lay seen from directly above, with a few props around the product.",
+  "Composition: a low, dramatic angle with strong directional light and plenty of empty space above the product.",
 ];
 
 /** What the model is sent: the user's brief plus the rules that keep the product recognizable. */

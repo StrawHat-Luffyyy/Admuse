@@ -1,5 +1,5 @@
 // What each plan costs and includes. The pricing page is drawn from these
-// numbers, and billing will enforce the same ones, so the two can't disagree.
+// numbers and lib/entitlements.ts enforces the same ones, so the two can't disagree.
 
 export type PlanKey = "free" | "pro" | "team";
 
@@ -12,11 +12,15 @@ export type Plan = {
   generations: number;
   /** Ads made for each prompt. */
   variations: number;
+  /** Ads at the full size they were made. Without it they stop at STANDARD_SIZE. */
   hdDownload: boolean;
   /** How far back the chat list goes. null means every chat. */
   historyDays: number | null;
   people: number;
 };
+
+/** The longest side in pixels, on screen and downloaded, of an ad on a plan without HD. */
+export const STANDARD_SIZE = 720;
 
 export const PLANS = {
   free: { key: "free", name: "Free", price: 0, generations: 10, variations: 2, hdDownload: false, historyDays: 30, people: 1 },
