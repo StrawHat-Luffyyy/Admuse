@@ -129,7 +129,7 @@ Branch `feat/12-failure-handling`, cut from `main`.
 - [ ] 2. `settleVisit()`, in the studio layout and pages. (check: a stuck made-up job is refunded by opening `/studio`, and a slow Cloudinary doesn't hold the page past 5 s)
 - [ ] 3. `sweep()` and `npm run sweep`, with late pictures. (check: a pretend late picture is deleted; those of a running job and an unknown id stay)
 - [ ] 4. The route, `proxy.ts`, `vercel.json` and the name in `.env.example`. (check: 401 with no secret, a wrong one, and none set; 200 with the right one; nearby paths still go to sign-in)
-- [ ] 5. `npm run audit:credits`. (check: passes on the real data, and fails on each kind of damage, made inside a transaction that is rolled back)
+- [x] 5. `npm run audit:credits`. (check: passes on the real data, and fails on each kind of damage, made inside a transaction that is rolled back)
 - [ ] 6. Full verification, docs and close out.
 
 ## Files
