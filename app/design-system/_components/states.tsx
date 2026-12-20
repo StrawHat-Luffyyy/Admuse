@@ -18,7 +18,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SheetDemo } from "@/app/design-system/_components/sheet-demo";
 import { EDIT_MODES, MODES } from "@/components/studio/modes";
-import { VariationDemo, VersionDemo } from "@/app/design-system/_components/variation-demo";
+import { PreviewDemo, VariationDemo, VersionDemo } from "@/app/design-system/_components/variation-demo";
 import { Pill } from "@/components/ui/pill";
 import avatar from "@/public/design-system/avatar.png";
 
@@ -132,6 +132,7 @@ export function States() {
           <div className="grid gap-5">
             <VariationDemo />
             <Labeled label="Versions"><VersionDemo /></Labeled>
+            <PreviewDemo />
           </div>
         </Panel>
 

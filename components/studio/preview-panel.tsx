@@ -1,17 +1,25 @@
 "use client";
 
-import { Crop, Download, Image as ImageIcon, Pencil } from "lucide-react";
+import { Crop, Download, Image as ImageIcon, LoaderCircle, Pencil, Type } from "lucide-react";
+import { useState } from "react";
 import { AspectToggle } from "@/components/ui/aspect-toggle";
 import { Barcode } from "@/components/ui/barcode";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ExtendFrame } from "@/components/studio/extend-frame";
+import { HeadlineForm } from "@/components/studio/headline-form";
+import { ImageTile } from "@/components/ui/image-tile";
 import { VariationTile } from "@/components/studio/variation-tile";
+import { PREVIEW_ACTIONS } from "@/components/studio/modes";
 import { VersionStrip } from "@/components/studio/version-strip";
+import type { ActionState } from "@/lib/action-state";
 import { cn } from "@/lib/cn";
-import type { AspectRatio, Variation } from "@/lib/data/types";
+import type { AspectRatio, ImageRef, Variation } from "@/lib/data/types";
 
+// On desktop a tall picture also shrinks to what the controls leave of the window (--controls), so
+// the headline at its top stays in view while it is being typed.
 const ASPECT_CLASS: Record<AspectRatio, string> = {
-  "1:1": "aspect-square",
-  "4:5": "aspect-[4/5]",
+  "1:1": "aspect-square lg:max-w-[max(16rem,calc(100dvh-var(--controls)))]",
+  "4:5": "aspect-[4/5] lg:max-w-[max(16rem,calc((100dvh-var(--controls))*0.8))]",
   "16:9": "aspect-video",
 };
 
@@ -28,13 +36,17 @@ type PreviewPanelProps = {
   onRetry?: () => void;
   /** Starts an edit of the ad shown large. */
   onEdit?: () => void;
+  /** Makes the 16:9 version of the ad shown large. */
+  onExtend?: () => Promise<ActionState>;
+  /** Saves the headline of the ad shown large. */
+  onHeadline?: (text: string) => Promise<ActionState>;
   ratio: AspectRatio;
   onRatioChange: (ratio: AspectRatio) => void;
   resizeOpen: boolean;
   onResizeToggle: () => void;
 };
 
-/** The selected ad, large, with its sizes and download. */
+/** The selected ad, large, with its headline, sizes and download. */
 export function PreviewPanel({
   current,
   siblings,
@@ -43,19 +55,31 @@ export function PreviewPanel({
   onSelect,
   onRetry,
   onEdit,
+  onExtend,
+  onHeadline,
   ratio,
   onRatioChange,
   resizeOpen,
   onResizeToggle,
 }: PreviewPanelProps) {
   const ready = current?.status === "succeeded";
-  const download = ready ? current.downloads?.[ratio] : undefined;
+  const [headlineOpen, setHeadlineOpen] = useState(false);
+  const view = ready ? current.sizes?.[ratio] : undefined;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
+    <div
+      className={cn(
+        "flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto",
+        headlineOpen && resizeOpen ? "[--controls:36rem]" : headlineOpen || resizeOpen ? "[--controls:32.5rem]" : "[--controls:28rem]",
+      )}
+    >
       <div className="flex items-start gap-3">
         <div className="flex min-h-0 min-w-0 flex-1 justify-center">
-          {current ? (
+          {view?.status === "ready" ? (
+            <AdImage image={view.image} className={ASPECT_CLASS[ratio]} />
+          ) : view && current?.image ? (
+            <ExtendFrame key={current.id} image={current.image} view={view} onExtend={onExtend} />
+          ) : current ? (
             <VariationTile
               variation={current}
               index={Math.max(1, siblings.indexOf(current) + 1)}
@@ -93,28 +117,71 @@ export function PreviewPanel({
         </div>
       )}
 
+      {headlineOpen && ready && onHeadline && (
+        <HeadlineForm key={`${current.id}:${current.headline ?? ""}`} saved={current.headline ?? ""} onSave={onHeadline} />
+      )}
+
       {resizeOpen && (
         <AspectToggle value={ratio} onChange={onRatioChange} label="Ad size" disabled={!ready} className="shrink-0 pr-7 max-sm:pr-0" />
       )}
 
-      <div className="mt-auto flex shrink-0 flex-wrap gap-3">
+      <div className={PREVIEW_ACTIONS}>
         <Button variant="secondary" icon={Pencil} onClick={onEdit} disabled={!ready || !onEdit}>
           Edit
+        </Button>
+        <Button
+          variant="secondary"
+          icon={Type}
+          onClick={() => setHeadlineOpen((open) => !open)}
+          aria-pressed={headlineOpen}
+          disabled={!ready || !onHeadline}
+          className={cn(headlineOpen && "bg-subtle")}
+        >
+          Headline
         </Button>
         <Button variant="secondary" icon={Crop} onClick={onResizeToggle} aria-pressed={resizeOpen} disabled={!ready} className={cn(resizeOpen && "bg-subtle")}>
           Resize
         </Button>
-        {download ? (
-          <a href={download} download className={cn(buttonVariants({ variant: "action" }), "sm:ml-auto")}>
+        {view?.status === "ready" ? (
+          <a href={view.download} download={view.fileName} className={cn(buttonVariants({ variant: "action" }), "col-span-3")}>
             <Download aria-hidden />
             Download
           </a>
         ) : (
-          <Button variant="action" icon={Download} disabled className="sm:ml-auto">
+          <Button variant="action" icon={Download} disabled className="col-span-3">
             Download
           </Button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** A new size or headline is drawn on its first view, which takes a moment, so the last picture stays until then. */
+function AdImage({ image, className }: { image: ImageRef; className: string }) {
+  const [done, setDone] = useState<{ src: string; ok: boolean }>();
+  const finished = done?.src === image.src;
+  return (
+    <div className={cn("relative w-full overflow-hidden rounded-lg", className)} aria-busy={!finished}>
+      <ImageTile
+        src={image.src}
+        alt={image.alt}
+        sizes="(min-width: 1024px) 440px, 100vw"
+        priority
+        onLoad={() => setDone({ src: image.src, ok: true })}
+        onError={() => setDone({ src: image.src, ok: false })}
+        className="absolute inset-0 rounded-lg"
+      />
+      {!finished && (
+        <span className="absolute right-3 bottom-3 grid size-9 place-items-center rounded-full bg-surface">
+          <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
+        </span>
+      )}
+      {finished && !done.ok && (
+        <p role="alert" className="absolute inset-0 grid place-items-center bg-subtle p-6 text-center text-body-sm text-muted">
+          This picture couldn&apos;t be loaded. Reload the page, or try a different headline.
+        </p>
+      )}
     </div>
   );
 }

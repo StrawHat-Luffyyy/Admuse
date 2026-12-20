@@ -168,7 +168,7 @@ One row per real image in Cloudinary: the uploaded product photo, or an AI resul
 | `publicId` | text, unique | `generations/<generationId>` for results, or the upload's public id, which the server chose. |
 | `width`, `height` | int | |
 | `format` | text | |
-| `headline` | text, nullable | 80 characters at most. This is the only column that changes in place. |
+| `headline` | text, nullable | 80 characters at most. This is the only column that changes in place. A new version starts with its source's headline, and a `fill` never has one: the headline is drawn over it from its parent. |
 | `createdAt` | timestamptz | |
 
 - Unique `(chatId, id)`, which `Chat.selectedAssetId` points at.
