@@ -1,6 +1,7 @@
 import { Bell, Box, Download, Heart, House, Image as ImageIcon, Mail, Plus, SendHorizontal, Sparkles, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { AccountButton } from "@/components/account-button";
+import { MessageBubble } from "@/components/studio/message-bubble";
 import { AppHeader } from "@/components/app-header";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Avatar } from "@/components/avatar";
@@ -187,6 +188,14 @@ export function States() {
             <Labeled label="Mark only"><Logo markOnly /></Labeled>
           </div>
         </div>
+      </Panel>
+
+      <Panel title="Messages in a team">
+        <ol className="grid max-w-lg gap-4">
+          <MessageBubble role="user" sender="Sample Teammate" text="Put it on wet stone with morning light." />
+          <MessageBubble role="assistant" text="Two ads from your product photo." />
+          <MessageBubble role="user" sender="You" note="Edit · from the original" text="Make the light warmer." />
+        </ol>
       </Panel>
 
       <Panel title="Sign in and sign up">

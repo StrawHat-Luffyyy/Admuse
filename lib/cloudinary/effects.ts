@@ -2,6 +2,8 @@ import "server-only";
 import { cloudinary, credentials, withTimeout } from "@/lib/cloudinary/client";
 import { originalImageUrl } from "@/lib/cloudinary/delivery";
 import { GenerationRefused, resultPublicId } from "@/lib/cloudinary/generate";
+import { ownerOf } from "@/lib/cloudinary/owner";
+import type { WorkspaceId } from "@/lib/workspace";
 
 // Background and Remove: Cloudinary's own AI effects. The source is uploaded
 // again through the effect, so the effect runs once and its result is stored as
@@ -25,7 +27,7 @@ const UNKNOWN = [408, 420, 423, 499];
  * second run is a second bill. claimResult() then finds what it stored.
  */
 export async function runEffect(input: {
-  userId: string;
+  workspaceId: WorkspaceId;
   generationId: string;
   sourcePublicId: string;
   effect: EffectName;
@@ -41,7 +43,7 @@ export async function runEffect(input: {
         public_id: resultPublicId(input.generationId),
         asset_folder: "generations",
         overwrite: false,
-        tags: `user:${input.userId}`,
+        tags: ownerOf(input.workspaceId).tag,
         // Saved near full quality, because the next edit starts from this file.
         transformation: [{ effect }, { quality: "auto:best" }],
       }),

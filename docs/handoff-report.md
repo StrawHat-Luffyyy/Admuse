@@ -1,26 +1,26 @@
 # AdMuse handoff report
 
-Updated 2026-12-19. It is for a chat that has not seen this project. A fresh session needs only the first block, then the active plan.
+Updated 2026-12-20. It is for a chat that has not seen this project. A fresh session needs only the first block, then the active plan.
 
 ## Next session
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/07-edits`, not pushed, no pull request. App code last changed in `57910af`. `main` is at `e17eb81`, without plan 07.
-- **Active plan:** none. Plans 01 to 07 are done.
+- **Branch:** `feat/08-teams`, cut from `feat/07-edits`. Both are pushed: plan 07 is pull request #9 into `main`, and plan 08 is #10, stacked on it. `main` is at `e17eb81`, without plans 07 and 08.
+- **Active plan:** none. Plans 01 to 08 are done.
 - **Uncommitted work:** none.
-- **Next step:** push `feat/07-edits`, open its pull request and merge it.
-- **Then, suggested:** plan 08, billing and limits, because it closes the spending risk and its tables already exist. It would add Clerk Billing plans (Free 10 ads a month, Pro 200), `lib/entitlements.ts`, charging in the transaction that queues the jobs, refunds when a job fails, the pricing page and `check:credits`. The user has not chosen the next plan.
-- **Open decisions for plan 08:** the agreed limits are 2 variations per prompt on Free and 4 on Pro, but the app makes 2 for everyone. Ads and edits made since plan 06 were never charged, so decide how the audit treats them.
-- **Failed approaches:** none open. Past ones are in the gotchas in `AGENTS.md` and in each plan's Result.
-- **Checks not yet run:** see "Never tested" under Checks.
+- **Next step:** merge #9, then #10 right after. Do it soon: the shared database already has plan 08's migration, so `main` doesn't run against it.
+- **Then, suggested:** plan 09, billing and limits. It closes the spending risk, and its tables already exist. The user has not chosen the next plan.
+- **Open decisions for billing:** 2 variations per prompt on Free and 4 on Pro are agreed, but the app makes 2 for everyone. Ads made since plan 06 were never charged. Each team has its own allowance, so decide what a free team gets, or one person can make many teams.
+- **Failed approaches:** sending each tab's own token with polls, and Clerk's `paths` settings for invitation links. See plan 08's Result.
+- **Checks not yet run:** see "Never tested" under Checks, and "Not tested" in plan 08.
 - **Budget:** 12 Cloudinary image credits are left this month. One Edit takes 8, and a new prompt takes 14.
 
 ## Summary
 
 AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
 
-**Working today:** sign in, upload a product photo, send a prompt, get two real ads from Cloudinary, retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. Plans 01 to 06 are merged. Plan 07 (edits) is built and committed.
+**Working today:** sign in, upload a product photo, send a prompt, get two real ads from Cloudinary, retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. Plans 01 to 06 are merged. Plan 07 (edits) and plan 08 (teams) are built and committed. In a team, people share chats, and each prompt shows who sent it.
 
 **Not built yet:** billing and limits, headlines, real crops and downloads per size, the pricing and profile pages, and a landing page.
 
@@ -37,7 +37,7 @@ If you can open the repository, these hold the detail:
 1. `AGENTS.md`: the rules, design invariants, known gotchas and workflow. It is the source of truth.
 2. `CLAUDE.md`: the current state and test accounts.
 3. `docs/data-model.md`: the agreed database design. Read it before touching data.
-4. `prompts/01` to `prompts/07`: one plan per feature. For a finished one, read from `## Result`.
+4. `prompts/01` to `prompts/08`: one plan per feature. For a finished one, read from `## Result`.
 
 ## Stack
 
@@ -63,13 +63,14 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 | 04 Database | One `init` migration. The studio reads and writes Postgres | #6 |
 | 05 Uploads | Private product photos, uploaded straight from the browser | #7 |
 | 06 Real ads | Two ads per prompt, live status, retry | #8 |
-| 07 Edits | Edit, Background and Remove on the selected ad, with linked versions | Not opened |
+| 07 Edits | Edit, Background and Remove on the selected ad, with linked versions | #9 |
+| 08 Teams | Clerk organizations: create, invite, accept and switch from the account menu, shared chats, and sender names on prompts | #10 |
 
 ## How it works
 
-**Access.** `proxy.ts` sends signed-out visitors to `/sign-in`, except on `/sign-in`, `/sign-up` and `/pricing`. The real check is `requireUserId()`, which runs in every studio page, action and route. Every data function filters by `userId`, and someone else's chat looks the same as a missing one.
+**Access.** `proxy.ts` sends signed-out visitors to `/sign-in`, except on `/sign-in`, `/sign-up` and `/pricing`. The real check is `requireWorkspace()`, which runs in every studio page, action and route. It returns the open workspace, a person or a team, and every data function filters by that `workspaceId`. A chat from another workspace looks the same as a missing one.
 
-**Data.** The tables are User, Chat, Message, Asset, Generation, UsagePeriod and CreditEntry. Components never touch the database: they get typed props, and queries live in `lib/data/`.
+**Data.** The tables are Workspace, Chat, Message, Asset, Generation, UsagePeriod and CreditEntry. Components never touch the database: they get typed props, and queries live in `lib/data/`.
 
 **Upload.** The server picks a private path and signs it, and the browser sends the file straight to Cloudinary. When the user presses Generate, the server asks Cloudinary whether the file really is that user's photo before saving anything.
 

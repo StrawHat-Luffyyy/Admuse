@@ -3,64 +3,64 @@
 // The AdMuse data model. docs/data-model.md is the agreed design: change it
 // with the user first, then here, then plan a migration.
 // Expressions in @@check and where: are SQL, so they use the quoted column names.
-
 types {
-  Id      = Uuid @default(sql`gen_random_uuid()`) @onCreate(uuid(7))
+  Id = Uuid @default(sql`gen_random_uuid()`) @onCreate(uuid(7))
   Instant = DateTime(as: string)
 }
 
 enum MessageRole {
   @@type("pg/text@1")
-  user      = "user"
+  user = "user"
   assistant = "assistant"
 }
 
 enum MessageAction {
   @@type("pg/text@1")
-  generate   = "generate"
-  edit       = "edit"
+  generate = "generate"
+  edit = "edit"
   background = "background"
-  remove     = "remove"
+  remove = "remove"
 }
 
 enum AssetKind {
   @@type("pg/text@1")
-  product   = "product"
+  product = "product"
   variation = "variation"
-  fill      = "fill"
-  upscale   = "upscale"
+  fill = "fill"
+  upscale = "upscale"
 }
 
 enum GenerationAction {
   @@type("pg/text@1")
-  generate   = "generate"
-  edit       = "edit"
+  generate = "generate"
+  edit = "edit"
   background = "background"
-  remove     = "remove"
-  fill       = "fill"
-  upscale    = "upscale"
+  remove = "remove"
+  fill = "fill"
+  upscale = "upscale"
 }
 
 enum GenerationStatus {
   @@type("pg/text@1")
-  queued    = "queued"
-  running   = "running"
+  queued = "queued"
+  running = "running"
   succeeded = "succeeded"
-  failed    = "failed"
+  failed = "failed"
 }
 
 enum CreditKind {
   @@type("pg/text@1")
-  charge     = "charge"
-  refund     = "refund"
-  grant      = "grant"
+  charge = "charge"
+  refund = "refund"
+  grant = "grant"
   adjustment = "adjustment"
 }
 
-/// Only a target for foreign keys. Clerk owns email, name and plan.
-model User {
-  id        String  @id
-  createdAt Instant @default(now())
+/// Who owns everything: a person (a Clerk user id) or a team (a Clerk organization id).
+/// Only a target for foreign keys. Clerk owns names, members and plans.
+model Workspace {
+  id            String        @id
+  createdAt     Instant       @default(now())
 
   chats         Chat[]
   generations   Generation[]
@@ -69,68 +69,70 @@ model User {
 }
 
 model Chat {
-  id              Id      @id
-  userId          String
+  id              Id           @id
+  workspaceId     String
   title           String
   selectedAssetId Uuid?
-  createdAt       Instant @default(now())
-  updatedAt       Instant @default(now())
+  createdAt       Instant      @default(now())
+  updatedAt       Instant      @default(now())
 
-  user          User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace       Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   // NoAction, not SetNull: set null on a composite key would clear "id" too.
   // Safe because an asset is only ever deleted together with its chat.
-  selectedAsset Asset? @relation("SelectedAsset", fields: [id, selectedAssetId], references: [chatId, id], onDelete: NoAction)
+  selectedAsset   Asset?       @relation("SelectedAsset", fields: [id, selectedAssetId], references: [chatId, id], onDelete: NoAction)
 
-  messages    Message[]
-  assets      Asset[]      @relation("ChatAssets")
-  generations Generation[]
+  messages        Message[]
+  assets          Asset[]      @relation("ChatAssets")
+  generations     Generation[]
 
-  @@unique([id, userId])
-  @@index(expression: sql`"userId", "updatedAt" DESC`, name: "chat_history")
+  @@unique([id, workspaceId])
+  @@index(expression: sql`"workspaceId", "updatedAt" DESC`, name: "chat_history")
   @@check(expression: sql`char_length("title") BETWEEN 1 AND 60`, name: "chat_title_length")
 }
 
 model Message {
   id            Id             @id
   chatId        Uuid
-  userId        String
+  workspaceId   String
   seq           Int
   role          MessageRole
+  /// The Clerk user who wrote a prompt. No foreign key, because they may leave the team or delete their account.
+  senderId      String?
   text          String
   action        MessageAction?
   sourceAssetId Uuid?
   createdAt     Instant        @default(now())
 
-  chat        Chat   @relation(fields: [chatId, userId], references: [id, userId], onDelete: Cascade)
-  sourceAsset Asset? @relation("MessageSource", fields: [sourceAssetId], references: [id], onDelete: Cascade)
+  chat          Chat           @relation(fields: [chatId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  sourceAsset   Asset?         @relation("MessageSource", fields: [sourceAssetId], references: [id], onDelete: Cascade)
 
-  generations Generation[]
+  generations   Generation[]
 
   @@unique([chatId, seq])
   @@check(expression: sql`"seq" > 0`, name: "message_seq_positive")
-  @@check(expression: sql`("role" = 'user' AND "action" IS NOT NULL AND char_length("text") <= 500) OR ("role" = 'assistant' AND "action" IS NULL AND "sourceAssetId" IS NULL)`, name: "message_role_fields")
+  @@check(expression: sql`("role" = 'user' AND "senderId" IS NOT NULL AND "action" IS NOT NULL AND char_length("text") <= 500) OR ("role" = 'assistant' AND "senderId" IS NULL AND "action" IS NULL AND "sourceAssetId" IS NULL)`, name: "message_role_fields")
   @@check(expression: sql`COALESCE("action" IN ('edit', 'background', 'remove'), false) = ("sourceAssetId" IS NOT NULL)`, name: "message_source_asset")
 }
 
 model Asset {
-  id           Id        @id
-  chatId       Uuid
-  userId       String
-  kind         AssetKind
-  parentId     Uuid?
-  rootId       Uuid?
-  generationId Uuid?     @unique
-  publicId     String    @unique
-  width        Int
-  height       Int
-  format       String
-  headline     String?
-  createdAt    Instant   @default(now())
+  id              Id           @id
+  chatId          Uuid
+  workspaceId     String
+  kind            AssetKind
+  parentId        Uuid?
+  rootId          Uuid?
+  generationId    Uuid?        @unique
+  publicId        String       @unique
+  width           Int
+  height          Int
+  format          String
+  headline        String?
+  createdAt       Instant      @default(now())
 
-  chat       Chat        @relation("ChatAssets", fields: [chatId, userId], references: [id, userId], onDelete: Cascade)
-  parent     Asset?      @relation("AssetParent", fields: [parentId], references: [id], onDelete: Cascade)
-  root       Asset?      @relation("AssetRoot", fields: [rootId], references: [id], onDelete: Cascade)
-  generation Generation? @relation("GenerationResult", fields: [generationId], references: [id], onDelete: Cascade)
+  chat            Chat         @relation("ChatAssets", fields: [chatId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  parent          Asset?       @relation("AssetParent", fields: [parentId], references: [id], onDelete: Cascade)
+  root            Asset?       @relation("AssetRoot", fields: [rootId], references: [id], onDelete: Cascade)
+  generation      Generation?  @relation("GenerationResult", fields: [generationId], references: [id], onDelete: Cascade)
 
   children        Asset[]      @relation("AssetParent")
   versions        Asset[]      @relation("AssetRoot")
@@ -149,7 +151,7 @@ model Asset {
 /// The job queue. The credit ledger is CreditEntry.
 model Generation {
   id             Id               @id
-  userId         String
+  workspaceId    String
   chatId         Uuid
   messageId      Uuid?
   slot           Int
@@ -167,13 +169,13 @@ model Generation {
   startedAt      Instant?
   finishedAt     Instant?
 
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  chat        Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
-  message     Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  sourceAsset Asset    @relation("GenerationSource", fields: [sourceAssetId], references: [id], onDelete: Cascade)
+  workspace      Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  chat           Chat             @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  message        Message?         @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  sourceAsset    Asset            @relation("GenerationSource", fields: [sourceAssetId], references: [id], onDelete: Cascade)
 
-  result        Asset?        @relation("GenerationResult")
-  creditEntries CreditEntry[]
+  result         Asset?           @relation("GenerationResult")
+  creditEntries  CreditEntry[]
 
   @@index([sourceAssetId, action], unique: true, where: sql`"action" IN ('fill', 'upscale') AND "status" <> 'failed'`, name: "generation_one_live_fill_or_upscale")
   @@index([status, deadlineAt])
@@ -185,33 +187,33 @@ model Generation {
 }
 
 model UsagePeriod {
-  userId      String
+  workspaceId String
   periodStart Date
   used        Int
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  @@id([userId, periodStart])
+  @@id([workspaceId, periodStart])
   @@check(expression: sql`"used" >= 0`, name: "usage_used_not_negative")
   @@check(expression: sql`EXTRACT(DAY FROM "periodStart") = 1`, name: "usage_period_month_start")
 }
 
 /// The credit ledger. Append-only: every change to UsagePeriod.used is one row.
 model CreditEntry {
-  id           Id         @id
-  userId       String
+  id           Id          @id
+  workspaceId  String
   periodStart  Date
   delta        Int
   kind         CreditKind
   generationId Uuid?
   reason       String?
-  createdAt    Instant    @default(now())
+  createdAt    Instant     @default(now())
 
-  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  generation Generation? @relation(fields: [generationId], references: [id], onDelete: SetNull)
+  workspace    Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  generation   Generation? @relation(fields: [generationId], references: [id], onDelete: SetNull)
 
   @@index([generationId, kind], unique: true, where: sql`"kind" IN ('charge', 'refund')`, name: "credit_one_charge_and_refund_per_job")
-  @@index([userId, periodStart])
+  @@index([workspaceId, periodStart])
   @@check(expression: sql`"delta" <> 0`, name: "credit_delta_not_zero")
   @@check(expression: sql`"kind" IN ('charge', 'refund') OR "generationId" IS NULL`, name: "credit_job_only_for_job_kinds")
   @@check(expression: sql`"kind" = 'charge' OR "reason" IS NOT NULL`, name: "credit_reason_required")

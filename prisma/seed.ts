@@ -33,13 +33,13 @@ async function insertChat(tx: Tx, userId: string, chat: SampleChat, usage: Map<s
   const lastAt = chat.messages[chat.messages.length - 1]!.at;
   const chatId = randomUUID();
 
-  await tx.orm.public.Chat.create({ id: chatId, userId, title: chat.title, createdAt: firstAt, updatedAt: lastAt });
+  await tx.orm.public.Chat.create({ id: chatId, workspaceId: userId, title: chat.title, createdAt: firstAt, updatedAt: lastAt });
 
   const productId = randomUUID();
   await tx.orm.public.Asset.create({
     id: productId,
     chatId,
-    userId,
+    workspaceId: userId,
     kind: "product",
     publicId: samplePublicId(userId, `${chat.key}-product`, chat.product),
     width: chat.product.width,
@@ -61,9 +61,10 @@ async function insertChat(tx: Tx, userId: string, chat: SampleChat, usage: Map<s
       await tx.orm.public.Message.create({
         id: messageId,
         chatId,
-        userId,
+        workspaceId: userId,
         seq,
         role: "user",
+        senderId: userId,
         text: message.text,
         action: "generate",
         createdAt: message.at,
@@ -71,7 +72,7 @@ async function insertChat(tx: Tx, userId: string, chat: SampleChat, usage: Map<s
       continue;
     }
 
-    await tx.orm.public.Message.create({ id: messageId, chatId, userId, seq, role: "assistant", text: message.text, createdAt: message.at });
+    await tx.orm.public.Message.create({ id: messageId, chatId, workspaceId: userId, seq, role: "assistant", text: message.text, createdAt: message.at });
 
     for (const [slot, variation] of (message.variations ?? []).entries()) {
       const generationId = randomUUID();
@@ -80,7 +81,7 @@ async function insertChat(tx: Tx, userId: string, chat: SampleChat, usage: Map<s
 
       await tx.orm.public.Generation.create({
         id: generationId,
-        userId,
+        workspaceId: userId,
         chatId,
         messageId,
         slot,
@@ -98,12 +99,12 @@ async function insertChat(tx: Tx, userId: string, chat: SampleChat, usage: Map<s
         finishedAt: done ? message.at : null,
       });
 
-      await tx.orm.public.CreditEntry.create({ userId, periodStart, delta: 1, kind: "charge", generationId, createdAt: message.at });
+      await tx.orm.public.CreditEntry.create({ workspaceId: userId, periodStart, delta: 1, kind: "charge", generationId, createdAt: message.at });
       usage.set(periodStart, (usage.get(periodStart) ?? 0) + 1);
 
       if (variation.status === "failed") {
         await tx.orm.public.CreditEntry.create({
-          userId,
+          workspaceId: userId,
           periodStart,
           delta: -1,
           kind: "refund",
@@ -119,7 +120,7 @@ async function insertChat(tx: Tx, userId: string, chat: SampleChat, usage: Map<s
         await tx.orm.public.Asset.create({
           id: assetId,
           chatId,
-          userId,
+          workspaceId: userId,
           kind: "variation",
           parentId: productId,
           rootId: assetId,
@@ -137,22 +138,22 @@ async function insertChat(tx: Tx, userId: string, chat: SampleChat, usage: Map<s
 
   const selectedAssetId = chat.selected ? assetIdByKey.get(chat.selected) : undefined;
   if (selectedAssetId) {
-    await tx.orm.public.Chat.where({ id: chatId, userId }).update({ selectedAssetId });
+    await tx.orm.public.Chat.where({ id: chatId, workspaceId: userId }).update({ selectedAssetId });
   }
 }
 
 async function seedUser(userId: string, chats: SampleChat[]): Promise<boolean> {
-  const existing = await db.orm.public.Chat.where({ userId }).select("id").first();
+  const existing = await db.orm.public.Chat.where({ workspaceId: userId }).select("id").first();
   if (existing) return false;
 
   await db.transaction(async (tx) => {
-    await tx.execute(tx.raw.sql`INSERT INTO "User" ("id") VALUES (${userId}) ON CONFLICT ("id") DO NOTHING`.affectedCount().build());
+    await tx.execute(tx.raw.sql`INSERT INTO "Workspace" ("id") VALUES (${userId}) ON CONFLICT ("id") DO NOTHING`.affectedCount().build());
 
     const usage = new Map<string, number>();
     for (const chat of chats) await insertChat(tx, userId, chat, usage);
 
     for (const [periodStart, used] of usage) {
-      await tx.orm.public.UsagePeriod.create({ userId, periodStart, used });
+      await tx.orm.public.UsagePeriod.create({ workspaceId: userId, periodStart, used });
     }
   });
   return true;

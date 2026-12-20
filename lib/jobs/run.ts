@@ -3,6 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { checkGeneration, claimResult, GenerationRefused, startGeneration } from "@/lib/cloudinary/generate";
 import { runEffect } from "@/lib/cloudinary/effects";
 import { claimJob, type ClaimedJob, completeJob, DEADLINE_SECONDS, failJob, saveTask } from "@/lib/data/generations";
+import type { WorkspaceId } from "@/lib/workspace";
 
 // Runs queued ads. The database row is the job: this process may die at any
 // point, and settleJobs() finishes the job later from the row and the result's
@@ -28,40 +29,40 @@ function log(what: string, id: string, error: unknown) {
 }
 
 /** Runs these jobs side by side. Never throws, because it runs after the response. */
-export async function runJobs(userId: string, ids: string[]): Promise<void> {
-  await Promise.all(ids.map((id) => runJob(userId, id).catch((error: unknown) => log("A job stopped", id, error))));
+export async function runJobs(workspaceId: WorkspaceId, ids: string[]): Promise<void> {
+  await Promise.all(ids.map((id) => runJob(workspaceId, id).catch((error: unknown) => log("A job stopped", id, error))));
 }
 
 /** Starts a job once. Returns the task to follow, or null when an effect has already finished. */
-async function start(userId: string, job: ClaimedJob): Promise<string | null> {
+async function start(workspaceId: WorkspaceId, job: ClaimedJob): Promise<string | null> {
   const { id: generationId, action, prompt, sourcePublicId, productPublicId } = job;
   if (action === "background" || action === "remove") {
-    await runEffect({ userId, generationId, sourcePublicId, effect: action, text: prompt });
+    await runEffect({ workspaceId, generationId, sourcePublicId, effect: action, text: prompt });
     return null;
   }
   const references = action === "edit" ? [sourcePublicId, productPublicId] : [sourcePublicId];
   return startGeneration({ generationId, references, prompt });
 }
 
-async function runJob(userId: string, id: string): Promise<void> {
+async function runJob(workspaceId: WorkspaceId, id: string): Promise<void> {
   const giveUpAt = Date.now() + DEADLINE_SECONDS * 1_000;
-  const job = await claimJob(userId, id);
+  const job = await claimJob(workspaceId, id);
   if (!job) return;
 
   let taskId: string | null = null;
   let made = false;
   try {
-    taskId = await start(userId, job);
+    taskId = await start(workspaceId, job);
     made = taskId === null;
   } catch (error) {
     log("A start failed", id, error);
     if (error instanceof GenerationRefused) {
-      await failJob(userId, id, error.status === 400 || error.status === 422 ? REASON.refused : REASON.unavailable);
+      await failJob(workspaceId, id, error.status === 400 || error.status === 422 ? REASON.refused : REASON.unavailable);
       return;
     }
     // It may have started. Starting again could pay twice, so look for the result instead.
   }
-  if (taskId) await saveTask(userId, id, taskId).catch((error: unknown) => log("A task id wasn't saved", id, error));
+  if (taskId) await saveTask(workspaceId, id, taskId).catch((error: unknown) => log("A task id wasn't saved", id, error));
 
   let missing = 0;
   while (Date.now() < giveUpAt) {
@@ -70,16 +71,16 @@ async function runJob(userId: string, id: string): Promise<void> {
       const state = made ? "completed" : taskId ? await checkGeneration(taskId) : null;
       if (state === "running") continue;
       if (state === "failed") {
-        await failJob(userId, id, REASON.failed);
+        await failJob(workspaceId, id, REASON.failed);
         return;
       }
-      const image = await claimResult(userId, id);
+      const image = await claimResult(workspaceId, id);
       if (image) {
-        await completeJob(userId, id, image);
+        await completeJob(workspaceId, id, image);
         return;
       }
       if (state === "completed" && (missing += 1) >= MAX_MISSING) {
-        await failJob(userId, id, REASON.lost);
+        await failJob(workspaceId, id, REASON.lost);
         return;
       }
     } catch (error) {
@@ -87,17 +88,17 @@ async function runJob(userId: string, id: string): Promise<void> {
       if (made) await sleep(CHECK_EVERY_MS);
     }
   }
-  await settleJob(userId, id);
+  await settleJob(workspaceId, id);
 }
 
 /** Finishes jobs whose deadline passed: with their image if there is one, as failed if not. */
-export async function settleJobs(userId: string, ids: string[]): Promise<void> {
-  await Promise.all(ids.map((id) => settleJob(userId, id).catch((error: unknown) => log("A late job wasn't settled", id, error))));
+export async function settleJobs(workspaceId: WorkspaceId, ids: string[]): Promise<void> {
+  await Promise.all(ids.map((id) => settleJob(workspaceId, id).catch((error: unknown) => log("A late job wasn't settled", id, error))));
 }
 
-async function settleJob(userId: string, id: string): Promise<void> {
+async function settleJob(workspaceId: WorkspaceId, id: string): Promise<void> {
   // When Cloudinary can't be asked this throws, and the next look tries again.
-  const image = await claimResult(userId, id);
-  if (image && (await completeJob(userId, id, image))) return;
-  await failJob(userId, id, REASON.late);
+  const image = await claimResult(workspaceId, id);
+  if (image && (await completeJob(workspaceId, id, image))) return;
+  await failJob(workspaceId, id, REASON.late);
 }

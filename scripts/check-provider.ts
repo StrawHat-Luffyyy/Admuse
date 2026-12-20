@@ -17,9 +17,10 @@ import { checkGeneration, claimResult, GenerationRefused, resultPublicId, startG
 import { imageModel } from "@/lib/cloudinary/image-models";
 import { runEffect, type EffectName } from "@/lib/cloudinary/effects";
 import { signUpload } from "@/lib/cloudinary/uploads";
+import { openWorkspace } from "@/lib/workspace";
 import { adPrompt } from "@/lib/ad-prompt";
 
-const userId = `user_check_${randomUUID().slice(0, 8)}`;
+const { workspaceId } = openWorkspace({ userId: `user_check_${randomUUID().slice(0, 8)}` });
 const generationId = randomUUID();
 let failures = 0;
 
@@ -59,9 +60,9 @@ async function generate(productPublicId: string): Promise<string> {
 
 async function effect(name: EffectName, sourcePublicId: string): Promise<string> {
   const text = argument("text") ?? (name === "remove" ? "the cup" : "a sunny beach");
-  const hostile = await runEffect({ userId, generationId: randomUUID(), sourcePublicId, effect: name, text: "x/l_secret" }).catch((e: unknown) => e);
+  const hostile = await runEffect({ workspaceId, generationId: randomUUID(), sourcePublicId, effect: name, text: "x/l_secret" }).catch((e: unknown) => e);
   check("text with commands in it is refused before anything starts", hostile instanceof GenerationRefused);
-  await runEffect({ userId, generationId, sourcePublicId, effect: name, text });
+  await runEffect({ workspaceId, generationId, sourcePublicId, effect: name, text });
   return "completed";
 }
 
@@ -78,7 +79,7 @@ async function main() {
     console.log(`This makes one real image with ${engine} and spends Cloudinary credits.\nRun it with: npm run check:provider -- --yes`);
     return;
   }
-  const photo = signUpload(userId);
+  const photo = signUpload(workspaceId);
   const productPublicId = photo.fields.public_id!;
   // Once a start may have happened, its result must not be deleted before it lands.
   try {
@@ -96,9 +97,9 @@ async function main() {
     check("the task completes", state === "completed", `${state} after ${seconds} s`);
 
     const { cloud_name } = credentials();
-    const image = await claimResult(userId, generationId);
+    const image = await claimResult(workspaceId, generationId);
     check("the result is private, with a size and format", image !== null, image ? `${image.width}x${image.height} ${image.format}` : "none");
-    const again = await claimResult(userId, generationId);
+    const again = await claimResult(workspaceId, generationId);
     check("claiming it again returns the same image", again?.publicId === image?.publicId);
 
     const base = `https://res.cloudinary.com/${cloud_name}/image`;

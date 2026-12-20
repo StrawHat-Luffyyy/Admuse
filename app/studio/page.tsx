@@ -8,7 +8,7 @@ import { StudioPanel } from "@/components/studio/studio-panel";
 import { Button } from "@/components/ui/button";
 import { Barcode } from "@/components/ui/barcode";
 import { Crop, Download, Pencil } from "lucide-react";
-import { requireUserId } from "@/lib/auth";
+import { requireWorkspace } from "@/lib/auth";
 import { getUsage } from "@/lib/data/studio";
 
 export const metadata: Metadata = { title: "Studio · AdMuse" };
@@ -17,8 +17,8 @@ export const metadata: Metadata = { title: "Studio · AdMuse" };
 export const maxDuration = 150;
 
 async function EmptyStudio() {
-  const userId = await requireUserId();
-  const { variations } = await getUsage(userId);
+  const { workspaceId } = await requireWorkspace();
+  const { variations } = await getUsage(workspaceId);
   return (
     <>
       <StudioPanel aria-label="New chat" flushBelowLg>

@@ -10,12 +10,16 @@ import { randomUUID } from "node:crypto";
 import { deflateSync, crc32 } from "node:zlib";
 import { cloudinary, credentials, withTimeout } from "@/lib/cloudinary/client";
 import { signedImageUrl } from "@/lib/cloudinary/delivery";
+import { ownerOf } from "@/lib/cloudinary/owner";
 import { findUpload, signUpload } from "@/lib/cloudinary/uploads";
+import { openWorkspace } from "@/lib/workspace";
 import type { SignedUpload } from "@/lib/upload";
 
 const run = randomUUID().slice(0, 8);
-const userA = `user_check_a_${run}`;
-const userB = `user_check_b_${run}`;
+const userA = openWorkspace({ userId: `user_check_a_${run}` }).workspaceId;
+const userB = openWorkspace({ userId: `user_check_b_${run}` }).workspaceId;
+/** A team A has open. Its photos are the team's, not A's. */
+const team = openWorkspace({ userId: userA, orgId: `org_check_${run}` }).workspaceId;
 let failures = 0;
 /** Everything that might exist afterwards, even if a refusal failed to refuse. */
 const made: { publicId: string; type: string; resourceType: string }[] = [];
@@ -96,6 +100,12 @@ async function uploads() {
   check("B's lookup of A's upload id finds nothing", foundByB === null);
   check("an id nobody uploaded finds nothing", foundNothing === null);
 
+  const teamPhoto = signUpload(team);
+  const teamPost = await post(teamPhoto.url, teamPhoto.fields, png(8, 90));
+  const [foundByTeam, foundByMember] = await Promise.all([findUpload(team, teamPhoto.uploadId), findUpload(userA, teamPhoto.uploadId)]);
+  check("a photo uploaded in a team is found from the team", teamPost.status === 200 && foundByTeam !== null);
+  check("the same person's personal workspace doesn't find it", foundByMember === null);
+
   const second = await post(photo.url, photo.fields, png(64, 200));
   check("a second upload to the same place keeps the first image", first.etag !== undefined && second.etag === first.etag, `${second.status}`);
 
@@ -149,8 +159,8 @@ async function cleanUp() {
     }),
   );
   const left = await Promise.all(
-    [userA, userB].map((user) =>
-      withTimeout(cloudinary.api.resources_by_tag(`user:${user}`, { ...credentials(), type: "authenticated" })),
+    [userA, userB, team].map((owner) =>
+      withTimeout(cloudinary.api.resources_by_tag(ownerOf(owner).tag, { ...credentials(), type: "authenticated" })),
     ),
   );
   check("the script's files are gone", left.every((page) => (page.resources as unknown[]).length === 0));

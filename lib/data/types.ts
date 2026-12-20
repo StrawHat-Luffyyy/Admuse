@@ -47,6 +47,8 @@ export type Message = {
   id: string;
   role: MessageRole;
   text: string;
+  /** The Clerk user who wrote a prompt. Not set on replies. */
+  senderId?: string;
   /** ISO 8601. */
   createdAt: string;
   /** What a user message asked for. */

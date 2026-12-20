@@ -27,24 +27,24 @@ const now = "2026-12-16T10:00:00Z";
 const month = "2026-12-01";
 
 const setup = [
-  `INSERT INTO "User" ("id") VALUES ('${u1}'), ('${u2}')`,
-  `INSERT INTO "Chat" ("id", "userId", "title") VALUES ('${chat1}', '${u1}', 'Mine'), ('${chat2}', '${u1}', 'Also mine'), ('${chat3}', '${u1}', 'No photo yet')`,
-  `INSERT INTO "Asset" ("id", "chatId", "userId", "kind", "publicId", "width", "height", "format")
+  `INSERT INTO "Workspace" ("id") VALUES ('${u1}'), ('${u2}')`,
+  `INSERT INTO "Chat" ("id", "workspaceId", "title") VALUES ('${chat1}', '${u1}', 'Mine'), ('${chat2}', '${u1}', 'Also mine'), ('${chat3}', '${u1}', 'No photo yet')`,
+  `INSERT INTO "Asset" ("id", "chatId", "workspaceId", "kind", "publicId", "width", "height", "format")
      VALUES ('${product1}', '${chat1}', '${u1}', 'product', 'check/${product1}', 10, 10, 'png'),
             ('${product2}', '${chat2}', '${u1}', 'product', 'check/${product2}', 10, 10, 'png')`,
-  `INSERT INTO "Message" ("id", "chatId", "userId", "seq", "role", "text") VALUES ('${message1}', '${chat1}', '${u1}', 1, 'assistant', 'Hi')`,
-  `INSERT INTO "Generation" ("id", "userId", "chatId", "messageId", "slot", "action", "sourceAssetId", "cost", "periodStart", "status", "idempotencyKey", "deadlineAt")
+  `INSERT INTO "Message" ("id", "chatId", "workspaceId", "seq", "role", "text") VALUES ('${message1}', '${chat1}', '${u1}', 1, 'assistant', 'Hi')`,
+  `INSERT INTO "Generation" ("id", "workspaceId", "chatId", "messageId", "slot", "action", "sourceAssetId", "cost", "periodStart", "status", "idempotencyKey", "deadlineAt")
      VALUES ('${job1}', '${u1}', '${chat1}', '${message1}', 0, 'generate', '${product1}', 1, '${month}', 'succeeded', 'check:${job1}', '${now}')`,
-  `INSERT INTO "Asset" ("id", "chatId", "userId", "kind", "parentId", "rootId", "generationId", "publicId", "width", "height", "format")
+  `INSERT INTO "Asset" ("id", "chatId", "workspaceId", "kind", "parentId", "rootId", "generationId", "publicId", "width", "height", "format")
      VALUES ('${variation1}', '${chat1}', '${u1}', 'variation', '${product1}', '${variation1}', '${job1}', 'generations/${job1}', 10, 10, 'png')`,
-  `INSERT INTO "CreditEntry" ("userId", "periodStart", "delta", "kind", "generationId") VALUES ('${u1}', '${month}', 1, 'charge', '${job1}')`,
-  `INSERT INTO "UsagePeriod" ("userId", "periodStart", "used") VALUES ('${u1}', '${month}', 1)`,
+  `INSERT INTO "CreditEntry" ("workspaceId", "periodStart", "delta", "kind", "generationId") VALUES ('${u1}', '${month}', 1, 'charge', '${job1}')`,
+  `INSERT INTO "UsagePeriod" ("workspaceId", "periodStart", "used") VALUES ('${u1}', '${month}', 1)`,
 ];
 
 function generation(extra: Partial<Record<string, string>>): string {
   const row: Record<string, string> = {
     id: `'${randomUUID()}'`,
-    userId: `'${u1}'`,
+    workspaceId: `'${u1}'`,
     chatId: `'${chat1}'`,
     messageId: `'${message1}'`,
     slot: "1",
@@ -65,52 +65,62 @@ const fill = (status: string) =>
 
 const cases: Case[] = [
   {
-    name: "a message cannot claim another user's chat (composite FK)",
+    name: "a message cannot claim another workspace's chat (composite FK)",
     expect: "23503",
-    sql: `INSERT INTO "Message" ("chatId", "userId", "seq", "role", "text", "action") VALUES ('${chat1}', '${u2}', 2, 'user', 'x', 'generate')`,
+    sql: `INSERT INTO "Message" ("chatId", "workspaceId", "seq", "role", "senderId", "text", "action") VALUES ('${chat1}', '${u2}', 2, 'user', '${u2}', 'x', 'generate')`,
   },
   {
-    name: "an asset cannot claim another user's chat (composite FK)",
+    name: "an asset cannot claim another workspace's chat (composite FK)",
     expect: "23503",
-    sql: `INSERT INTO "Asset" ("chatId", "userId", "kind", "publicId", "width", "height", "format") VALUES ('${chat3}', '${u2}', 'product', 'check/x', 1, 1, 'png')`,
+    sql: `INSERT INTO "Asset" ("chatId", "workspaceId", "kind", "publicId", "width", "height", "format") VALUES ('${chat3}', '${u2}', 'product', 'check/x', 1, 1, 'png')`,
   },
   { name: "a chat title cannot be empty", expect: "23514", sql: `UPDATE "Chat" SET "title" = '' WHERE "id" = '${chat1}'` },
   { name: "a chat title is at most 60 characters", expect: "23514", sql: `UPDATE "Chat" SET "title" = repeat('a', 61) WHERE "id" = '${chat1}'` },
   {
     name: "a user prompt is at most 500 characters",
     expect: "23514",
-    sql: `INSERT INTO "Message" ("chatId", "userId", "seq", "role", "text", "action") VALUES ('${chat1}', '${u1}', 2, 'user', repeat('a', 501), 'generate')`,
+    sql: `INSERT INTO "Message" ("chatId", "workspaceId", "seq", "role", "senderId", "text", "action") VALUES ('${chat1}', '${u1}', 2, 'user', '${u1}', repeat('a', 501), 'generate')`,
   },
   {
     name: "a user message needs an action",
     expect: "23514",
-    sql: `INSERT INTO "Message" ("chatId", "userId", "seq", "role", "text") VALUES ('${chat1}', '${u1}', 2, 'user', 'x')`,
+    sql: `INSERT INTO "Message" ("chatId", "workspaceId", "seq", "role", "senderId", "text") VALUES ('${chat1}', '${u1}', 2, 'user', '${u1}', 'x')`,
+  },
+  {
+    name: "a user message needs a sender",
+    expect: "23514",
+    sql: `INSERT INTO "Message" ("chatId", "workspaceId", "seq", "role", "text", "action") VALUES ('${chat1}', '${u1}', 2, 'user', 'x', 'generate')`,
+  },
+  {
+    name: "a reply has no sender",
+    expect: "23514",
+    sql: `UPDATE "Message" SET "senderId" = '${u1}' WHERE "id" = '${message1}'`,
   },
   {
     name: "an edit needs a source image",
     expect: "23514",
-    sql: `INSERT INTO "Message" ("chatId", "userId", "seq", "role", "text", "action") VALUES ('${chat1}', '${u1}', 2, 'user', 'x', 'edit')`,
+    sql: `INSERT INTO "Message" ("chatId", "workspaceId", "seq", "role", "senderId", "text", "action") VALUES ('${chat1}', '${u1}', 2, 'user', '${u1}', 'x', 'edit')`,
   },
   {
     name: "a generate prompt has no source image",
     expect: "23514",
-    sql: `INSERT INTO "Message" ("chatId", "userId", "seq", "role", "text", "action", "sourceAssetId") VALUES ('${chat1}', '${u1}', 2, 'user', 'x', 'generate', '${variation1}')`,
+    sql: `INSERT INTO "Message" ("chatId", "workspaceId", "seq", "role", "senderId", "text", "action", "sourceAssetId") VALUES ('${chat1}', '${u1}', 2, 'user', '${u1}', 'x', 'generate', '${variation1}')`,
   },
   {
     name: "message seq is unique per chat",
     expect: "23505",
-    sql: `INSERT INTO "Message" ("chatId", "userId", "seq", "role", "text") VALUES ('${chat1}', '${u1}', 1, 'assistant', 'x')`,
+    sql: `INSERT INTO "Message" ("chatId", "workspaceId", "seq", "role", "text") VALUES ('${chat1}', '${u1}', 1, 'assistant', 'x')`,
   },
   { name: "a role outside the enum is refused", expect: "23514", sql: `UPDATE "Message" SET "role" = 'system' WHERE "id" = '${message1}'` },
   {
     name: "a chat has one product photo",
     expect: "23505",
-    sql: `INSERT INTO "Asset" ("chatId", "userId", "kind", "publicId", "width", "height", "format") VALUES ('${chat1}', '${u1}', 'product', 'check/second', 1, 1, 'png')`,
+    sql: `INSERT INTO "Asset" ("chatId", "workspaceId", "kind", "publicId", "width", "height", "format") VALUES ('${chat1}', '${u1}', 'product', 'check/second', 1, 1, 'png')`,
   },
   {
     name: "a result image needs a parent, root and job",
     expect: "23514",
-    sql: `INSERT INTO "Asset" ("chatId", "userId", "kind", "publicId", "width", "height", "format") VALUES ('${chat1}', '${u1}', 'variation', 'check/orphan', 1, 1, 'png')`,
+    sql: `INSERT INTO "Asset" ("chatId", "workspaceId", "kind", "publicId", "width", "height", "format") VALUES ('${chat1}', '${u1}', 'variation', 'check/orphan', 1, 1, 'png')`,
   },
   { name: "a headline is at most 80 characters", expect: "23514", sql: `UPDATE "Asset" SET "headline" = repeat('a', 81) WHERE "id" = '${variation1}'` },
   {
@@ -126,24 +136,24 @@ const cases: Case[] = [
   {
     name: "a job is charged once",
     expect: "23505",
-    sql: `INSERT INTO "CreditEntry" ("userId", "periodStart", "delta", "kind", "generationId") VALUES ('${u1}', '${month}', 1, 'charge', '${job1}')`,
+    sql: `INSERT INTO "CreditEntry" ("workspaceId", "periodStart", "delta", "kind", "generationId") VALUES ('${u1}', '${month}', 1, 'charge', '${job1}')`,
   },
   {
     name: "a grant needs a reason",
     expect: "23514",
-    sql: `INSERT INTO "CreditEntry" ("userId", "periodStart", "delta", "kind") VALUES ('${u1}', '${month}', -5, 'grant')`,
+    sql: `INSERT INTO "CreditEntry" ("workspaceId", "periodStart", "delta", "kind") VALUES ('${u1}', '${month}', -5, 'grant')`,
   },
   {
     name: "a grant has no job",
     expect: "23514",
-    sql: `INSERT INTO "CreditEntry" ("userId", "periodStart", "delta", "kind", "generationId", "reason") VALUES ('${u1}', '${month}', -5, 'grant', '${job1}', 'support')`,
+    sql: `INSERT INTO "CreditEntry" ("workspaceId", "periodStart", "delta", "kind", "generationId", "reason") VALUES ('${u1}', '${month}', -5, 'grant', '${job1}', 'support')`,
   },
   {
     name: "a ledger entry moves credits",
     expect: "23514",
-    sql: `INSERT INTO "CreditEntry" ("userId", "periodStart", "delta", "kind", "reason") VALUES ('${u1}', '${month}', 0, 'adjustment', 'x')`,
+    sql: `INSERT INTO "CreditEntry" ("workspaceId", "periodStart", "delta", "kind", "reason") VALUES ('${u1}', '${month}', 0, 'adjustment', 'x')`,
   },
-  { name: "usage never goes below 0", expect: "23514", sql: `UPDATE "UsagePeriod" SET "used" = -1 WHERE "userId" = '${u1}'` },
+  { name: "usage never goes below 0", expect: "23514", sql: `UPDATE "UsagePeriod" SET "used" = -1 WHERE "workspaceId" = '${u1}'` },
 ];
 
 async function main() {
@@ -182,7 +192,7 @@ async function main() {
       `SELECT (SELECT count(*) FROM "Message" WHERE "chatId" = $1)::int AS messages,
               (SELECT count(*) FROM "Asset" WHERE "chatId" = $1)::int AS assets,
               (SELECT count(*) FROM "Generation" WHERE "chatId" = $1)::int AS jobs,
-              (SELECT count(*) FROM "CreditEntry" WHERE "userId" = $2 AND "generationId" IS NULL)::int AS ledger`,
+              (SELECT count(*) FROM "CreditEntry" WHERE "workspaceId" = $2 AND "generationId" IS NULL)::int AS ledger`,
       [chat1, u1],
     );
     const row = left.rows[0] as { messages: number; assets: number; jobs: number; ledger: number };
