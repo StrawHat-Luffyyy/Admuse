@@ -1,6 +1,7 @@
 import { Bell, Box, Download, Heart, House, Image as ImageIcon, Mail, Plus, SendHorizontal, Sparkles, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { AccountButton } from "@/components/account-button";
+import { FewerOrUpgrade, LimitNotice } from "@/components/studio/limit-notice";
 import { MessageBubble } from "@/components/studio/message-bubble";
 import { AppHeader } from "@/components/app-header";
 import { AuthShell } from "@/components/auth/auth-shell";
@@ -167,6 +168,20 @@ export function States() {
           </Labeled>
           <Labeled label="Pill, error">
             <Input shape="pill" defaultValue="" aria-label="Prompt error example" placeholder="Describe your ad…" error="Describe the ad first." />
+          </Labeled>
+        </div>
+      </Panel>
+
+      <Panel title="Plan limits">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Labeled label="Nothing left, can buy a bigger plan">
+            <LimitNotice text="You've used all 10 generations this month. They reset on 1 January." canUpgrade className="w-full" />
+          </Labeled>
+          <Labeled label="Nothing left, can't buy">
+            <LimitNotice text="This team needs the Team plan to make ads. Ask an admin to upgrade." canUpgrade={false} className="w-full" />
+          </Labeled>
+          <Labeled label="Fewer left than the prompt needs">
+            <FewerOrUpgrade left={1} canUpgrade />
           </Labeled>
         </div>
       </Panel>

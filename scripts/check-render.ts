@@ -16,6 +16,7 @@ import { cloudinary, credentials, withTimeout } from "@/lib/cloudinary/client";
 import { fileNameOf, frameOf, renderAd } from "@/lib/cloudinary/render";
 import { findUpload, signUpload } from "@/lib/cloudinary/uploads";
 import { parseHeadline } from "@/lib/headline";
+import { STANDARD_SIZE } from "@/lib/plans";
 import { openWorkspace } from "@/lib/workspace";
 
 const { workspaceId } = openWorkspace({ userId: `user_check_${randomUUID().slice(0, 8)}` });
@@ -75,6 +76,16 @@ async function renders(source: { publicId: string; width: number; height: number
       check(`${ratio} opens at its exact size`, shown.status === 200 && saved.status === 200 && size === `${ad.width}x${ad.height}`, `${size} ${saved.error}`);
       check(`${ratio} downloads under its name`, saved.name === `attachment; filename="${name}.jpg"`, saved.name);
       await save(name, saved.bytes);
+    }),
+    ...ASPECT_RATIOS.map(async (ratio) => {
+      const ad = renderAd(source, ratio, HEADLINES.short!, "check", STANDARD_SIZE);
+      const saved = await open(ad.download);
+      const size = jpegSize(saved.bytes);
+      const longest = Math.max(...size.split("x").map(Number));
+      // The preview asks for the same size, or it could be saved instead of the download.
+      const shown = ad.src.includes(`h_${ad.height},w_${ad.width}/`);
+      check(`${ratio} without HD stops at ${STANDARD_SIZE} px, on screen too`, size === `${ad.width}x${ad.height}` && longest <= STANDARD_SIZE && shown, `${size} ${saved.error}`);
+      await save(`standard-${ratio.replace(":", "x")}`, saved.bytes);
     }),
     ...Object.entries(HEADLINES).flatMap(([name, text]) =>
       (["4:5", "16:9"] as const).map(async (ratio) => {
