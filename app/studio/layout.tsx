@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { deleteChatAction } from "@/app/studio/actions";
 import { AccountButton } from "@/components/account-button";
 import { AppHeader } from "@/components/app-header";
 import { ChatSidebar } from "@/components/studio/chat-sidebar";
@@ -8,6 +9,7 @@ import { StudioPanel } from "@/components/studio/studio-panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireWorkspace } from "@/lib/auth";
 import { getUsage, listChats } from "@/lib/data/studio";
+import { mayDelete } from "@/lib/deletion";
 import { settleVisit } from "@/lib/jobs/visit";
 
 // Three columns from xl. Between lg and xl the chat list moves to the drawer,
@@ -29,15 +31,15 @@ async function StudioHeader() {
 }
 
 async function StudioChats() {
-  const { workspaceId, entitlements } = await requireWorkspace();
-  await settleVisit(workspaceId);
-  const history = await listChats(workspaceId, entitlements.historyDays);
+  const session = await requireWorkspace();
+  await settleVisit(session.workspaceId);
+  const history = await listChats(session.workspaceId, session.entitlements.historyDays, (starter) => mayDelete(session, session.isAdmin, starter));
   return (
     <>
       <StudioPanel aria-label="Chats" className="max-xl:hidden">
-        <ChatSidebar {...history} />
+        <ChatSidebar {...history} remove={deleteChatAction} />
       </StudioPanel>
-      <ChatsDrawer {...history} className="lg:col-span-2 xl:hidden" />
+      <ChatsDrawer {...history} remove={deleteChatAction} className="lg:col-span-2 xl:hidden" />
     </>
   );
 }

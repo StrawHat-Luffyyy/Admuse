@@ -1,22 +1,23 @@
-import { Plus } from "lucide-react";
+import { Plus, User } from "lucide-react";
 import Link from "next/link";
 import { AccountButton } from "@/components/account-button";
-import { ChatList } from "@/components/studio/chat-list";
+import { ChatList, type RemoveChat } from "@/components/studio/chat-list";
 import { Barcode } from "@/components/ui/barcode";
 import { buttonVariants } from "@/components/ui/button";
 import { Divider } from "@/components/ui/divider";
 import { cn } from "@/lib/cn";
-import type { ChatSummary } from "@/lib/data/types";
+import type { ListedChat } from "@/lib/data/types";
 
 type ChatSidebarProps = {
-  chats: ChatSummary[];
+  chats: ListedChat[];
   /** Older chats the plan doesn't show. */
   hidden: number;
+  remove: RemoveChat;
   onNavigate?: () => void;
 };
 
 /** New chat, then the recent chats. Used in the desktop column and the phone drawer. */
-export function ChatSidebar({ chats, hidden, onNavigate }: ChatSidebarProps) {
+export function ChatSidebar({ chats, hidden, remove, onNavigate }: ChatSidebarProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Link
@@ -30,7 +31,7 @@ export function ChatSidebar({ chats, hidden, onNavigate }: ChatSidebarProps) {
       <h2 className="mt-8 mb-3 px-1 font-display text-nav text-muted uppercase">Recent</h2>
       <Divider />
       <nav aria-label="Recent chats" className="-mx-1 mt-1 min-h-0 flex-1 overflow-y-auto px-1">
-        <ChatList chats={chats} onNavigate={onNavigate} />
+        <ChatList chats={chats} remove={remove} onNavigate={onNavigate} />
         <Divider />
         {hidden > 0 && (
           <p className="px-2 py-4 text-caption text-muted">
@@ -43,7 +44,15 @@ export function ChatSidebar({ chats, hidden, onNavigate }: ChatSidebarProps) {
       </nav>
       <Barcode className="mt-4 h-6 w-32 shrink-0" />
       <Divider className="mt-3" />
-      <AccountButton variant="row" className="mt-2 shrink-0" />
+      <Link
+        href="/profile"
+        onClick={onNavigate}
+        className="mt-2 flex h-11 shrink-0 items-center gap-3 rounded-full px-3 text-body-sm font-medium transition-colors duration-150 hover:bg-subtle focus-visible:shadow-glow-teal focus-visible:outline-none"
+      >
+        <User className="size-5" aria-hidden />
+        Profile
+      </Link>
+      <AccountButton variant="row" className="shrink-0" />
     </div>
   );
 }

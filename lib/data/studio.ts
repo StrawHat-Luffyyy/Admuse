@@ -17,7 +17,7 @@ import { ASPECT_RATIOS, type AspectRatio } from "@/lib/aspect";
 import { isCloudinaryPublicId, signedImageUrl } from "@/lib/cloudinary/delivery";
 import { fileNameOf, renderAd } from "@/lib/cloudinary/render";
 import type { UploadedPhoto } from "@/lib/cloudinary/uploads";
-import { isUniqueViolation, OverLimit, queueJobs, type Spend, tooMany, type TooMany, usedThisMonth, wasSubmitted } from "@/lib/data/generations";
+import { isParentGone, isUniqueViolation, OverLimit, queueJobs, type Spend, tooMany, type TooMany, usedThisMonth, wasSubmitted } from "@/lib/data/generations";
 import { isSamplePublicId, SAMPLE_PRODUCT, sampleSrc } from "@/lib/data/sample-images";
 import type { Entitlements } from "@/lib/entitlements";
 import { STANDARD_SIZE } from "@/lib/plans";
@@ -82,7 +82,8 @@ function oldestShown(historyDays: number | null): string | null {
   return historyDays === null ? null : new Date(Date.now() - historyDays * 86_400_000).toISOString();
 }
 
-export async function listChats(workspaceId: WorkspaceId, historyDays: number | null): Promise<ChatHistory> {
+/** mayDelete says whether the caller may delete a chat that this person started. */
+export async function listChats(workspaceId: WorkspaceId, historyDays: number | null, mayDelete: (starter?: string) => boolean): Promise<ChatHistory> {
   await connection();
   const all = db.orm.public.Chat.where({ workspaceId });
   const oldest = oldestShown(historyDays);
@@ -92,6 +93,7 @@ export async function listChats(workspaceId: WorkspaceId, historyDays: number | 
     .include("assets", (assets) =>
       assets.where({ kind: "product" }).select("id", "kind", "publicId", "format", "width", "height", "generationId").limit(1),
     )
+    .include("messages", (messages) => messages.where({ seq: 1 }).select("senderId").limit(1))
     .orderBy((c) => c.updatedAt.desc())
     .all();
 
@@ -102,6 +104,7 @@ export async function listChats(workspaceId: WorkspaceId, historyDays: number | 
       title: chat.title,
       thumbnail: productImage(chat.assets[0], chat.title, THUMBNAIL),
       updatedAt: chat.updatedAt,
+      canDelete: mayDelete(chat.messages[0]?.senderId ?? undefined),
     })),
   };
 }
@@ -351,6 +354,7 @@ export async function sendMessage(workspace: Workspace, chatId: string, input: S
       return await saveTurn(workspace, chatId, input);
     } catch (error) {
       if (error instanceof OverLimit) return tooMany(workspace.workspaceId, input.limit);
+      if (isParentGone(error)) return "missing";
       if (!isUniqueViolation(error)) throw error;
       if (await wasSubmitted(workspace.workspaceId, chatId, input.submitId)) return { chatId, jobIds: [] };
       // Sends raced for the same seq. A loser's transaction rolled back, so try again. One always

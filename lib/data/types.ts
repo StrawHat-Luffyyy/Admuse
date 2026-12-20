@@ -76,6 +76,9 @@ export type ChatSummary = {
   updatedAt: string;
 };
 
+/** A row of the chat list. canDelete is only for showing: the server checks again. */
+export type ListedChat = ChatSummary & { canDelete: boolean };
+
 export type Chat = ChatSummary & {
   product: ImageRef;
   selectedVariationId: string | null;
@@ -103,4 +106,4 @@ export type StudioLimits = {
 };
 
 /** The chats a plan shows, newest first, and how many older ones it hides. */
-export type ChatHistory = { chats: ChatSummary[]; hidden: number };
+export type ChatHistory = { chats: ListedChat[]; hidden: number };

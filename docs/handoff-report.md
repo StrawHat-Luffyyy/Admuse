@@ -6,17 +6,17 @@ Updated 2026-12-20. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/12-failure-handling`, pushed, with pull request #16 open against `main`. Pull requests #1 to #15 are merged, and their branches are deleted.
-- **Active plan:** none. Plans 01 to 12 are done. Plan 13, the profile page with account deletion, is being planned in another session.
+- **Branch:** `feat/13-profile`, in the worktree `D:\Projects\Admuse\muse-profile`, pushed, with a pull request open against `main`. Pull requests #1 to #16 are merged, and their branches are deleted.
+- **Active plan:** none. Plans 01 to 13 are done.
 - **Uncommitted work:** none.
-- **Next step:** the user reviews and merges pull request #16.
+- **Next step:** the user reviews and merges plan 13's pull request.
 - **Waiting on the user:** a random `CRON_SECRET` (16 characters or more) in `.env`, and in Vercel at deploy. Until then the sweep route refuses every call, and `npm run sweep` does the same work by hand.
 - **At deploy:** the timer in `vercel.json` runs daily, because Vercel's free plan allows no more. Change it to every 10 minutes on the paid plan, and look at the first run in Vercel's logs.
 - **Billing:** the user tried it and confirmed it works, on Clerk's dev instance with test payments. Production is not set up.
-- **Before launch:** check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys. Vercel's free plan is for non-commercial use, so selling plans needs its paid plan.
+- **Before launch:** turn off the option that lets users delete their own accounts in Clerk's production instance, because Clerk's own button skips our cleanup. It is off in development, and `npm run check:delete` checks it. Also check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys. Vercel's free plan is for non-commercial use, so selling plans needs its paid plan.
 - **Test accounts:** both test subscriptions were ended, so Ada is on Free and "Sole Studio" is unpaid. Buy again with "Pay with test card" in the checkout window.
 - **Failed approaches:** for headlines, built-in Montserrat for Cyrillic, Noto Sans SC, and a raw `@` in a font name. See plan 09's Result.
-- **Checks not yet run:** see "Not tested" in plans 08 to 12.
+- **Checks not yet run:** see "Not tested" in plans 08 to 13.
 - **If the account menu shows a huge picture and icons:** the dev server is serving an old `globals.css` without Clerk's styles (see "Stale dev CSS" in `AGENTS.md`). Production builds were never affected.
 - **Budget:** 4 Cloudinary image credits are left this month, too few for an Edit (8) or a prompt (14). Fills, Background and Remove use plan credits instead.
 
@@ -26,7 +26,7 @@ AdMuse is an AI product ad studio. A signed-in user uploads a product photo, des
 
 **Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Plans 01 to 11 are merged, and plan 12 is built on its branch. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
 
-**Not built yet:** upscaling, the profile page, and a landing page.
+**Not built yet:** upscaling and a landing page.
 
 **Biggest risk:** Clerk Billing may not support the country the user sells from. See "Before launch" above.
 
@@ -72,7 +72,8 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 | 09 Headline and sizes | A headline drawn on the ad, a smart 4:5 crop, one stored 16:9 fill per ad, and named downloads | #11 |
 | 10 Pricing page | Free, Pro and Team on `/pricing`, drawn from `lib/plans.ts` | #13 |
 | 11 Billing | Clerk checkout for Pro and Team, monthly limits, charges and refunds, 720 px and 30 days of chats on Free | #14 |
-| 12 Failure handling | Late jobs settled on a visit and by a daily timer, late pictures deleted, and a credit audit | #16 (open) |
+| 12 Failure handling | Late jobs settled on a visit and by a daily timer, late pictures deleted, and a credit audit | #16 |
+| 13 Profile and deletion | `/profile`, delete chat and delete account, images first and Clerk last | open |
 
 ## How it works
 
@@ -113,12 +114,10 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 | Item | Current behavior |
 |---|---|
 | Upscale | Not built |
-| Profile page | Design only |
 | Home page `/` | Redirects to `/studio`. There is no landing page |
-| Deleting or renaming chats, deleting accounts | Designed in `docs/data-model.md`, not built |
+| Renaming chats | Not built |
+| A user or team deleted in Clerk's dashboard | Our rows and images stay, because no webhook listens for it |
 | Alerts for a failed sweep or audit | Nobody is told. Look at Vercel's logs, or run `npm run audit:credits` |
-
-The profile design is in `prompt-assets/`.
 
 ## Risks
 
@@ -130,11 +129,12 @@ The profile design is in `prompt-assets/`.
 - **Signed image links do not expire.** Anyone given one can open that image until it is deleted.
 - **Brief public window.** Cloudinary stores each result of the image model (Generate and Edit) as public at an unguessable address until the app makes it private. One that arrives after its deadline stays public until the next sweep deletes it.
 - **Shared Cloudinary account.** Other projects use it, so do not rely on or change account-wide settings.
+- **Cloudinary allows 500 admin calls an hour, for every project on the account.** Deleting a chat uses 2 and an account about 5. Past the limit, deletions fail and ask the user to try again. Four runs of `npm run check:delete` in an hour can reach it.
 - **Prisma 8 is a release candidate.** Keep the versions pinned.
 
 ## Checks
 
-Run on 2026-12-20 during plan 12, all passing: `lint`, `typecheck`, `build`, `check:sweep` (16 checks), `check:credits` (49), `check:db` (28), `check:jobs` (64) and `audit:credits`. Last run in plan 11, also passing: `check:billing`, `check:uploads` (23) and `check:render`. Don't run the audit beside `check:credits`, which damages its own made-up rows.
+Run on 2026-12-20 during plan 13: `check:delete` passes all 36 checks. Don't run `check:jobs` beside `check:sweep`. Also passing: `lint`, `typecheck`, `build`, `check:sweep` (16 checks), `check:credits` (49), `check:db` (28), `check:jobs` (64) and `audit:credits`. Last run in plan 11, also passing: `check:billing`, `check:uploads` (23) and `check:render`. Don't run the audit beside `check:credits`, which damages its own made-up rows.
 
 `check:provider -- --yes` makes one paid image. Add `--action=background` or `--action=remove` to test an effect. Both effects passed in plan 07. The Generate version last passed in plan 06, and the script has changed since.
 
