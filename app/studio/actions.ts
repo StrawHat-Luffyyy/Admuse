@@ -5,14 +5,14 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { ACTIONS } from "@/lib/actions";
-import { requireUserId } from "@/lib/auth";
+import { requireWorkspace } from "@/lib/auth";
 import { findUpload, signUpload } from "@/lib/cloudinary/uploads";
 import { retryJob } from "@/lib/data/generations";
 import { createChat, selectVariation, sendMessage } from "@/lib/data/studio";
 import { runJobs } from "@/lib/jobs/run";
 
 // Server actions are public endpoints: every one checks the user first, then
-// validates every argument (bound ones too), then scopes by userId.
+// validates every argument (bound ones too), then scopes by the open workspace.
 
 import type { ActionState } from "@/lib/action-state";
 import type { SignedUpload } from "@/lib/upload";
@@ -24,11 +24,11 @@ function firstError(error: z.ZodError): ActionState {
   return { error: error.issues[0]?.message ?? "Something is wrong with that request." };
 }
 
-/** Where the browser may send one product photo: a new private place in the caller's folder. */
+/** Where the browser may send one product photo: a new private place in the open workspace's folder. */
 export async function signUploadAction(): Promise<SignedUpload | Required<ActionState>> {
-  const userId = await requireUserId();
+  const { workspaceId } = await requireWorkspace();
   try {
-    return signUpload(userId);
+    return signUpload(workspaceId);
   } catch {
     return { error: "Uploads aren't available right now." };
   }
@@ -37,13 +37,13 @@ export async function signUploadAction(): Promise<SignedUpload | Required<Action
 const newChatInput = z.object({ prompt, uploadId: z.uuid("Add a product photo first.") });
 
 export async function createChatAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const userId = await requireUserId();
+  const workspace = await requireWorkspace();
   const parsed = newChatInput.safeParse({ prompt: formData.get("prompt"), uploadId: formData.get("uploadId") });
   if (!parsed.success) return firstError(parsed.error);
 
   let photo;
   try {
-    photo = await findUpload(userId, parsed.data.uploadId);
+    photo = await findUpload(workspace.workspaceId, parsed.data.uploadId);
   } catch {
     return { error: "Couldn't check your photo. Try again." };
   }
@@ -51,8 +51,8 @@ export async function createChatAction(_prev: ActionState, formData: FormData): 
   if (!photo) return { error: "We couldn't find that photo. Add it again." };
 
   // One photo starts one chat, so its upload id also names this submit.
-  const { chatId, jobIds } = await createChat(userId, { prompt: parsed.data.prompt, photo, submitId: parsed.data.uploadId });
-  after(() => runJobs(userId, jobIds));
+  const { chatId, jobIds } = await createChat(workspace, { prompt: parsed.data.prompt, photo, submitId: parsed.data.uploadId });
+  after(() => runJobs(workspace.workspaceId, jobIds));
   refresh();
   redirect(`/studio/${chatId}`);
 }
@@ -64,7 +64,7 @@ const sendInput = z.discriminatedUnion("action", [
 ]);
 
 export async function sendMessageAction(chatId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  const userId = await requireUserId();
+  const workspace = await requireWorkspace();
   const parsed = sendInput.safeParse({
     chatId,
     prompt: formData.get("prompt"),
@@ -76,34 +76,34 @@ export async function sendMessageAction(chatId: string, _prev: ActionState, form
   const { chatId: toChat, ...input } = parsed.data;
   if (!ACTIONS[input.action].prompt(input.prompt, 0)) return { error: "Describe it in words, like \"the cup\"." };
 
-  const saved = await sendMessage(userId, toChat, input);
+  const saved = await sendMessage(workspace, toChat, input);
   if (saved === "missing") return { error: "That chat isn't available." };
   if (saved === "no-source") return { error: "That ad isn't available." };
   if (saved === "no-photo") return { error: "This sample chat has no photo of yours. Start a new chat with your own." };
-  after(() => runJobs(userId, saved.jobIds));
+  after(() => runJobs(workspace.workspaceId, saved.jobIds));
   refresh();
   return {};
 }
 
 /** Makes one failed ad again, in its place. Pressing it twice starts one job. */
 export async function retryAction(chatId: string, variationId: string): Promise<ActionState> {
-  const userId = await requireUserId();
+  const { workspaceId } = await requireWorkspace();
   const parsed = z.object({ chatId: z.uuid(), variationId: z.uuid() }).safeParse({ chatId, variationId });
   if (!parsed.success) return { error: "That ad can't be tried again." };
 
-  const retried = await retryJob(userId, parsed.data.chatId, parsed.data.variationId);
+  const retried = await retryJob(workspaceId, parsed.data.chatId, parsed.data.variationId);
   if (retried === "missing") return { error: "That ad can't be tried again." };
-  if (retried !== "already") after(() => runJobs(userId, [retried.queued]));
+  if (retried !== "already") after(() => runJobs(workspaceId, [retried.queued]));
   refresh();
   return {};
 }
 
 export async function selectVariationAction(chatId: string, variationId: string): Promise<ActionState> {
-  const userId = await requireUserId();
+  const { workspaceId } = await requireWorkspace();
   const parsed = z.object({ chatId: id, variationId: id }).safeParse({ chatId, variationId });
   if (!parsed.success) return firstError(parsed.error);
 
-  const saved = await selectVariation(userId, parsed.data.chatId, parsed.data.variationId);
+  const saved = await selectVariation(workspaceId, parsed.data.chatId, parsed.data.variationId);
   if (!saved) return { error: "That ad isn't available." };
   refresh();
   return {};

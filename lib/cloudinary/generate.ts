@@ -2,6 +2,8 @@ import "server-only";
 import { z } from "zod";
 import { cloudinary, credentials, isNotFound, withTimeout } from "@/lib/cloudinary/client";
 import { imageModel } from "@/lib/cloudinary/image-models";
+import { ownerOf } from "@/lib/cloudinary/owner";
+import type { WorkspaceId } from "@/lib/workspace";
 
 // One ad, made by Cloudinary Image Generation. Results live at
 // generations/<generationId>, so any process can find one without its task id.
@@ -109,7 +111,7 @@ const resource = z.object({
  * when there is no result (yet). Safe to repeat: it finishes whatever an earlier
  * call left undone.
  */
-export async function claimResult(userId: string, generationId: string): Promise<ResultImage | null> {
+export async function claimResult(workspaceId: WorkspaceId, generationId: string): Promise<ResultImage | null> {
   const publicId = resultPublicId(generationId);
   try {
     await withTimeout(
@@ -130,13 +132,13 @@ export async function claimResult(userId: string, generationId: string): Promise
   let updated: unknown;
   try {
     updated = await withTimeout(
-      cloudinary.api.update(publicId, { ...credentials(), resource_type: "image", type: "authenticated", tags: `user:${userId}` }),
+      cloudinary.api.update(publicId, { ...credentials(), resource_type: "image", type: "authenticated", tags: ownerOf(workspaceId).tag }),
     );
   } catch (error) {
     if (isNotFound(error)) return null;
     throw error;
   }
   const { public_id, width, height, format, tags } = resource.parse(updated);
-  if (public_id !== publicId || !tags.includes(`user:${userId}`)) throw new Error("Cloudinary returned a different image than the one asked for.");
+  if (public_id !== publicId || !tags.includes(ownerOf(workspaceId).tag)) throw new Error("Cloudinary returned a different image than the one asked for.");
   return { publicId, width, height, format };
 }

@@ -2,31 +2,33 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { cloudinary, credentials, isNotFound, withTimeout } from "@/lib/cloudinary/client";
+import { ownerOf } from "@/lib/cloudinary/owner";
 import { UPLOAD_FORMATS, UPLOAD_MAX_BYTES, type SignedUpload } from "@/lib/upload";
+import type { WorkspaceId } from "@/lib/workspace";
 
-// Product photos live at admuse/users/<userId>/products/<uploadId>. The browser
-// only ever holds the uploadId: the path is rebuilt from the session's userId,
-// so a request can't name another user's file.
+// Product photos live at <the workspace's folder>/products/<uploadId>. The browser
+// only ever holds the uploadId: the path is rebuilt from the session's workspace,
+// so a request can't name another workspace's file.
 
-function productFolder(userId: string): string {
-  return `admuse/users/${userId}/products`;
+function productFolder(workspaceId: WorkspaceId): string {
+  return `${ownerOf(workspaceId).folder}/products`;
 }
 
-function productPublicId(userId: string, uploadId: string): string {
-  return `${productFolder(userId)}/${uploadId}`;
+function productPublicId(workspaceId: WorkspaceId, uploadId: string): string {
+  return `${productFolder(workspaceId)}/${uploadId}`;
 }
 
-/** Signs one upload to a new private place in the user's folder. Cloudinary accepts it for an hour. */
-export function signUpload(userId: string): SignedUpload {
+/** Signs one upload to a new private place in the workspace's folder. Cloudinary accepts it for an hour. */
+export function signUpload(workspaceId: WorkspaceId): SignedUpload {
   const { cloud_name, api_key, api_secret } = credentials();
   const uploadId = randomUUID();
   const params = {
     allowed_formats: UPLOAD_FORMATS.join(","),
-    asset_folder: productFolder(userId),
+    asset_folder: productFolder(workspaceId),
     // A second upload with the same signature keeps the first file.
     overwrite: "false",
-    public_id: productPublicId(userId, uploadId),
-    tags: `user:${userId}`,
+    public_id: productPublicId(workspaceId, uploadId),
+    tags: ownerOf(workspaceId).tag,
     timestamp: String(Math.floor(Date.now() / 1000)),
     type: "authenticated",
   };
@@ -51,12 +53,12 @@ const resource = z.object({
 });
 
 /**
- * Asks Cloudinary for the photo this user uploaded. Null when there is none or
+ * Asks Cloudinary for the photo uploaded to this workspace. Null when there is none or
  * it isn't an acceptable private image of theirs. Throws when Cloudinary can't
  * be asked, which is not the same answer.
  */
-export async function findUpload(userId: string, uploadId: string): Promise<UploadedPhoto | null> {
-  const publicId = productPublicId(userId, uploadId);
+export async function findUpload(workspaceId: WorkspaceId, uploadId: string): Promise<UploadedPhoto | null> {
+  const publicId = productPublicId(workspaceId, uploadId);
   let found: unknown;
   try {
     found = await withTimeout(
@@ -69,6 +71,6 @@ export async function findUpload(userId: string, uploadId: string): Promise<Uplo
   const parsed = resource.safeParse(found);
   if (!parsed.success) return null;
   const { public_id, width, height, format, tags } = parsed.data;
-  if (public_id !== publicId || !tags.includes(`user:${userId}`)) return null;
+  if (public_id !== publicId || !tags.includes(ownerOf(workspaceId).tag)) return null;
   return { publicId, width, height, format };
 }

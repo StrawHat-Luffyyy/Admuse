@@ -1,5 +1,5 @@
-// The studio's data interface. Every function takes the caller's userId first
-// and only ever sees that user's rows: not yours and not found both return
+// The studio's data interface. Every function takes the open workspace first
+// and only ever sees that workspace's rows: not yours and not found both return
 // null or false. Pages, actions and components use these signatures and the
 // types in lib/data/types.ts, never the tables.
 //
@@ -19,6 +19,7 @@ import { isCloudinaryPublicId, signedImageUrl } from "@/lib/cloudinary/delivery"
 import type { UploadedPhoto } from "@/lib/cloudinary/uploads";
 import { isUniqueViolation, queueJobs, wasSubmitted } from "@/lib/data/generations";
 import { isSamplePublicId, SAMPLE_PRODUCT, sampleSrc } from "@/lib/data/sample-images";
+import type { Workspace, WorkspaceId } from "@/lib/workspace";
 import type { Chat, ChatSummary, ImageRef, Message, Usage, Variation, Version } from "@/lib/data/types";
 
 type AssetRow = { id: string; kind: string; publicId: string; format: string; width: number; height: number; generationId: string | null };
@@ -52,9 +53,9 @@ function productImage(product: AssetRow | undefined, title: string, maxSize: num
   return product ? imageOf(product, `Product photo for ${title}`, maxSize) : SAMPLE_PRODUCT;
 }
 
-export async function listChats(userId: string): Promise<ChatSummary[]> {
+export async function listChats(workspaceId: WorkspaceId): Promise<ChatSummary[]> {
   await connection();
-  const chats = await db.orm.public.Chat.where({ userId })
+  const chats = await db.orm.public.Chat.where({ workspaceId })
     .select("id", "title", "updatedAt")
     .include("assets", (assets) =>
       assets.where({ kind: "product" }).select("id", "kind", "publicId", "format", "width", "height", "generationId").limit(1),
@@ -90,17 +91,17 @@ function versionsOf(assets: VersionRow[]): Map<string, Version> {
   return versions;
 }
 
-export async function getChat(userId: string, chatId: string): Promise<Chat | null> {
+export async function getChat(workspaceId: WorkspaceId, chatId: string): Promise<Chat | null> {
   await connection();
   if (!isId(chatId)) return null;
 
-  const chat = await db.orm.public.Chat.where({ id: chatId, userId }).first();
+  const chat = await db.orm.public.Chat.where({ id: chatId, workspaceId }).first();
   if (!chat) return null;
 
   const [messages, assets, generations] = await Promise.all([
-    db.orm.public.Message.where({ chatId, userId }).orderBy((m) => m.seq.asc()).all(),
-    db.orm.public.Asset.where({ chatId, userId }).all(),
-    db.orm.public.Generation.where({ chatId, userId })
+    db.orm.public.Message.where({ chatId, workspaceId }).orderBy((m) => m.seq.asc()).all(),
+    db.orm.public.Asset.where({ chatId, workspaceId }).all(),
+    db.orm.public.Generation.where({ chatId, workspaceId })
       .select("id", "messageId", "slot", "action", "sourceAssetId", "status", "error", "createdAt")
       .orderBy((g) => g.createdAt.asc())
       .all(),
@@ -148,6 +149,7 @@ export async function getChat(userId: string, chatId: string): Promise<Chat | nu
         id: message.id,
         role: message.role,
         text: message.text,
+        senderId: message.senderId ?? undefined,
         createdAt: message.createdAt,
         action: message.action ?? undefined,
         sourceId: (message.sourceAssetId && assetById.get(message.sourceAssetId)?.generationId) || undefined,
@@ -157,10 +159,10 @@ export async function getChat(userId: string, chatId: string): Promise<Chat | nu
   };
 }
 
-export async function getUsage(userId: string): Promise<Usage> {
+export async function getUsage(workspaceId: WorkspaceId): Promise<Usage> {
   await connection();
   const periodStart = `${new Date().toISOString().slice(0, 7)}-01`;
-  const period = await db.orm.public.UsagePeriod.where({ userId, periodStart }).select("used").first();
+  const period = await db.orm.public.UsagePeriod.where({ workspaceId, periodStart }).select("used").first();
   // shortcut: a Pro limit until lib/entitlements.ts reads the plan from Clerk Billing.
   return { used: period?.used ?? 0, limit: 200, variations: VARIATIONS_PER_PROMPT };
 }
@@ -182,31 +184,31 @@ function titleFrom(prompt: string): string {
 type Saved = { chatId: string; jobIds: string[] };
 
 /**
- * Starts a chat from a prompt and a photo that findUpload() confirmed: the user
+ * Starts a chat from a prompt and a photo that findUpload() confirmed: the workspace
  * row (first write only), the chat, its product asset, its first two messages
  * and their queued ads, in one transaction. A repeat with the same photo
  * returns the chat it already made.
  */
-export async function createChat(userId: string, input: { prompt: string; photo: UploadedPhoto; submitId: string }): Promise<Saved> {
+export async function createChat(workspace: Workspace, input: { prompt: string; photo: UploadedPhoto; submitId: string }): Promise<Saved> {
   try {
-    return await saveChat(userId, input);
+    return await saveChat(workspace, input);
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
-    const existing = await db.orm.public.Asset.where({ userId, publicId: input.photo.publicId }).select("chatId").first();
+    const existing = await db.orm.public.Asset.where({ workspaceId: workspace.workspaceId, publicId: input.photo.publicId }).select("chatId").first();
     if (!existing) throw error;
     return { chatId: existing.chatId, jobIds: [] };
   }
 }
 
-async function saveChat(userId: string, { prompt, photo, submitId }: { prompt: string; photo: UploadedPhoto; submitId: string }): Promise<Saved> {
+async function saveChat({ workspaceId, userId }: Workspace, { prompt, photo, submitId }: { prompt: string; photo: UploadedPhoto; submitId: string }): Promise<Saved> {
   return db.transaction(async (tx) => {
-    await tx.execute(tx.raw.sql`INSERT INTO "User" ("id") VALUES (${userId}) ON CONFLICT ("id") DO NOTHING`.affectedCount().build());
-    const chat = await tx.orm.public.Chat.select("id").create({ userId, title: titleFrom(prompt) });
-    const product = await tx.orm.public.Asset.select("id").create({ chatId: chat.id, userId, kind: "product", ...photo });
-    await tx.orm.public.Message.create({ chatId: chat.id, userId, seq: 1, role: "user", text: prompt, action: "generate" });
-    const reply = await tx.orm.public.Message.select("id").create({ chatId: chat.id, userId, seq: 2, role: "assistant", text: REPLY.generate });
+    await tx.execute(tx.raw.sql`INSERT INTO "Workspace" ("id") VALUES (${workspaceId}) ON CONFLICT ("id") DO NOTHING`.affectedCount().build());
+    const chat = await tx.orm.public.Chat.select("id").create({ workspaceId, title: titleFrom(prompt) });
+    const product = await tx.orm.public.Asset.select("id").create({ chatId: chat.id, workspaceId, kind: "product", ...photo });
+    await tx.orm.public.Message.create({ chatId: chat.id, workspaceId, seq: 1, role: "user", senderId: userId, text: prompt, action: "generate" });
+    const reply = await tx.orm.public.Message.select("id").create({ chatId: chat.id, workspaceId, seq: 2, role: "assistant", text: REPLY.generate });
     const jobIds = await queueJobs(tx, {
-      userId,
+      workspaceId,
       chatId: chat.id,
       messageId: reply.id,
       action: "generate",
@@ -227,12 +229,12 @@ type SendInput = { prompt: string; submitId: string } & ({ action: "generate" } 
  */
 type SendResult = Saved | "missing" | "no-source" | "no-photo";
 
-async function saveTurn(userId: string, chatId: string, input: SendInput): Promise<SendResult> {
+async function saveTurn({ workspaceId, userId }: Workspace, chatId: string, input: SendInput): Promise<SendResult> {
   return db.transaction(async (tx) => {
-    const chat = await tx.orm.public.Chat.where({ id: chatId, userId }).select("id").first();
+    const chat = await tx.orm.public.Chat.where({ id: chatId, workspaceId }).select("id").first();
     if (!chat) return "missing";
     const { action } = input;
-    const ads = tx.orm.public.Asset.where({ chatId, userId });
+    const ads = tx.orm.public.Asset.where({ chatId, workspaceId });
     const found = action === "generate" ? ads.where({ kind: "product" }) : ads.where({ kind: "variation", generationId: input.sourceId });
     const source = await found.select("id", "publicId").first();
     if (!source && action !== "generate") return "no-source";
@@ -240,15 +242,16 @@ async function saveTurn(userId: string, chatId: string, input: SendInput): Promi
 
     const { top } = await tx.orm.public.Message.where({ chatId }).aggregate((a) => ({ top: a.max("seq") }));
     const seq = (top ?? 0) + 1;
-    await tx.orm.public.Message.create({ chatId, userId, seq,
+    await tx.orm.public.Message.create({ chatId, workspaceId, seq,
       role: "user",
+      senderId: userId,
       text: input.prompt,
       action,
       sourceAssetId: action === "generate" ? null : source.id,
     });
-    const reply = await tx.orm.public.Message.select("id").create({ chatId, userId, seq: seq + 1, role: "assistant", text: REPLY[action] });
+    const reply = await tx.orm.public.Message.select("id").create({ chatId, workspaceId, seq: seq + 1, role: "assistant", text: REPLY[action] });
     const jobIds = await queueJobs(tx, {
-      userId,
+      workspaceId,
       chatId,
       messageId: reply.id,
       action,
@@ -258,37 +261,41 @@ async function saveTurn(userId: string, chatId: string, input: SendInput): Promi
     });
     // The database's clock, like the defaults on insert, so chats sort the same way however they changed.
     await tx.execute(
-      tx.raw.sql`UPDATE "Chat" SET "updatedAt" = now() WHERE "id" = ${chatId} AND "userId" = ${userId}`.affectedCount().build(),
+      tx.raw.sql`UPDATE "Chat" SET "updatedAt" = now() WHERE "id" = ${chatId} AND "workspaceId" = ${workspaceId}`.affectedCount().build(),
     );
     return { chatId, jobIds };
   });
 }
 
+/** The most people in a team (Clerk's max_allowed_memberships). */
+const SEND_ATTEMPTS = 5;
+
 /** Adds a prompt, its reply and its queued images. Sending the same submitId again saves nothing new. */
-export async function sendMessage(userId: string, chatId: string, input: SendInput): Promise<SendResult> {
+export async function sendMessage(workspace: Workspace, chatId: string, input: SendInput): Promise<SendResult> {
   if (!isId(chatId)) return "missing";
   if (input.action !== "generate" && !isId(input.sourceId)) return "no-source";
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await saveTurn(userId, chatId, input);
+      return await saveTurn(workspace, chatId, input);
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
-      if (await wasSubmitted(userId, chatId, input.submitId)) return { chatId, jobIds: [] };
-      // Two sends raced for the same seq. The loser's transaction rolled back, so try once more.
-      if (attempt === 2) throw error;
+      if (await wasSubmitted(workspace.workspaceId, chatId, input.submitId)) return { chatId, jobIds: [] };
+      // Sends raced for the same seq. A loser's transaction rolled back, so try again. One always
+      // wins, so a whole team sending at once gets through.
+      if (attempt === SEND_ATTEMPTS) throw error;
     }
   }
 }
 
 /** Picks the variation shown in the preview. Only finished variations of this chat can be picked. */
-export async function selectVariation(userId: string, chatId: string, variationId: string): Promise<boolean> {
+export async function selectVariation(workspaceId: WorkspaceId, chatId: string, variationId: string): Promise<boolean> {
   if (!isId(chatId) || !isId(variationId)) return false;
   return db.transaction(async (tx) => {
-    const asset = await tx.orm.public.Asset.where({ chatId, userId, kind: "variation", generationId: variationId })
+    const asset = await tx.orm.public.Asset.where({ chatId, workspaceId, kind: "variation", generationId: variationId })
       .select("id")
       .first();
     if (!asset) return false;
-    const updated = await tx.orm.public.Chat.where({ id: chatId, userId }).select("id").update({ selectedAssetId: asset.id });
+    const updated = await tx.orm.public.Chat.where({ id: chatId, workspaceId }).select("id").update({ selectedAssetId: asset.id });
     return updated !== null;
   });
 }

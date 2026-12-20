@@ -5,7 +5,7 @@ import { ChatSidebar } from "@/components/studio/chat-sidebar";
 import { ChatsDrawer } from "@/components/studio/chats-drawer";
 import { StudioPanel } from "@/components/studio/studio-panel";
 import { Skeleton } from "@/components/ui/skeleton";
-import { requireUserId } from "@/lib/auth";
+import { requireWorkspace } from "@/lib/auth";
 import { getUsage, listChats } from "@/lib/data/studio";
 
 // Three columns from xl. Between lg and xl the chat list moves to the drawer,
@@ -13,8 +13,8 @@ import { getUsage, listChats } from "@/lib/data/studio";
 // user's data checks the user first and streams in behind its own fallback.
 
 async function StudioHeader() {
-  const userId = await requireUserId();
-  const usage = await getUsage(userId);
+  const { workspaceId } = await requireWorkspace();
+  const usage = await getUsage(workspaceId);
   return (
     <AppHeader
       active="studio"
@@ -26,8 +26,8 @@ async function StudioHeader() {
 }
 
 async function StudioChats() {
-  const userId = await requireUserId();
-  const chats = await listChats(userId);
+  const { workspaceId } = await requireWorkspace();
+  const chats = await listChats(workspaceId);
   return (
     <>
       <StudioPanel aria-label="Chats" className="max-xl:hidden">
