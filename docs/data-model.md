@@ -251,16 +251,27 @@ The credit ledger. It's append-only: every change to `UsagePeriod.used` is one r
 
 ## Deleting
 
-**A chat.** Deleting is refused while any of the chat's jobs are `queued` or `running`. Otherwise one transaction runs:
+The rule: delete what can only be found through something else before deleting that something else. The rows are the only list of a chat's images, and the Clerk account is what lets the person press the button again, so images go first and Clerk goes last (plan 13).
 
-1. Collect the public ids of the chat's assets.
-2. Delete the chat. Its messages, assets and Generation rows cascade, prompts included. Their CreditEntry rows stay, with `generationId` set to null.
+**A chat.** `deleteChat()` in `lib/deletion.ts`. Whoever sent its first prompt or a team admin may do it, and in Personal the owner. It is refused while the chat is **busy**: a job is `queued` or `running`, or failed at its deadline less than 10 minutes ago, because Cloudinary may still deliver that picture.
 
-The ledger keeps every charge and refund, so deleting a chat never hands credits back, and the audit still adds up. Nothing the user wrote is left behind. After the commit, delete the chat's Cloudinary images, using the public ids from step 1. This step is safe to retry.
+1. Collect the public ids of the chat's assets, and of the result of every job.
+2. Delete those images. If this fails the chat is still listed, so the user tries again.
+3. In one transaction, lock the chat row, check again that it isn't busy and has no new job, and delete it. Its messages, assets and Generation rows cascade, prompts included. Their CreditEntry rows stay, with `generationId` set to null.
 
-**An account.** A signed Clerk `user.deleted` webhook starts the cleanup. It deletes the person's Workspace row, which cascades to every table, and then deletes Cloudinary images by the tag `user:<id>`. Chats they made in a team stay with the team, and their prompts show "Former member". Both steps are safe to repeat, so a webhook that arrives twice does no harm. Building it adds a webhook route and `CLERK_WEBHOOK_SIGNING_SECRET` in `.env`.
+The ledger keeps every charge and refund, so deleting a chat never hands credits back, and the audit still adds up. Nothing the user wrote is left behind.
 
-**A team.** Not built. Team admins can't delete a team in Clerk until an `organization.deleted` webhook does the same cleanup with the `team:<id>` tag.
+**An account.** `deletionSteps()` in `lib/account/delete.ts`, started from `/profile`. Every step counts work already done as done, so a failed run is finished by running it again.
+
+1. End the billing. A team left without an admin keeps its plan until the paid period ends.
+2. Delete each team that has no other member: images, then the Workspace row, then the Clerk team.
+3. Delete the person's images, by id and by the tag `user:<id>`.
+4. Delete their Workspace row, which cascades to every table.
+5. Delete the Clerk user.
+
+Chats they made in a team with other members stay with the team, and their prompts show "Former member". A session token outlives its user by up to a minute, so steps 3 and 4 run once more 70 s later.
+
+**Not built.** Deleting a user or a team in Clerk's dashboard leaves our rows and images, because no webhook listens for it. Team admins can't delete a team in Clerk for the same reason.
 
 ## How the invariants map
 
@@ -270,7 +281,7 @@ The ledger keeps every charge and refund, so deleting a chat never hands credits
 | 2 | Credits move only in a transaction | The UsagePeriod conditional update and its CreditEntry insert run in the same transaction as the Generation inserts and the refund. |
 | 3 | Idempotency | `Generation.idempotencyKey` is unique. A repeat raises 23505 and gets back the rows that already exist. The CreditEntry partial unique blocks a second charge or refund for the same job. |
 | 4 | Status moves forward only | The `status` changes with `updateMany` filtered on the expected status. A failure refunds in the same transaction. |
-| 5 | No transaction across a network call | Charge, then start, then complete or fail. Cloudinary deletes run after the commit. |
+| 5 | No transaction across a network call | Charge, then start, then complete or fail. Cloudinary deletes run before the transaction that removes the rows. |
 | 6 | Asset pixels are immutable | Edits insert a new Asset with `parentId` and `rootId`. Only `headline` and `Chat.selectedAssetId` change in place. |
 | 7 | Derive cheap, store expensive | Crops, headlines and formats are signed URLs. Fill and upscale are Assets, limited by the partial unique index on Generation. |
 | 8 | Deterministic public IDs | `Asset.publicId = generations/<Generation.id>`. |

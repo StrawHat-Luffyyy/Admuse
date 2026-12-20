@@ -46,8 +46,8 @@ export function DeleteAccount({ teams, remove }: DeleteAccountProps) {
       try {
         const result = (await checkedRemove("DELETE", teams.alone.map((team) => team.id))) as Result;
         if ("error" in result) return setError(result.error);
-        // The session is already gone in Clerk. This clears it from the browser.
-        await signOut({ redirectUrl: "/sign-in" }).catch(() => window.location.assign("/sign-in"));
+        // The session is already gone in Clerk. This clears it from the browser, and a reload asks to sign in.
+        await signOut({ redirectUrl: "/sign-in" }).catch(() => window.location.reload());
       } catch (caught) {
         if (!isReverificationCancelledError(caught)) setError("That didn't go through. Try again.");
       }

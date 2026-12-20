@@ -13,10 +13,11 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
-import { NavItem } from "@/components/ui/nav-item";
+import { NavButton, NavItem } from "@/components/ui/nav-item";
 import { Panel } from "@/components/ui/panel";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DialogDemo } from "@/app/design-system/_components/dialog-demo";
 import { SheetDemo } from "@/app/design-system/_components/sheet-demo";
 import { EDIT_MODES, MODES } from "@/components/studio/modes";
 import { PreviewDemo, VariationDemo, VersionDemo } from "@/app/design-system/_components/variation-demo";
@@ -37,6 +38,7 @@ const BUTTONS = [
   { variant: "action", label: "Action", icon: Zap },
   { variant: "secondary", label: "Secondary", icon: Download },
   { variant: "ghost", label: "Ghost", icon: undefined },
+  { variant: "danger", label: "Danger", icon: undefined },
 ] as const;
 
 /** Every variant of every component in each state, side by side. */
@@ -116,6 +118,8 @@ export function States() {
             <Labeled label="Default"><NavItem href="#" icon={House} className="w-56">Home</NavItem></Labeled>
             <Labeled label="Hover"><NavItem href="#" icon={House} state="hover" className="w-56">Home</NavItem></Labeled>
             <Labeled label="Focus"><NavItem href="#" icon={House} state="focus" className="w-56">Home</NavItem></Labeled>
+            <Labeled label="Button"><NavButton icon={House} className="w-56">Home</NavButton></Labeled>
+            <Labeled label="Button, disabled"><NavButton icon={House} disabled className="w-56">Home</NavButton></Labeled>
           </div>
         </Panel>
 
@@ -141,6 +145,7 @@ export function States() {
           <div className="grid gap-5">
             <Labeled label="Skeleton"><Skeleton className="h-16 w-72 max-w-full" /></Labeled>
             <Labeled label="Sheet (left drawer, full screen)"><SheetDemo /></Labeled>
+            <Labeled label="Dialog (a question)"><DialogDemo /></Labeled>
           </div>
         </Panel>
       </div>

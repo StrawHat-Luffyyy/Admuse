@@ -64,7 +64,7 @@ function Fact({ icon: Icon, label, note, children }: { icon: LucideIcon; label: 
 
 function AccountRow({ icon: Icon, label, children, action }: { icon: LucideIcon; label: string; children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="grid min-h-14 grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-4 py-2 md:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1.6fr)_auto]">
+    <div className="grid min-h-14 grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-4 py-2 md:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1.6fr)_7rem]">
       <Icon className="size-6" strokeWidth={1.5} aria-hidden />
       <dt className="font-medium">{label}</dt>
       <dd className="min-w-0 break-words max-md:col-start-2 max-md:row-start-2">{children}</dd>
@@ -86,6 +86,7 @@ function Portrait({ picture }: Pick<Profile, "picture">) {
           Creative <br />
           Profile
         </p>
+        {picture && <Logo markOnly className="absolute right-4 bottom-5 brightness-0 invert" />}
       </div>
     </CornerFrame>
   );

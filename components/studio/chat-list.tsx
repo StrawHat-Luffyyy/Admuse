@@ -44,7 +44,7 @@ export function ChatList({ chats, remove, onNavigate }: ChatListProps) {
               className={cn(
                 "flex items-center gap-4 rounded-md p-2 transition-colors duration-150 hover:bg-subtle focus-visible:shadow-glow-teal focus-visible:outline-none",
                 current && "bg-mint hover:bg-mint",
-                chat.canDelete && "pr-12",
+                chat.canDelete && "pr-12 pointer-fine:pr-2 pointer-fine:group-focus-within:pr-12 pointer-fine:group-hover:pr-12",
               )}
             >
               <ImageTile src={chat.thumbnail.src} alt="" sizes="64px" className="size-16 shrink-0" />
