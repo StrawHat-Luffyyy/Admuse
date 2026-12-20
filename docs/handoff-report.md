@@ -6,10 +6,10 @@ Updated 2026-12-20. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/13-profile`, in the worktree `D:\Projects\Admuse\muse-profile`, pushed, with a pull request open against `main`. Pull requests #1 to #16 are merged, and their branches are deleted.
+- **Branch:** `main`, up to date with GitHub. Pull requests #1 to #17 are merged, and their branches are deleted.
 - **Active plan:** none. Plans 01 to 13 are done.
 - **Uncommitted work:** none.
-- **Next step:** the user reviews and merges plan 13's pull request.
+- **Next step:** the user picks the next feature. There is no landing page yet, and production isn't set up.
 - **Waiting on the user:** a random `CRON_SECRET` (16 characters or more) in `.env`, and in Vercel at deploy. Until then the sweep route refuses every call, and `npm run sweep` does the same work by hand.
 - **At deploy:** the timer in `vercel.json` runs daily, because Vercel's free plan allows no more. Change it to every 10 minutes on the paid plan, and look at the first run in Vercel's logs.
 - **Billing:** the user tried it and confirmed it works, on Clerk's dev instance with test payments. Production is not set up.
@@ -73,7 +73,7 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 | 10 Pricing page | Free, Pro and Team on `/pricing`, drawn from `lib/plans.ts` | #13 |
 | 11 Billing | Clerk checkout for Pro and Team, monthly limits, charges and refunds, 720 px and 30 days of chats on Free | #14 |
 | 12 Failure handling | Late jobs settled on a visit and by a daily timer, late pictures deleted, and a credit audit | #16 |
-| 13 Profile and deletion | `/profile`, delete chat and delete account, images first and Clerk last | open |
+| 13 Profile and deletion | `/profile`, delete chat and delete account, images first and Clerk last | #17 |
 
 ## How it works
 
