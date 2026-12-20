@@ -390,3 +390,10 @@ export async function overdueEverywhere(limit: number): Promise<OverdueJob[]> {
   );
   return rows.map((row) => ({ id: row.id, workspaceId: row.workspaceId as WorkspaceId }));
 }
+
+/** The status of each of these that is a job here, in any workspace. Only for the sweep. */
+export async function statusesOf(ids: string[]): Promise<Map<string, VariationStatus>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db.orm.public.Generation.where((g) => g.id.in(ids)).select("id", "status").all();
+  return new Map(rows.map((row) => [row.id, row.status]));
+}

@@ -7,11 +7,14 @@
 
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
-import { cloudinary, credentials, withTimeout } from "@/lib/cloudinary/client";
+import { cloudinary, credentials, isNotFound, withTimeout } from "@/lib/cloudinary/client";
+import { deleteImages } from "@/lib/cloudinary/delete";
 import { resultPublicId } from "@/lib/cloudinary/generate";
 import { claimJob, overdueEverywhere, overdueIn } from "@/lib/data/generations";
 import { createChat } from "@/lib/data/studio";
 import { settleJobs } from "@/lib/jobs/run";
+import { deleteLatePictures, settleEach } from "@/lib/jobs/sweep";
+import { settleWorkspace } from "@/lib/jobs/visit";
 import { openWorkspace, type Workspace, type WorkspaceId } from "@/lib/workspace";
 import { db } from "@/prisma/db";
 
@@ -102,25 +105,63 @@ async function reading() {
   check("the sweep reads every workspace's, each with its owner", owners.get(older) === one.workspaceId && owners.get(other) === two.workspaceId && !owners.has(recent));
 }
 
+/** A visit, the timer and an open chat's poll, all at once. */
+async function oneRefund() {
+  const user = newUser();
+  const id = user.workspaceId;
+  const before = await used(id);
+  const [stuck] = (await stuckJobs(user, 1, 60)) as [string];
+  check("the stuck job is charged", (await used(id)) === before + 1);
+  const triggers = [() => settleWorkspace(id), () => settleEach([{ id: stuck, workspaceId: id }]), () => settleJobs(id, [stuck])];
+  await Promise.all(Array.from({ length: 20 }, (_, n) => triggers[n % triggers.length]!()));
+  const given = await refunds(id);
+  check("20 settles at once from all three triggers refund it once", given.length === 1 && given[0]?.delta === -1 && (await used(id)) === before, { refunds: given.length, used: await used(id) });
+}
+
+const isPublic = (id: string) =>
+  withTimeout(cloudinary.api.resource(resultPublicId(id), { ...credentials(), resource_type: "image", type: "upload" })).then(
+    () => true,
+    (error: unknown) => {
+      if (isNotFound(error)) return false;
+      throw error;
+    },
+  );
+
+async function latePictures() {
+  const user = newUser();
+  const [late, running] = (await stuckJobs(user, 2, 60)) as [string, string];
+  await settleJobs(user.workspaceId, [late]);
+  const stranger = randomUUID();
+  const named = `check-${run}`;
+  await Promise.all([late, running, stranger, named].map(addPicture));
+  const swept = await deleteLatePictures();
+  const left = await Promise.all([late, running, stranger, named].map(isPublic));
+  check("a picture that came after its job failed is deleted", !left[0] && swept.deleted >= 1, swept);
+  check("pictures of a running job, an unknown id and another name stay", left.slice(1).every(Boolean) && swept.unknown >= 2);
+  check("the late picture's job stays failed and refunded", (await job(late)).status === "failed" && (await refunds(user.workspaceId)).length === 1);
+}
+
 async function cleanUp() {
   for (const { workspaceId } of made) {
     await db.execute(db.raw.sql`DELETE FROM "Workspace" WHERE "id" = ${workspaceId}`.affectedCount().build());
   }
-  for (const id of pictures) {
-    for (const type of ["upload", "authenticated"]) {
-      await withTimeout(cloudinary.uploader.destroy(resultPublicId(id), { ...credentials(), type, resource_type: "image", invalidate: true }));
-    }
-  }
+  await Promise.all((["upload", "authenticated"] as const).map((type) => deleteImages(pictures.map(resultPublicId), type)));
   const left = await Promise.all(made.map(({ workspaceId }) => db.orm.public.Generation.where({ workspaceId }).all()));
   check("the script's rows are gone", left.flat().length === 0);
 }
 
+/** Cloudinary's errors are plain objects that carry the request options, so print the message only. */
+function messageOf(error: unknown): string {
+  const { message, error: inner } = (error ?? {}) as { message?: string; error?: { message?: string } };
+  return message ?? inner?.message ?? "unknown error";
+}
+
 async function main() {
   try {
-    // One after another, because one part makes Cloudinary refuse every call.
-    for (const part of [reading, oneJob]) {
-      await part().catch((error: unknown) => check("a part stopped early", false, error instanceof Error ? error.message : "unknown error"));
-    }
+    const stopped = (error: unknown) => check("a part stopped early", false, messageOf(error));
+    await Promise.all([reading, oneRefund, latePictures].map((part) => part().catch(stopped)));
+    // Alone, because it makes Cloudinary refuse every call for a moment.
+    await oneJob().catch(stopped);
   } finally {
     await cleanUp();
     await db.close();
@@ -130,8 +171,6 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  // Cloudinary's errors carry the request options, so print the message only.
-  const message = error instanceof Error ? error.message : (error as { error?: { message?: string } } | null)?.error?.message;
-  console.error(message ?? "The check stopped on an unknown error.");
+  console.error(messageOf(error));
   process.exitCode = 1;
 });
