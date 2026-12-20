@@ -1,28 +1,30 @@
 "use client";
 
-import { Crop, Plus, Zap } from "lucide-react";
+import { Crop, Plus } from "lucide-react";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { useActionState, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { Composer } from "@/components/studio/composer";
+import { FewerOrUpgrade, LimitNotice } from "@/components/studio/limit-notice";
 import { MessageBubble } from "@/components/studio/message-bubble";
 import { EDIT_MODES, MODES, versionName } from "@/components/studio/modes";
 import { PreviewPanel } from "@/components/studio/preview-panel";
 import { StudioPanel } from "@/components/studio/studio-panel";
+import { StudioPill } from "@/components/studio/studio-pill";
 import { useGenerationStatus } from "@/components/studio/use-generation-status";
 import { VariationTile } from "@/components/studio/variation-tile";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ImageTile } from "@/components/ui/image-tile";
-import { Pill } from "@/components/ui/pill";
 import { Sheet } from "@/components/ui/sheet";
 import type { ActionState } from "@/lib/action-state";
 import { cn } from "@/lib/cn";
-import type { AspectRatio, Chat, Message, PillAction } from "@/lib/data/types";
+import type { AspectRatio, Chat, Message, PillAction, StudioLimits } from "@/lib/data/types";
 
 type ChatWorkspaceProps = {
   chat: Chat;
   /** Names by sender id. Only in a team's chat. */
   senders?: Record<string, string>;
+  limits: StudioLimits;
   send: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   retry: (variationId: string) => Promise<ActionState>;
   select: (variationId: string) => Promise<ActionState>;
@@ -39,7 +41,7 @@ function isDesktop() {
 }
 
 /** The conversation and the preview of one chat. */
-export function ChatWorkspace({ chat, senders, send, retry, select, extend, saveHeadline }: ChatWorkspaceProps) {
+export function ChatWorkspace({ chat, senders, limits, send, retry, select, extend, saveHeadline }: ChatWorkspaceProps) {
   const [prompt, setPrompt] = useState("");
   // Names one submit, so sending the same text again after a lost answer can't make it twice.
   const submit = useRef<{ what: string; id: string }>(null);
@@ -67,7 +69,9 @@ export function ChatWorkspace({ chat, senders, send, retry, select, extend, save
     .sort((a, b) => a.version!.number - b.version!.number);
 
   // Sample images aren't in Cloudinary, so nothing can be made from them.
-  const canEdit = selected !== null && !chat.product.sample;
+  const ownAd = selected !== null && !chat.product.sample;
+  const hasRoom = limits.left > 0;
+  const canEdit = ownAd && hasRoom;
   const mode = canEdit ? pickedMode : "generate";
 
   useGenerationStatus(chat);
@@ -144,7 +148,7 @@ export function ChatWorkspace({ chat, senders, send, retry, select, extend, save
   }
 
   // A sample photo isn't in Cloudinary, so its ads can't be made again.
-  const canRetry = !chat.product.sample && !busy;
+  const canRetry = !chat.product.sample && !busy && hasRoom;
 
   const preview = (
     <PreviewPanel
@@ -162,8 +166,8 @@ export function ChatWorkspace({ chat, senders, send, retry, select, extend, save
             }
           : undefined
       }
-      onExtend={canEdit ? () => extend(selected.id) : undefined}
-      onHeadline={canEdit ? (text) => saveHeadline(selected.id, text) : undefined}
+      onExtend={ownAd ? () => extend(selected.id) : undefined}
+      onHeadline={ownAd ? (text) => saveHeadline(selected.id, text) : undefined}
       ratio={ratio}
       onRatioChange={setRatio}
       resizeOpen={resizeOpen}
@@ -174,9 +178,7 @@ export function ChatWorkspace({ chat, senders, send, retry, select, extend, save
   return (
     <>
       <StudioPanel aria-label="Conversation" flushBelowLg>
-        <Pill tone="subtle" icon={Zap} className="self-start [&_svg]:fill-teal [&_svg]:text-teal">
-          AI product ad generator
-        </Pill>
+        <StudioPill />
 
         <ol className="mt-6 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pb-4 lg:pr-2">
           {chat.messages.map((message, i) => {
@@ -219,7 +221,13 @@ export function ChatWorkspace({ chat, senders, send, retry, select, extend, save
           <div ref={endRef} className="scroll-mb-48 lg:scroll-mb-0" />
         </ol>
 
+        {!hasRoom && (
+          <div className="sticky bottom-0 -mx-3 shrink-0 bg-cream p-3 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pb-0">
+            <LimitNotice text={limits.full} canUpgrade={limits.canUpgrade} />
+          </div>
+        )}
         <form
+          hidden={!hasRoom}
           action={sendAction}
           className="sticky bottom-0 -mx-3 grid shrink-0 gap-3 bg-cream px-3 pt-3 pb-3 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pb-0"
         >
@@ -271,6 +279,7 @@ export function ChatWorkspace({ chat, senders, send, retry, select, extend, save
               New chat
             </Link>
           </div>
+          {sendState.limit && !sending && <FewerOrUpgrade {...sendState.limit} />}
           {busy && <span className="sr-only" role="status">Saving…</span>}
         </form>
       </StudioPanel>

@@ -17,7 +17,7 @@ export function CreditsPill({ credits, className }: CreditsPillProps) {
     >
       <Zap className="size-5 fill-teal text-teal" aria-hidden />
       {credits}
-      <span className="max-sm:sr-only">credits</span>
+      <span className="max-sm:sr-only">{credits === 1 ? "credit" : "credits"}</span>
     </span>
   );
 }

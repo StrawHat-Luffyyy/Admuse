@@ -1,7 +1,23 @@
-import { Plus, SearchX } from "lucide-react";
+import { History, type LucideIcon, Plus, SearchX } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { StudioPanel } from "@/components/studio/studio-panel";
 import { buttonVariants } from "@/components/ui/button";
+
+function NoChat({ icon: Icon, title, text, action }: { icon: LucideIcon; title: string; text: string; action: ReactNode }) {
+  return (
+    <StudioPanel aria-label={title} className="lg:col-span-2">
+      <div className="m-auto flex max-w-sm flex-col items-center gap-4 py-16 text-center">
+        <span className="grid size-14 place-items-center rounded-sm bg-mint">
+          <Icon className="size-7" aria-hidden />
+        </span>
+        <h1 className="font-display text-h2">{title}</h1>
+        <p className="text-body-sm text-muted">{text}</p>
+        {action}
+      </div>
+    </StudioPanel>
+  );
+}
 
 /**
  * What a chat that isn't in the open workspace shows. The page renders this instead
@@ -10,18 +26,32 @@ import { buttonVariants } from "@/components/ui/button";
  */
 export function ChatNotFound() {
   return (
-    <StudioPanel aria-label="Chat not found" className="lg:col-span-2">
-      <div className="m-auto flex max-w-sm flex-col items-center gap-4 py-16 text-center">
-        <span className="grid size-14 place-items-center rounded-sm bg-mint">
-          <SearchX className="size-7" aria-hidden />
-        </span>
-        <h1 className="font-display text-h2">This chat doesn&apos;t exist</h1>
-        <p className="text-body-sm text-muted">It may belong to another team, so try switching in the account menu. Or it was deleted, or the link is wrong.</p>
+    <NoChat
+      icon={SearchX}
+      title="This chat doesn't exist"
+      text="It may belong to another team, so try switching in the account menu. Or it was deleted, or the link is wrong."
+      action={
         <Link href="/studio" className={buttonVariants({ variant: "action" })}>
           <Plus aria-hidden />
           New chat
         </Link>
-      </div>
-    </StudioPanel>
+      }
+    />
+  );
+}
+
+/** A chat of the caller's that is older than their plan shows. */
+export function ChatTooOld({ days }: { days: number }) {
+  return (
+    <NoChat
+      icon={History}
+      title="This chat is hidden"
+      text={`This plan shows chats from the last ${days} days. Nothing was deleted, so a plan with full history brings it back.`}
+      action={
+        <Link href="/pricing" className={buttonVariants({ variant: "action" })}>
+          See plans
+        </Link>
+      }
+    />
   );
 }

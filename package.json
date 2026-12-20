@@ -14,7 +14,9 @@
     "check:render": "tsx --conditions=react-server scripts/check-render.ts",
     "setup:cloudinary": "tsx --conditions=react-server scripts/setup-cloudinary.ts",
     "check:provider": "tsx --conditions=react-server scripts/check-provider.ts",
-    "check:jobs": "tsx --conditions=react-server scripts/check-jobs.ts"
+    "check:jobs": "tsx --conditions=react-server scripts/check-jobs.ts",
+    "check:credits": "tsx --conditions=react-server scripts/check-credits.ts",
+    "check:billing": "tsx scripts/check-billing.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "7.15.0",

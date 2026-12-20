@@ -6,14 +6,15 @@ Updated 2026-12-20. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/10-pricing`, cut from `origin/main`. It adds the pricing page and is not pushed yet. Pull requests #1 to #12 are merged.
-- **Active plan:** none. Plans 01 to 10 are done.
+- **Branch:** `feat/11-billing`, cut from `feat/10-pricing`. Both are pushed, as pull requests #13 (pricing, into `main`) and #14 (billing, into `feat/10-pricing`). Pull requests #1 to #12 are merged.
+- **Active plan:** none. Plans 01 to 11 are done.
 - **Uncommitted work:** none.
-- **Next step:** open and merge a pull request for that branch.
-- **Then, suggested:** plan 11, billing and limits. It closes the spending risk, its tables already exist, and its numbers are in `lib/plans.ts`. The user has not chosen the next plan.
-- **Open decisions for billing:** 2 variations per prompt on Free and 4 on Pro and Team are agreed, but the app makes 2 for everyone. Ads, edits and fills made so far were never charged. Each team has its own allowance, so decide what a team without the Team plan gets, or one person can make many teams. Decide too how Team's limit of 5 people is enforced.
+- **Next step:** merge #13, then point #14 at `main` if GitHub has not, and merge it.
+- **Then, suggested:** failure handling (`npm run sweep` and `npm run audit:credits`), because a job that crashes in a chat nobody reopens keeps its charge. The user has not chosen the next plan.
+- **Before launch:** check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys.
+- **Test accounts:** both test subscriptions were ended, so Ada is on Free and "Sole Studio" is unpaid. Buy again with "Pay with test card" in the checkout window.
 - **Failed approaches:** for headlines, built-in Montserrat for Cyrillic, Noto Sans SC, and a raw `@` in a font name. See plan 09's Result.
-- **Checks not yet run:** see "Not tested" in plans 08, 09 and 10.
+- **Checks not yet run:** see "Not tested" in plans 08 to 11.
 - **If the account menu shows a huge picture and icons:** the dev server is serving an old `globals.css` without Clerk's styles (see "Stale dev CSS" in `AGENTS.md`). Production builds were never affected.
 - **Budget:** 4 Cloudinary image credits are left this month, too few for an Edit (8) or a prompt (14). Fills, Background and Remove use plan credits instead.
 
@@ -21,11 +22,11 @@ Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
 AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
 
-**Working today:** sign in, upload a product photo, send a prompt, get two real ads from Cloudinary, retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`. Plans 01 to 09 are merged. In a team, people share chats, and each prompt shows who sent it.
+**Working today:** sign in, upload a product photo, send a prompt, get two real ads from Cloudinary, retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Plans 01 to 09 are merged. In a team, people share chats, and each prompt shows who sent it.
 
-**Not built yet:** billing and limits, upscaling, the profile page, and a landing page.
+**Not built yet:** upscaling, cleanup of stuck jobs, the profile page, and a landing page.
 
-**Biggest risk:** generation costs real money and nothing limits it yet. Keep sign-ups closed until billing exists.
+**Biggest risk:** Clerk Billing may not support the country the user sells from. See "Before launch" above.
 
 ## Where things are
 
@@ -38,7 +39,7 @@ If you can open the repository, these hold the detail:
 1. `AGENTS.md`: the rules, design invariants, known gotchas and workflow. It is the source of truth.
 2. `CLAUDE.md`: the current state and test accounts.
 3. `docs/data-model.md`: the agreed database design. Read it before touching data.
-4. `prompts/01` to `prompts/10`: one plan per feature. For a finished one, read from `## Result`.
+4. `prompts/01` to `prompts/11`: one plan per feature. For a finished one, read from `## Result`.
 
 ## Stack
 
@@ -67,11 +68,12 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 | 07 Edits | Edit, Background and Remove on the selected ad, with linked versions | #9 |
 | 08 Teams | Clerk organizations: create, invite, accept and switch from the account menu, shared chats, and sender names on prompts | #10 |
 | 09 Headline and sizes | A headline drawn on the ad, a smart 4:5 crop, one stored 16:9 fill per ad, and named downloads | #11 |
-| 10 Pricing page | Free, Pro and Team on `/pricing`, drawn from `lib/plans.ts`. The paid buttons say "Coming soon" | Not opened yet |
+| 10 Pricing page | Free, Pro and Team on `/pricing`, drawn from `lib/plans.ts` | #13 |
+| 11 Billing | Clerk checkout for Pro and Team, monthly limits, charges and refunds, 720 px and 30 days of chats on Free | #14 |
 
 ## How it works
 
-**Access.** `proxy.ts` sends signed-out visitors to `/sign-in`, except on `/sign-in`, `/sign-up` and `/pricing`. The real check is `requireWorkspace()`, which runs in every studio page, action and route. `/pricing` uses `getWorkspace()`, which returns null for visitors. It returns the open workspace, a person or a team, and every data function filters by that `workspaceId`. A chat from another workspace looks the same as a missing one.
+**Access.** `proxy.ts` sends signed-out visitors to `/sign-in`, except on `/sign-in`, `/sign-up` and `/pricing`. The real check is `requireWorkspace()`, which runs in every studio page, action and route. `/pricing` uses `getWorkspace()`, which returns null for visitors. Both return the open workspace, a person or a team, and every data function filters by that `workspaceId`. A chat from another workspace looks the same as a missing one.
 
 **Data.** The tables are Workspace, Chat, Message, Asset, Generation, UsagePeriod and CreditEntry. Components never touch the database: they get typed props, and queries live in `lib/data/`.
 
@@ -79,11 +81,13 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 
 **Generation.**
 
-1. One transaction saves both messages and two `queued` Generation rows.
+1. One transaction saves both messages and the `queued` Generation rows (2 on Free, 4 on Pro and Team), and charges them if the month has room.
 2. After the response is sent, `lib/jobs/run.ts` claims each job and starts it in Cloudinary once. It never sends a start twice, because that could pay twice.
 3. It checks every 2 seconds. A finished image is made private and saved as an Asset at `generations/<generationId>`.
 4. The open chat polls a status route every 2 seconds and refreshes when something changes.
 5. If the server dies, the status route settles the job after its 120-second deadline, the next time that chat is open.
+
+**Plans.** Clerk puts the plan in the session token, and `lib/entitlements.ts` turns it into numbers from `lib/plans.ts`. An unpaid team gets 0. Charges are one conditional update of `UsagePeriod.used` plus a `CreditEntry` per job, and a failed job is refunded in the transaction that fails it.
 
 **Edits.** Pressing Edit, Background or Remove changes what the prompt field does, and nothing is made until the user sends. Each edit is one job in the same queue and makes one image. `lib/actions/` maps each pill to its cost and what Cloudinary is sent.
 
@@ -99,28 +103,26 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 
 **Sizes and headlines.** 1:1 and 4:5 are signed URLs, cut on delivery. 16:9 is made by AI once, after the user presses Extend, and stored as a `fill` Asset under its ad. The headline is text on the ad's Asset, drawn over any size by the URL, so changing it is free. `lib/cloudinary/render.ts` builds these URLs.
 
-**Model.** The default is `gpt-image-2.6-flare-edit`. `IMAGE_MODEL` can switch to another model listed in `lib/cloudinary/image-models.ts`; the others have not been tested. The default was measured at 18 to 19 seconds and 7 image credits per ad, so 14 per prompt.
+**Model.** The default is `gpt-image-2.6-flare-edit`. `IMAGE_MODEL` can switch to another model listed in `lib/cloudinary/image-models.ts`; the others have not been tested. The default was measured at 18 to 19 seconds and 7 image credits per ad, so 14 per prompt on Free and 28 on Pro and Team.
 
 ## Not finished
 
 | Item | Current behavior |
 |---|---|
-| Billing and limits | Nothing is charged. The limit is fixed at 200 for everyone, and new ads and edits do not move the credits counter. The agreed numbers are in `lib/plans.ts`, but `lib/entitlements.ts` does not exist |
 | Upscale | Not built |
-| Buying a plan | `/pricing` shows Pro and Team, but their buttons are disabled. HD downloads and 4 variations are listed there and not built |
 | Profile page | Design only |
 | Home page `/` | Redirects to `/studio`. There is no landing page |
 | Deleting or renaming chats, deleting accounts | Designed in `docs/data-model.md`, not built |
 | Scheduled cleanup (`npm run sweep`) | Not built. A stuck job waits until its chat is opened |
-| Credit audit (`npm run audit:credits`, `check:credits`) | Not built |
+| Credit audit (`npm run audit:credits`) | Not built. `check:credits` proves the charging rules on made-up users |
 
 The profile design is in `prompt-assets/`.
 
 ## Risks
 
-- **Uncapped spending.** Any signed-in user with their own photo can generate and edit without limit.
-- **Little Cloudinary quota left.** 46 of 50 free monthly image credits are used. The remaining 4 cover neither an Edit (8) nor a new prompt (14). Background and Remove use the plan quota instead, which is almost unused (under 1 of 25 credits).
-- **Uncharged jobs already exist.** The agreed audit expects a charge for every Generation that did not fail. Ads and edits made since plan 06 have none, so the billing plan must decide how to treat them.
+- **A crashed job can keep its charge.** It is refunded when its chat is next opened, because there is no scheduled cleanup yet.
+- **Little Cloudinary quota left.** 46 of 50 free monthly image credits are used. The remaining 4 cover neither an Edit (8) nor a new prompt (14 on Free, 28 on Pro and Team). Background and Remove use the plan quota instead, which is almost unused (under 1 of 25 credits).
+- **Uncharged jobs already exist.** The agreed audit expects a charge for every Generation that did not fail. Ads and edits made before plan 11 have none, and they get no refund. The audit must skip them.
 - **Remove can't tell when it finds nothing.** Cloudinary returns the same picture and reports success, so the user gets an identical version. Detecting it needs an image library.
 - **Background can keep small props.** One coffee bean stayed in a test.
 - **Signed image links do not expire.** Anyone given one can open that image until it is deleted.
@@ -130,7 +132,7 @@ The profile design is in `prompt-assets/`.
 
 ## Checks
 
-Run on 2026-12-19 during plan 07, all passing: `lint`, `typecheck`, `build`, `check:db` (26 checks), `check:jobs` (39), `check:uploads` (21), and `prisma migration status` (up to date). None were run again for this report.
+Run on 2026-12-20 during plan 11, all passing: `lint`, `typecheck`, `build`, `check:billing`, `check:credits` (36 checks), `check:db` (28), `check:uploads` (23), `check:render` and `check:jobs` (64).
 
 `check:provider -- --yes` makes one paid image. Add `--action=background` or `--action=remove` to test an effect. Both effects passed in plan 07. The Generate version last passed in plan 06, and the script has changed since.
 

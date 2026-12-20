@@ -1,6 +1,9 @@
 // The job queue: the Generation table. Every status change names the status it
 // expects, so when two processes try the same change only one succeeds. Every
 // function takes the open workspaceId and only touches that workspace's rows.
+//
+// Every job is charged in the transaction that saves it and refunded in the one
+// that fails it. Nothing else changes UsagePeriod.used.
 
 import { randomUUID } from "node:crypto";
 import { ACTIONS, FILL_COST, isPillAction, type JobAction, type PillAction } from "@/lib/actions";
@@ -21,6 +24,22 @@ export function isUniqueViolation(error: unknown): boolean {
   return (error as { sqlState?: string } | null)?.sqlState === "23505";
 }
 
+/** The month has no room for this. Thrown inside the transaction, so nothing of it is saved. */
+export class OverLimit extends Error {}
+
+/** Why a job wasn't queued: the plan allows this many more this month, fewer than it needs. */
+export type TooMany = { left: number };
+
+export async function usedThisMonth(workspaceId: WorkspaceId): Promise<number> {
+  const periodStart = `${new Date().toISOString().slice(0, 7)}-01`;
+  const period = await db.orm.public.UsagePeriod.where({ workspaceId, periodStart }).select("used").first();
+  return period?.used ?? 0;
+}
+
+export async function tooMany(workspaceId: WorkspaceId, limit: number): Promise<TooMany> {
+  return { left: Math.max(0, limit - (await usedThisMonth(workspaceId))) };
+}
+
 type NewJob = {
   workspaceId: WorkspaceId;
   chatId: string;
@@ -34,14 +53,17 @@ type NewJob = {
   key: string;
 };
 
-/** Times and the month come from the database's clock. The cost is recorded but not charged until billing. */
+function costOf(action: JobAction): number {
+  return action === "fill" ? FILL_COST : ACTIONS[action].cost;
+}
+
+/** Times and the month come from the database's clock. Only queue() calls this, because a job must be charged. */
 async function insertJob(tx: Tx, job: NewJob): Promise<string> {
   const id = randomUUID();
-  const cost = job.action === "fill" ? FILL_COST : ACTIONS[job.action].cost;
   await tx.execute(
     tx.raw.sql`INSERT INTO "Generation"
       ("id", "workspaceId", "chatId", "messageId", "slot", "action", "sourceAssetId", "prompt", "cost", "periodStart", "status", "idempotencyKey", "deadlineAt")
-      VALUES (${id}::uuid, ${job.workspaceId}, ${job.chatId}::uuid, NULLIF(${job.messageId ?? ""}, '')::uuid, ${job.slot}::int, ${job.action}, ${job.sourceAssetId}::uuid, NULLIF(${job.prompt ?? ""}, ''), ${cost}::int,
+      VALUES (${id}::uuid, ${job.workspaceId}, ${job.chatId}::uuid, NULLIF(${job.messageId ?? ""}, '')::uuid, ${job.slot}::int, ${job.action}, ${job.sourceAssetId}::uuid, NULLIF(${job.prompt ?? ""}, ''), ${costOf(job.action)}::int,
         date_trunc('month', now() AT TIME ZONE 'UTC')::date, 'queued', ${job.key}, now() + ${DEADLINE_SECONDS}::int * interval '1 second')`
       .affectedCount()
       .build(),
@@ -49,32 +71,73 @@ async function insertJob(tx: Tx, job: NewJob): Promise<string> {
   return id;
 }
 
+/**
+ * Saves jobs of one workspace and charges them, all or none. The jobs go in first:
+ * a repeat breaks their unique key before it can be charged. The update adds only
+ * while the month has room, and locks the month's row, so two requests can't both
+ * take the last generation.
+ */
+async function queue(tx: Tx, workspaceId: WorkspaceId, jobs: Omit<NewJob, "workspaceId">[], limit: number): Promise<string[]> {
+  const ids: string[] = [];
+  for (const job of jobs) ids.push(await insertJob(tx, { ...job, workspaceId }));
+  const [first] = ids;
+  if (!first) throw new Error("There is nothing to queue.");
+  const cost = jobs.reduce((sum, job) => sum + costOf(job.action), 0);
+
+  await tx.execute(
+    tx.raw.sql`INSERT INTO "UsagePeriod" ("workspaceId", "periodStart", "used")
+      SELECT "workspaceId", "periodStart", 0 FROM "Generation" WHERE "id" = ${first}::uuid
+      ON CONFLICT ("workspaceId", "periodStart") DO NOTHING`
+      .affectedCount()
+      .build(),
+  );
+  const { affectedRows } = await tx.execute(
+    tx.raw.sql`UPDATE "UsagePeriod" SET "used" = "used" + ${cost}::int
+      WHERE "workspaceId" = ${workspaceId} AND "periodStart" = (SELECT "periodStart" FROM "Generation" WHERE "id" = ${first}::uuid)
+        AND "used" + ${cost}::int <= ${limit}::int`
+      .affectedCount()
+      .build(),
+  );
+  if (affectedRows !== 1) throw new OverLimit();
+  for (const id of ids) {
+    await tx.execute(
+      tx.raw.sql`INSERT INTO "CreditEntry" ("workspaceId", "periodStart", "delta", "kind", "generationId")
+        SELECT "workspaceId", "periodStart", "cost", 'charge', "id" FROM "Generation" WHERE "id" = ${id}::uuid`
+        .affectedCount()
+        .build(),
+    );
+  }
+  return ids;
+}
+
 function submitKey(submitId: string, slot: number): string {
   return `${submitId}:${slot}`;
 }
 
-/** Saves one queued job per image the action makes. A repeat of the same submit breaks the unique key. */
+/** What one prompt may spend. Both come from the plan, never straight from the browser. */
+export type Spend = {
+  /** Ads to make. Edits always make 1. */
+  images: number;
+  /** The workspace's generations per month. */
+  limit: number;
+};
+
+/** Saves and charges one queued job per image. Throws OverLimit, or the unique violation of a repeated submit. */
 export async function queueJobs(
   tx: Tx,
-  input: { workspaceId: WorkspaceId; chatId: string; messageId: string; action: PillAction; sourceAssetId: string; text: string; submitId: string },
+  input: { workspaceId: WorkspaceId; chatId: string; messageId: string; action: PillAction; sourceAssetId: string; text: string; submitId: string } & Spend,
 ): Promise<string[]> {
-  const { images, prompt } = ACTIONS[input.action];
-  const ids: string[] = [];
-  for (let slot = 0; slot < images; slot += 1) {
-    ids.push(
-      await insertJob(tx, {
-        workspaceId: input.workspaceId,
-        chatId: input.chatId,
-        messageId: input.messageId,
-        slot,
-        action: input.action,
-        sourceAssetId: input.sourceAssetId,
-        prompt: prompt(input.text, slot),
-        key: submitKey(input.submitId, slot),
-      }),
-    );
-  }
-  return ids;
+  const { chatId, messageId, action, sourceAssetId } = input;
+  const jobs = Array.from({ length: input.images }, (_, slot) => ({
+    chatId,
+    messageId,
+    slot,
+    action,
+    sourceAssetId,
+    prompt: ACTIONS[action].prompt(input.text, slot),
+    key: submitKey(input.submitId, slot),
+  }));
+  return queue(tx, input.workspaceId, jobs, input.limit);
 }
 
 /** Whether this submit was already saved to this chat. */
@@ -173,22 +236,46 @@ export async function completeJob(workspaceId: WorkspaceId, id: string, image: R
   });
 }
 
-/** queued or running → failed, with a reason the user can read. */
+/**
+ * queued or running → failed, with a reason the user can read, and its cost given
+ * back to the month that paid. Only the call that changes the status refunds. A job
+ * from before billing has no charge, so it gets nothing back.
+ */
 export async function failJob(workspaceId: WorkspaceId, id: string, reason: string): Promise<boolean> {
-  const { affectedRows } = await db.execute(
-    db.raw.sql`UPDATE "Generation" SET "status" = 'failed', "error" = ${reason}, "finishedAt" = now()
-      WHERE "id" = ${id}::uuid AND "workspaceId" = ${workspaceId} AND "status" IN ('queued', 'running')`
-      .affectedCount()
-      .build(),
-  );
-  return affectedRows === 1;
+  return db.transaction(async (tx) => {
+    const failed = await tx.execute(
+      tx.raw.sql`UPDATE "Generation" SET "status" = 'failed', "error" = ${reason}, "finishedAt" = now()
+        WHERE "id" = ${id}::uuid AND "workspaceId" = ${workspaceId} AND "status" IN ('queued', 'running')`
+        .affectedCount()
+        .build(),
+    );
+    if (failed.affectedRows !== 1) return false;
+    const refunded = await tx.execute(
+      tx.raw.sql`INSERT INTO "CreditEntry" ("workspaceId", "periodStart", "delta", "kind", "generationId", "reason")
+        SELECT "workspaceId", "periodStart", -"delta", 'refund', "generationId", ${reason.slice(0, 200)}
+        FROM "CreditEntry" WHERE "generationId" = ${id}::uuid AND "workspaceId" = ${workspaceId} AND "kind" = 'charge'`
+        .affectedCount()
+        .build(),
+    );
+    if (refunded.affectedRows === 1) {
+      await tx.execute(
+        tx.raw.sql`UPDATE "UsagePeriod" SET "used" = "used" - job."cost"
+          FROM "Generation" AS job
+          WHERE job."id" = ${id}::uuid AND "UsagePeriod"."workspaceId" = job."workspaceId" AND "UsagePeriod"."periodStart" = job."periodStart"`
+          .affectedCount()
+          .build(),
+      );
+    }
+    return true;
+  });
 }
 
 /**
- * Queues a failed ad again, in the same place in its reply. The key comes from
- * the failed job, so each failure can be retried once: "already" is a repeat.
+ * Queues a failed ad again, in the same place in its reply, and charges it: the
+ * failure was refunded. The key comes from the failed job, so each failure can be
+ * retried once: "already" is a repeat.
  */
-export async function retryJob(workspaceId: WorkspaceId, chatId: string, failedId: string): Promise<{ queued: string } | "already" | "missing"> {
+export async function retryJob(workspaceId: WorkspaceId, chatId: string, failedId: string, limit: number): Promise<{ queued: string } | TooMany | "already" | "missing"> {
   const failed = await db.orm.public.Generation.where({ id: failedId, chatId, workspaceId, status: "failed" })
     .select("messageId", "slot", "action", "sourceAssetId", "prompt")
     .first();
@@ -199,13 +286,13 @@ export async function retryJob(workspaceId: WorkspaceId, chatId: string, failedI
 
   const { messageId, slot, action, sourceAssetId, prompt } = failed;
   try {
-    return {
-      queued: await db.transaction((tx) =>
-        insertJob(tx, { workspaceId, chatId, messageId, slot, action, sourceAssetId, prompt, key: `retry:${failedId}` }),
-      ),
-    };
+    const [queued] = await db.transaction((tx) =>
+      queue(tx, workspaceId, [{ chatId, messageId, slot, action, sourceAssetId, prompt, key: `retry:${failedId}` }], limit),
+    );
+    return { queued: queued! };
   } catch (error) {
     if (isUniqueViolation(error)) return "already";
+    if (error instanceof OverLimit) return tooMany(workspaceId, limit);
     throw error;
   }
 }
@@ -215,7 +302,7 @@ export async function retryJob(workspaceId: WorkspaceId, chatId: string, failedI
  * it runs or after it finished is "already". Only a failure can be tried again,
  * once each. "missing": no such ad of the caller's that Cloudinary holds.
  */
-export async function queueFill(workspaceId: WorkspaceId, chatId: string, variationId: string): Promise<{ queued: string } | "already" | "missing"> {
+export async function queueFill(workspaceId: WorkspaceId, chatId: string, variationId: string, limit: number): Promise<{ queued: string } | TooMany | "already" | "missing"> {
   try {
     return await db.transaction(async (tx) => {
       const ad = await tx.orm.public.Asset.where({ chatId, workspaceId, kind: "variation", generationId: variationId }).select("id", "publicId").first();
@@ -226,10 +313,12 @@ export async function queueFill(workspaceId: WorkspaceId, chatId: string, variat
         .first();
       if (last && last.status !== "failed") return "already";
       const key = last ? `retry:${last.id}` : `fill:${ad.id}`;
-      return { queued: await insertJob(tx, { workspaceId, chatId, messageId: null, slot: 0, action: "fill", sourceAssetId: ad.id, prompt: null, key }) };
+      const [queued] = await queue(tx, workspaceId, [{ chatId, messageId: null, slot: 0, action: "fill", sourceAssetId: ad.id, prompt: null, key }], limit);
+      return { queued: queued! };
     });
   } catch (error) {
     if (isUniqueViolation(error)) return "already";
+    if (error instanceof OverLimit) return tooMany(workspaceId, limit);
     throw error;
   }
 }

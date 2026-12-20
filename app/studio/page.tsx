@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Barcode } from "@/components/ui/barcode";
 import { Crop, Download, Pencil, Type } from "lucide-react";
 import { requireWorkspace } from "@/lib/auth";
-import { getUsage } from "@/lib/data/studio";
+import { studioLimits } from "@/lib/limits";
 
 export const metadata: Metadata = { title: "Studio · AdMuse" };
 
@@ -18,12 +18,11 @@ export const metadata: Metadata = { title: "Studio · AdMuse" };
 export const maxDuration = 150;
 
 async function EmptyStudio() {
-  const { workspaceId } = await requireWorkspace();
-  const { variations } = await getUsage(workspaceId);
+  const limits = await studioLimits(await requireWorkspace());
   return (
     <>
       <StudioPanel aria-label="New chat" flushBelowLg>
-        <NewChatForm create={createChatAction} signUpload={signUploadAction} variations={variations} />
+        <NewChatForm create={createChatAction} signUpload={signUploadAction} limits={limits} />
       </StudioPanel>
       <StudioPanel aria-label="Preview" className="max-lg:hidden">
         <div className="flex min-h-0 flex-1 flex-col gap-5">

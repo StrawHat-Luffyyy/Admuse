@@ -55,10 +55,19 @@ function headlineLayer(text: string, frame: Frame): string {
   ].join("/");
 }
 
-/** The same picture twice: to look at, and as a JPG that saves under the given name. */
-export function renderAd(source: Source, ratio: AspectRatio, headline: string | null, fileName: string): { src: string; download: string } & Frame {
+/** The same shape with its longest side at most this long. */
+function shrinkTo({ width, height }: Frame, longest: number): Frame {
+  const scale = Math.min(1, longest / Math.max(width, height));
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
+
+/**
+ * The same picture twice: to look at, and as a JPG that saves under the given name.
+ * Both stop at `longest`, because a bigger picture on screen could just be saved from there.
+ */
+export function renderAd(source: Source, ratio: AspectRatio, headline: string | null, fileName: string, longest = Infinity): { src: string; download: string } & Frame {
   if (!/^[a-z0-9-]+$/.test(fileName)) throw new Error("A download's name may only have a-z, 0-9 and hyphens.");
-  const frame = frameOf(source, ratio);
+  const frame = shrinkTo(frameOf(source, ratio), longest);
   const picture = [`c_fill,g_auto,h_${frame.height},w_${frame.width}`, ...(headline ? [headlineLayer(headline, frame)] : [])].join("/");
   return {
     ...frame,

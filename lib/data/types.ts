@@ -86,6 +86,21 @@ export type Usage = {
   /** Generations used this calendar month (UTC). */
   used: number;
   limit: number;
+  /** Never below 0, even when a smaller plan took over. */
+  left: number;
+};
+
+/** What the open workspace's plan still allows. Only for showing: the server checks again on every send. */
+export type StudioLimits = {
+  /** Generations left this month. 0 hides the prompt field. */
+  left: number;
   /** Ads made for each prompt. */
   variations: number;
+  /** What to say when none are left. */
+  full: string;
+  /** Whether a bigger plan helps, and the reader may buy it. */
+  canUpgrade: boolean;
 };
+
+/** The chats a plan shows, newest first, and how many older ones it hides. */
+export type ChatHistory = { chats: ChatSummary[]; hidden: number };

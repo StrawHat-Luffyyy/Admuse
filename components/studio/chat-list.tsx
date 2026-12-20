@@ -18,7 +18,7 @@ export function ChatList({ chats, onNavigate }: ChatListProps) {
   const { chatId } = useParams<{ chatId?: string }>();
 
   if (chats.length === 0) {
-    return <p className="px-2 py-4 text-body-sm text-muted">No chats yet. Start one with New chat.</p>;
+    return <p className="px-2 py-4 text-body-sm text-muted">No recent chats. Start one with New chat.</p>;
   }
 
   return (
