@@ -34,7 +34,10 @@ export function Sheet({ open, onClose, title, side = "left", children, className
     <dialog
       ref={ref}
       aria-label={title}
-      onClose={onClose}
+      onClose={(event) => {
+        // React also sends it the close of a dialog opened inside this one.
+        if (event.target === event.currentTarget) onClose();
+      }}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
