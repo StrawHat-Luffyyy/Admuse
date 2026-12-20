@@ -6,13 +6,14 @@ Updated 2026-12-20. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** start from `main`. Pull requests #1 to #14 are merged, the last two being pricing (#13) and billing (#14).
-- **Active plan:** none. Plans 01 to 11 are done.
+- **Branch:** `feat/12-failure-handling`, cut from `main`. It holds only the plan and is not pushed. Pull requests #1 to #15 are merged, and their branches are deleted.
+- **Active plan:** [plan 12, failure handling](../prompts/12-failure-handling.md), approved on 2026-12-20. Plans 01 to 11 are done.
 - **Uncommitted work:** none.
-- **Next step:** ask the user which plan comes next.
-- **Suggested:** failure handling (`npm run sweep` and `npm run audit:credits`), because a job that crashes in a chat nobody reopens keeps its charge. The user has not chosen it.
+- **Next step:** "build plan 12", from step 1. No app code is written yet.
+- **Waiting on the user:** a random `CRON_SECRET` (16 characters or more) in `.env`. The checks set their own, so the build can start without it.
+- **Keep for the test:** Ada's 5 stuck October jobs are plan 12's real case. They settle for good the first time the new code opens her Personal studio, so run the audit before that.
 - **Billing:** the user tried it and confirmed it works, on Clerk's dev instance with test payments. Production is not set up.
-- **Before launch:** check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys.
+- **Before launch:** check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys. Vercel's free plan is for non-commercial use, so selling plans needs its paid plan.
 - **Test accounts:** both test subscriptions were ended, so Ada is on Free and "Sole Studio" is unpaid. Buy again with "Pay with test card" in the checkout window.
 - **Failed approaches:** for headlines, built-in Montserrat for Cyrillic, Noto Sans SC, and a raw `@` in a font name. See plan 09's Result.
 - **Checks not yet run:** see "Not tested" in plans 08 to 11.
@@ -33,7 +34,7 @@ AdMuse is an AI product ad studio. A signed-in user uploads a product photo, des
 
 - Repository: https://github.com/StrawHat-Luffyyy/Admuse
 - Local folder: `D:\Projects\Admuse\muse`. The parent `D:\Projects\Admuse` is not a git repository.
-- Pull requests #1 to #14 are merged.
+- Pull requests #1 to #15 are merged.
 
 If you can open the repository, these hold the detail:
 

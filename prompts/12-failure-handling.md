@@ -1,6 +1,6 @@
 # 12 · Failure handling
 
-Status: review
+Status: approved
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
