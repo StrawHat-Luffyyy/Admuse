@@ -10,10 +10,10 @@ Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 - **Active plan:** none. Plans 01 to 13 are done.
 - **Uncommitted work:** none.
 - **Next step:** the user reviews and merges plan 13's pull request.
-- **Waiting on the user:** turn off "Allow users to delete their accounts" in the Clerk dashboard (the Muse app's user settings), because Clerk's own button skips our cleanup; `npm run check:delete` fails on that one check until then. A random `CRON_SECRET` (16 characters or more) in `.env`, and in Vercel at deploy. Until then the sweep route refuses every call, and `npm run sweep` does the same work by hand.
+- **Waiting on the user:** a random `CRON_SECRET` (16 characters or more) in `.env`, and in Vercel at deploy. Until then the sweep route refuses every call, and `npm run sweep` does the same work by hand.
 - **At deploy:** the timer in `vercel.json` runs daily, because Vercel's free plan allows no more. Change it to every 10 minutes on the paid plan, and look at the first run in Vercel's logs.
 - **Billing:** the user tried it and confirmed it works, on Clerk's dev instance with test payments. Production is not set up.
-- **Before launch:** check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys. Vercel's free plan is for non-commercial use, so selling plans needs its paid plan.
+- **Before launch:** turn off the option that lets users delete their own accounts in Clerk's production instance, because Clerk's own button skips our cleanup. It is off in development, and `npm run check:delete` checks it. Also check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys. Vercel's free plan is for non-commercial use, so selling plans needs its paid plan.
 - **Test accounts:** both test subscriptions were ended, so Ada is on Free and "Sole Studio" is unpaid. Buy again with "Pay with test card" in the checkout window.
 - **Failed approaches:** for headlines, built-in Montserrat for Cyrillic, Noto Sans SC, and a raw `@` in a font name. See plan 09's Result.
 - **Checks not yet run:** see "Not tested" in plans 08 to 13.
@@ -134,7 +134,7 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 
 ## Checks
 
-Run on 2026-12-20 during plan 13: `check:delete` passes 35 of 36 checks, and the last one waits for the Clerk dashboard setting above. Don't run `check:jobs` beside `check:sweep`. Also passing: `lint`, `typecheck`, `build`, `check:sweep` (16 checks), `check:credits` (49), `check:db` (28), `check:jobs` (64) and `audit:credits`. Last run in plan 11, also passing: `check:billing`, `check:uploads` (23) and `check:render`. Don't run the audit beside `check:credits`, which damages its own made-up rows.
+Run on 2026-12-20 during plan 13: `check:delete` passes all 36 checks. Don't run `check:jobs` beside `check:sweep`. Also passing: `lint`, `typecheck`, `build`, `check:sweep` (16 checks), `check:credits` (49), `check:db` (28), `check:jobs` (64) and `audit:credits`. Last run in plan 11, also passing: `check:billing`, `check:uploads` (23) and `check:render`. Don't run the audit beside `check:credits`, which damages its own made-up rows.
 
 `check:provider -- --yes` makes one paid image. Add `--action=background` or `--action=remove` to test an effect. Both effects passed in plan 07. The Generate version last passed in plan 06, and the script has changed since.
 

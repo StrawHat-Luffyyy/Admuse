@@ -134,7 +134,7 @@ Differences from the plan:
 
 Checked:
 - `lint`, `typecheck`, `build`, `check:db` (28 checks), `check:jobs`, `check:sweep`, `check:credits`, `check:uploads`, `check:billing`, and `audit:credits` (45 jobs, 5 counters, 0 mismatches after a real chat deletion). `check:jobs` failed once while it ran beside `check:sweep`, and passed alone.
-- `check:delete`: 35 pass and 1 fails, because Clerk's own "Delete account" button is still on. Account deletion was stopped after every step and run again, and it finished each time. Of 12 prompts racing a delete, 4 won and 8 were refused, and none was half saved.
+- `check:delete`: all 36 pass, the last one once the user turned off Clerk's own "Delete account" button in the development instance. Account deletion was stopped after every step and run again, and it finished each time. Of 12 prompts racing a delete, 4 won and 8 were refused, and none was half saved.
 - A real failure: Cloudinary's hourly limit ran out in the middle of a test. The page said the account was still there, a second press skipped the billing already stopped, and a third after the reset finished it.
 - Clerk, with throwaway users and test payments: Pro ended at once. The team left without an admin kept its plan until 20 Jan 2027 and won't renew. The team with no other member was deleted. Clerk let a team's only admin go.
 - Browser: `/profile` at 1440 px on Free, Pro and Team and at 390 px on Free, Clerk's billing and security windows, both questions by keyboard, and the phone drawer.
