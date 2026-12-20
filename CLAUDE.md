@@ -15,7 +15,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Database: the Prisma Postgres project `admuse` (ap-southeast-1); `DATABASE_URL` is in `.env`. The `user_other` chat is the fixture for ownership checks. Prisma MCP actions that create things need approval in the Prisma console, and the request expires after about 6 minutes, so have the user open the approvals page first.
 - `zod` 4.6.7 and `@clerk/nextjs` 7.15.0 are installed (pinned).
 - `check:credits`, `sweep` and `audit:credits` don't exist yet. They come with billing and failure handling. The other scripts in AGENTS.md exist. There is no test runner.
-- `app/page.tsx` is still the Create Next App scaffold and has no colors now that the default scales are off. A later plan replaces it.
+- `app/page.tsx` redirects to `/studio`, because there is no landing page yet. A later plan replaces it.
 - `prompt-assets/*.png` are the designs (studio, pricing, profile, sign-in, sign-up, design system) that UI plans build from.
 - `@/*` maps to the repo root.
 - The browser pane's `preview_start` with a name looks for `.claude/launch.json` in the parent folder, so run `npm run dev` from a background shell and open `http://localhost:3000` with `preview_start` and a `url`. A dev server may already be running on 3000 for this folder; `next dev` then refuses to start a second one, so use the running one.

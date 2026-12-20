@@ -6,22 +6,22 @@ Updated 2026-12-20. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/09-headline-resize-download`, cut from `main`. Pushed, with [pull request #11](https://github.com/StrawHat-Luffyyy/Admuse/pull/11) open into `main`.
+- **Branch:** `fix/home-and-account-menu`, cut from `main`. It sends `/` to the studio and refreshes the account menu's styles. Pull requests #1 to #11 are merged.
 - **Active plan:** none. Plans 01 to 09 are done.
 - **Uncommitted work:** none.
-- **Next step:** review and merge pull request #11.
+- **Next step:** open and merge a pull request for that branch.
 - **Then, suggested:** plan 10, billing and limits. It closes the spending risk, and its tables already exist. The user has not chosen the next plan.
 - **Open decisions for billing:** 2 variations per prompt on Free and 4 on Pro are agreed, but the app makes 2 for everyone. Ads, edits and fills made so far were never charged. Each team has its own allowance, so decide what a free team gets, or one person can make many teams.
 - **Failed approaches:** for headlines, built-in Montserrat for Cyrillic, Noto Sans SC, and a raw `@` in a font name. See plan 09's Result.
 - **Checks not yet run:** see "Not tested" in plans 08 and 09.
-- **Look at:** the account button in the sidebar showed an oversized picture and arrow on 2026-12-20. Plan 09 didn't touch it.
+- **If the account menu shows a huge picture and icons:** the dev server is serving an old `globals.css` without Clerk's styles (see "Stale dev CSS" in `AGENTS.md`). Production builds were never affected.
 - **Budget:** 4 Cloudinary image credits are left this month, too few for an Edit (8) or a prompt (14). Fills, Background and Remove use plan credits instead.
 
 ## Summary
 
 AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
 
-**Working today:** sign in, upload a product photo, send a prompt, get two real ads from Cloudinary, retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Plans 01 to 08 are merged, and plan 09 is in pull request #11. In a team, people share chats, and each prompt shows who sent it.
+**Working today:** sign in, upload a product photo, send a prompt, get two real ads from Cloudinary, retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Plans 01 to 09 are merged. In a team, people share chats, and each prompt shows who sent it.
 
 **Not built yet:** billing and limits, upscaling, the pricing and profile pages, and a landing page.
 
@@ -31,7 +31,7 @@ AdMuse is an AI product ad studio. A signed-in user uploads a product photo, des
 
 - Repository: https://github.com/StrawHat-Luffyyy/Admuse
 - Local folder: `D:\Projects\Admuse\muse`. The parent `D:\Projects\Admuse` is not a git repository.
-- Pull requests #1 to #10 are merged. #11 (plan 09) is open.
+- Pull requests #1 to #11 are merged.
 
 If you can open the repository, these hold the detail:
 
