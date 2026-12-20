@@ -4,7 +4,7 @@ import { getUsage } from "@/lib/data/studio";
 import type { StudioLimits } from "@/lib/data/types";
 
 /** The first day of the next UTC month, when the count starts again: "1 January". */
-function resetsOn(now: Date): string {
+export function resetsOn(now: Date): string {
   const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
   return next.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 }

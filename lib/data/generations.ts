@@ -26,6 +26,11 @@ export function isUniqueViolation(error: unknown): boolean {
   return (error as { sqlState?: string } | null)?.sqlState === "23505";
 }
 
+/** The chat or workspace was deleted while something was being added to it. */
+export function isParentGone(error: unknown): boolean {
+  return (error as { sqlState?: string } | null)?.sqlState === "23503";
+}
+
 /** The month has no room for this. Thrown inside the transaction, so nothing of it is saved. */
 export class OverLimit extends Error {}
 
@@ -298,6 +303,7 @@ export async function retryJob(workspaceId: WorkspaceId, chatId: string, failedI
     return { queued: queued! };
   } catch (error) {
     if (isUniqueViolation(error)) return "already";
+    if (isParentGone(error)) return "missing";
     if (error instanceof OverLimit) return tooMany(workspaceId, limit);
     throw error;
   }
@@ -324,6 +330,7 @@ export async function queueFill(workspaceId: WorkspaceId, chatId: string, variat
     });
   } catch (error) {
     if (isUniqueViolation(error)) return "already";
+    if (isParentGone(error)) return "missing";
     if (error instanceof OverLimit) return tooMany(workspaceId, limit);
     throw error;
   }

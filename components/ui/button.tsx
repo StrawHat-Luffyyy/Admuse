@@ -12,6 +12,7 @@ export const buttonVariants = cva(
         action: "bg-yellow text-ink hover:shadow-glow-yellow",
         secondary: "border-hairline border-ink text-ink hover:bg-subtle",
         ghost: "bg-mint text-ink hover:bg-teal",
+        danger: "bg-danger text-cream hover:bg-ink",
       },
       // Forces a look for the States section of /design-system. Leave unset in the app.
       state: { hover: "", focus: "focus-glow", active: "translate-y-px" },
@@ -21,6 +22,7 @@ export const buttonVariants = cva(
       { variant: "action", state: "hover", className: "shadow-glow-yellow" },
       { variant: "secondary", state: "hover", className: "bg-subtle" },
       { variant: "ghost", state: "hover", className: "bg-teal" },
+      { variant: "danger", state: "hover", className: "bg-ink" },
     ],
     defaultVariants: { variant: "primary" },
   },

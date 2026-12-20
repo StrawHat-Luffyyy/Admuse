@@ -4,6 +4,7 @@ import { PortalProvider } from "@clerk/nextjs/preview";
 import { PanelLeft } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useRef, useState } from "react";
+import type { RemoveChat } from "@/components/studio/chat-list";
 import { ChatSidebar } from "@/components/studio/chat-sidebar";
 import { IconButton } from "@/components/ui/icon-button";
 import { Sheet } from "@/components/ui/sheet";
@@ -11,7 +12,7 @@ import { cn } from "@/lib/cn";
 import type { ChatHistory } from "@/lib/data/types";
 
 /** Phones and tablets: a bar with the chat's title and a button that opens the chat list. */
-export function ChatsDrawer({ chats, hidden, className }: ChatHistory & { className?: string }) {
+export function ChatsDrawer({ chats, hidden, remove, className }: ChatHistory & { remove: RemoveChat; className?: string }) {
   const [open, setOpen] = useState(false);
   const portalRef = useRef<HTMLDivElement>(null);
   const { chatId } = useParams<{ chatId?: string }>();
@@ -27,7 +28,7 @@ export function ChatsDrawer({ chats, hidden, className }: ChatHistory & { classN
             wider than the sheet by default, so it takes the width of the list. */}
         <div ref={portalRef} className="flex h-full flex-col px-4 pb-4 [&_.cl-switcher-popover]:w-72 [&_.cl-switcher-popover]:min-w-0">
           <PortalProvider container={portalRef}>
-            <ChatSidebar chats={chats} hidden={hidden} onNavigate={() => setOpen(false)} />
+            <ChatSidebar chats={chats} hidden={hidden} remove={remove} onNavigate={() => setOpen(false)} />
           </PortalProvider>
         </div>
       </Sheet>

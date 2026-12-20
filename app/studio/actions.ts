@@ -9,6 +9,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { findUpload, signUpload } from "@/lib/cloudinary/uploads";
 import { queueFill, retryJob } from "@/lib/data/generations";
 import { createChat, saveHeadline, selectVariation, sendMessage } from "@/lib/data/studio";
+import { deleteChat } from "@/lib/deletion";
 import { parseHeadline } from "@/lib/headline";
 import { refusal } from "@/lib/limits";
 import { runJobs } from "@/lib/jobs/run";
@@ -150,5 +151,26 @@ export async function selectVariationAction(chatId: string, variationId: string)
   const saved = await selectVariation(workspaceId, parsed.data.chatId, parsed.data.variationId);
   if (!saved) return { error: "That ad isn't available." };
   refresh();
+  return {};
+}
+
+/** Deletes one chat and its images for good. isOpen: the user is looking at it, so they go to the studio. */
+export async function deleteChatAction(chatId: string, isOpen: boolean): Promise<ActionState> {
+  const session = await requireWorkspace();
+  const parsed = z.object({ chatId: z.uuid(), isOpen: z.boolean() }).safeParse({ chatId, isOpen });
+  if (!parsed.success) return { error: "That chat isn't available." };
+
+  let deleted;
+  try {
+    deleted = await deleteChat(session, session.isAdmin, parsed.data.chatId);
+  } catch (error) {
+    console.error(`A chat wasn't deleted: ${error instanceof Error ? error.message : "Cloudinary refused"}`);
+    return { error: "That didn't go through. Try again." };
+  }
+  if (deleted === "busy") return { error: "An ad in this chat is still being made. Try again in a few minutes." };
+  if (deleted === "not-allowed") return { error: "Only the person who started this chat or an admin can delete it." };
+  // "missing" is what a second press finds, so the chat is gone either way.
+  refresh();
+  if (parsed.data.isOpen) redirect("/studio");
   return {};
 }
