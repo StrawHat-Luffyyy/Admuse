@@ -6,11 +6,12 @@ Updated 2026-12-20. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/11-billing`, cut from `feat/10-pricing`. Both are pushed, as pull requests #13 (pricing, into `main`) and #14 (billing, into `feat/10-pricing`). Pull requests #1 to #12 are merged.
+- **Branch:** start from `main`. Pull requests #1 to #14 are merged, the last two being pricing (#13) and billing (#14).
 - **Active plan:** none. Plans 01 to 11 are done.
 - **Uncommitted work:** none.
-- **Next step:** merge #13, then point #14 at `main` if GitHub has not, and merge it.
-- **Then, suggested:** failure handling (`npm run sweep` and `npm run audit:credits`), because a job that crashes in a chat nobody reopens keeps its charge. The user has not chosen the next plan.
+- **Next step:** ask the user which plan comes next.
+- **Suggested:** failure handling (`npm run sweep` and `npm run audit:credits`), because a job that crashes in a chat nobody reopens keeps its charge. The user has not chosen it.
+- **Billing:** the user tried it and confirmed it works, on Clerk's dev instance with test payments. Production is not set up.
 - **Before launch:** check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys.
 - **Test accounts:** both test subscriptions were ended, so Ada is on Free and "Sole Studio" is unpaid. Buy again with "Pay with test card" in the checkout window.
 - **Failed approaches:** for headlines, built-in Montserrat for Cyrillic, Noto Sans SC, and a raw `@` in a font name. See plan 09's Result.
@@ -22,7 +23,7 @@ Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
 AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
 
-**Working today:** sign in, upload a product photo, send a prompt, get two real ads from Cloudinary, retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Plans 01 to 09 are merged. In a team, people share chats, and each prompt shows who sent it.
+**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Plans 01 to 11 are merged. In a team, people share chats, and each prompt shows who sent it.
 
 **Not built yet:** upscaling, cleanup of stuck jobs, the profile page, and a landing page.
 
@@ -32,7 +33,7 @@ AdMuse is an AI product ad studio. A signed-in user uploads a product photo, des
 
 - Repository: https://github.com/StrawHat-Luffyyy/Admuse
 - Local folder: `D:\Projects\Admuse\muse`. The parent `D:\Projects\Admuse` is not a git repository.
-- Pull requests #1 to #12 are merged.
+- Pull requests #1 to #14 are merged.
 
 If you can open the repository, these hold the detail:
 
