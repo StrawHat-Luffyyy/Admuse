@@ -1,0 +1,25 @@
+// What each plan costs and includes. The pricing page is drawn from these
+// numbers, and billing will enforce the same ones, so the two can't disagree.
+
+export type PlanKey = "free" | "pro" | "team";
+
+export type Plan = {
+  key: PlanKey;
+  name: string;
+  /** US dollars a month. */
+  price: number;
+  /** Images made by AI per UTC calendar month, shared by everyone in the workspace. */
+  generations: number;
+  /** Ads made for each prompt. */
+  variations: number;
+  hdDownload: boolean;
+  /** How far back the chat list goes. null means every chat. */
+  historyDays: number | null;
+  people: number;
+};
+
+export const PLANS = {
+  free: { key: "free", name: "Free", price: 0, generations: 10, variations: 2, hdDownload: false, historyDays: 30, people: 1 },
+  pro: { key: "pro", name: "Pro", price: 19, generations: 200, variations: 4, hdDownload: true, historyDays: null, people: 1 },
+  team: { key: "team", name: "Team", price: 49, generations: 600, variations: 4, hdDownload: true, historyDays: null, people: 5 },
+} as const satisfies Record<PlanKey, Plan>;
