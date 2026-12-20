@@ -5,6 +5,7 @@ import { ChatNotFound, ChatTooOld } from "@/components/studio/chat-not-found";
 import { ChatWorkspace } from "@/components/studio/chat-workspace";
 import { requireWorkspace } from "@/lib/auth";
 import { getChat } from "@/lib/data/studio";
+import { settleVisit } from "@/lib/jobs/visit";
 import { studioLimits } from "@/lib/limits";
 import { senderNames } from "@/lib/senders";
 import { isTeam } from "@/lib/workspace";
@@ -22,6 +23,7 @@ async function ChatContent({ params }: { params: PageProps<"/studio/[chatId]">["
   const session = await requireWorkspace();
   const { workspaceId, userId, entitlements } = session;
   const { chatId } = await params;
+  await settleVisit(workspaceId);
   const chat = await getChat(workspaceId, chatId, entitlements);
   // Not yours and not found look the same.
   if (!chat) return <ChatNotFound />;

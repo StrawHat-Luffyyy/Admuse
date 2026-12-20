@@ -142,3 +142,18 @@ export async function claimResult(workspaceId: WorkspaceId, generationId: string
   if (public_id !== publicId || !tags.includes(ownerOf(workspaceId).tag)) throw new Error("Cloudinary returned a different image than the one asked for.");
   return { publicId, width, height, format };
 }
+
+const unclaimedPage = z.object({ resources: z.array(z.object({ public_id: z.string() })), next_cursor: z.string().optional() });
+
+/**
+ * One page of results that are still public, so no job has claimed them: some are
+ * being made right now, and some came after their job failed. Other projects can
+ * share the account, so a name may be nobody's here. Spends one Admin API call.
+ */
+export async function unclaimedResults(cursor?: string): Promise<{ publicIds: string[]; next?: string }> {
+  const page: unknown = await withTimeout(
+    cloudinary.api.resources({ ...credentials(), resource_type: "image", type: "upload", prefix: resultPublicId(""), max_results: 500, next_cursor: cursor }),
+  );
+  const { resources, next_cursor } = unclaimedPage.parse(page);
+  return { publicIds: resources.map((resource) => resource.public_id), next: next_cursor };
+}

@@ -43,8 +43,9 @@ npm run check:jobs                     # prove double sends, retries, races and 
 powershell -ExecutionPolicy Bypass -File scripts/context-usage.ps1   # how full the latest Claude Code session is (free; -Live keeps watching)
 npm run check:credits                  # prove double clicks, retries and races never overcharge, on the database (free)
 npm run check:billing                  # prove Clerk sells the plans in lib/plans.ts at the same prices (reads only)
-npm run sweep                          # resolve stuck jobs (added with failure handling)
-npm run audit:credits                  # check the credit invariant (added with failure handling)
+npm run check:sweep                    # prove late jobs are settled and refunded once (free)
+npm run sweep                          # resolve stuck jobs
+npm run audit:credits                  # check the credit invariant
 ```
 
 ## Docs first
@@ -68,7 +69,7 @@ Each kind of data has one source of truth. Ask before moving a responsibility.
 - **Data.** Postgres through Prisma 8, and not MongoDB, because the data is relational and credits need transactions, foreign keys and check constraints. The contract is `prisma/contract.prisma` and migrations are in `migrations/` (committed, and never edited once applied). There is one client, in `prisma/db.ts`. Queries live in `lib/data/`, and every function takes the workspace. The agreed model is `docs/data-model.md` (seven tables: Workspace, Chat, Message, Asset, Generation, UsagePeriod, CreditEntry). Change it only with the user, and with a migration. `lib/data/studio.ts` runs on `db.orm` (plan 04). Until Cloudinary, `sample/` public ids map to files in `public/sample` through `lib/data/sample-images.ts`, and any other public id throws.
 - **Deleting.** Deleting a chat deletes its messages, assets and Generation rows; its CreditEntry rows stay (with `generationId` cleared), so credits never come back. A Clerk `user.deleted` webhook deletes an account: the Workspace row cascades, then the Cloudinary images are deleted by the `user:<id>` tag (`docs/data-model.md`). Neither that webhook nor the one for teams is built, so admins can't delete a team in Clerk.
 - **Images.** Cloudinary makes and stores every pixel. All calls are in `lib/cloudinary/`, and jobs only call its start, check and find. Product photos live at `admuse/users/<userId>/products/<uploadId>`, or `admuse/teams/<orgId>/products/<uploadId>` for a team, and every image is tagged `user:<id>` or `team:<id>` (`lib/cloudinary/owner.ts`), so a workspace's files can be found and deleted together: the browser holds only the upload id, and the server rebuilds the path from the session, so a request can't name another workspace's file (plan 05). There is no fake image provider.
-- **Jobs.** `lib/jobs/` claims, starts, completes and fails jobs. Saving a job charges it (the rows first, then a conditional charge), and failing it refunds it; jobs from before billing have no charge and get no refund (plan 11). The `Generation` table is the queue, and the append-only `CreditEntry` table is the ledger: every change to `UsagePeriod.used`, including support grants, is one entry in the same transaction. Jobs run in `after()` once the transaction commits and check Cloudinary every 2 s, and the studio polls a narrow route per message every 2 s. A job gets 120 s; past that, the status route of an open chat finishes or fails it, because `after()` dies with its server (plan 06). A retry is a new row keyed `retry:<failedJobId>`, so a double click can't pay twice (plan 06).
+- **Jobs.** `lib/jobs/` claims, starts, completes and fails jobs. Saving a job charges it (the rows first, then a conditional charge), and failing it refunds it; jobs from before billing have no charge and get no refund (plan 11). The `Generation` table is the queue, and the append-only `CreditEntry` table is the ledger: every change to `UsagePeriod.used`, including support grants, is one entry in the same transaction. Jobs run in `after()` once the transaction commits and check Cloudinary every 2 s, and the studio polls a narrow route per message every 2 s. A job gets 120 s; past that, a studio visit (`lib/jobs/visit.ts`), an open chat's poll or the daily sweep (`lib/jobs/sweep.ts`) finishes or refunds it, and an hour later it is refunded even if Cloudinary can't answer (plan 12). A retry is a new row keyed `retry:<failedJobId>`, so a double click can't pay twice (plan 06).
 - **Actions.** `lib/actions/` maps each pill to its cost, its number of images and what Cloudinary is sent, and `lib/jobs/run.ts` picks the engine. Edit uses the image model with the product photo as a second reference, so the product doesn't drift over many edits. Background and Remove use Cloudinary effects, which change only their part of the ad and bill as transformations (plan 07).
 - **Versions.** An edit is a new `variation` Asset under the version it was made from, so going back only moves `Chat.selectedAssetId`. A finished job selects its result only while its source is still selected, so it never overrides the user (plan 07).
 - **Sizes and headlines.** 1:1, 4:5 and headlines are signed URLs from `lib/cloudinary/render.ts`. 16:9 is one stored `fill` per ad, made only on a button press, because each run bills again (plan 09).
@@ -101,7 +102,7 @@ Correctness rests on these. Never break one without asking. Every plan says whic
 ## Rules
 
 - Secrets live in `.env` (ignored by git) and are named in `.env.example`. Only `NEXT_PUBLIC_` values reach the browser.
-- Every server action and route handler starts with `requireWorkspace()`, then validates input, then scopes by `workspaceId`. Server actions are public endpoints.
+- Every server action and route handler starts with `requireWorkspace()`, then validates input, then scopes by `workspaceId`. Server actions are public endpoints. The one exception is `/api/cron/sweep`, which has no user: it checks `CRON_SECRET`, and `proxy.ts` allows exactly that path (plan 12).
 - Prompts can be up to 500 characters. Uploads can be JPG, PNG or WebP up to 10 MB.
 - Raw SQL goes only through the `db.raw.sql` builder, and never from strings you join yourself.
 - Ask before adding a dependency or service, changing a schema that holds data, deleting data, resetting the database or deploying.
@@ -135,6 +136,7 @@ Designs arrive as images attached to the prompt. Pages match them in layout, spa
 - **Headline text.** It must pass `lib/headline.ts`, because one character Cloudinary can't draw breaks the whole image (plan 09).
 - **Overlay fonts.** Write Google fonts as `Name%40google` with a numeric weight, because a raw `@` fails on private images. Use a font that has the letters, or words get cut without an error (plan 09).
 - **Cloudinary error text.** It can contain a signed URL, which never expires. Strip URLs before logging (plan 07).
+- **Cloudinary at once.** It handles one public id at a time and answers "Timeout waiting for parallel processing" to the rest. Treat that as no answer, never as not found (plan 12).
 - **Double billing.** An eager AI edit must match the delivered URL exactly, and saving results as new assets avoids this. `f_auto` and widths run the AI again on AI URLs.
 - **Silent failures.** A failed AI transformation that runs on request only shows in `X-Cld-Error`. Give up after 90 s and refund.
 - **Folders.** Check dynamic or fixed folder mode first. In fixed mode the folder is the public id's path, so there is no `asset_folder`, and the Admin API reports `folder`.

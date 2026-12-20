@@ -8,6 +8,7 @@ import { StudioPanel } from "@/components/studio/studio-panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireWorkspace } from "@/lib/auth";
 import { getUsage, listChats } from "@/lib/data/studio";
+import { settleVisit } from "@/lib/jobs/visit";
 
 // Three columns from xl. Between lg and xl the chat list moves to the drawer,
 // so the conversation keeps its width. The layout itself stays static (Cache Components); each part that reads the
@@ -15,6 +16,7 @@ import { getUsage, listChats } from "@/lib/data/studio";
 
 async function StudioHeader() {
   const { workspaceId, entitlements } = await requireWorkspace();
+  await settleVisit(workspaceId);
   const { left } = await getUsage(workspaceId, entitlements.generations);
   return (
     <AppHeader
@@ -28,6 +30,7 @@ async function StudioHeader() {
 
 async function StudioChats() {
   const { workspaceId, entitlements } = await requireWorkspace();
+  await settleVisit(workspaceId);
   const history = await listChats(workspaceId, entitlements.historyDays);
   return (
     <>

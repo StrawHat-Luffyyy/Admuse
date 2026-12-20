@@ -7,6 +7,8 @@ import { NextResponse } from "next/server";
 // deprecated createRouteMatcher in favor of those per-resource checks.
 const AUTH_PAGES = ["/sign-in", "/sign-up"];
 const PUBLIC_PAGES = [...AUTH_PAGES, "/pricing"];
+/** Vercel's timer has no session. The route checks CRON_SECRET itself. Only this exact path. */
+const TIMER_ROUTE = "/api/cron/sweep";
 
 function isUnder(pathname: string, bases: string[]): boolean {
   return bases.some((base) => pathname === base || pathname.startsWith(`${base}/`));
@@ -14,6 +16,7 @@ function isUnder(pathname: string, bases: string[]): boolean {
 
 export default clerkMiddleware(async (auth, request) => {
   const { pathname } = request.nextUrl;
+  if (pathname === TIMER_ROUTE) return;
   if (isUnder(pathname, AUTH_PAGES)) {
     const { userId } = await auth();
     if (userId) return NextResponse.redirect(new URL("/studio", request.url));

@@ -9,6 +9,7 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { createCheckAuthorization } from "@clerk/shared/authorization";
 import { resultPublicId } from "@/lib/cloudinary/generate";
+import { auditCredits, type Finding } from "@/lib/data/audit";
 import { claimJob, completeJob, failJob, queueFill, retryJob } from "@/lib/data/generations";
 import { createChat, sendMessage } from "@/lib/data/studio";
 import { type Entitlements, entitlementsOf } from "@/lib/entitlements";
@@ -183,10 +184,50 @@ async function audit() {
   }
 }
 
+/** npm run audit:credits has to notice each way the numbers can go wrong. Every damage is rolled back. */
+async function auditNotices() {
+  const user = newUser();
+  const id = user.workspaceId;
+  const { jobIds } = await chatOf(user, 2, 10);
+  const [failed, running] = jobIds as [string, string];
+  await failJob(id, failed, "x");
+  const ours = (findings: Finding[]) => findings.filter((finding) => finding.workspaceId === id);
+  check("the audit finds nothing wrong with a charge and a refund", ours(await auditCredits(db)).length === 0);
+
+  const sql = db.raw.sql;
+  const damages = [
+    ["a counter that is too high", "counter", sql`UPDATE "UsagePeriod" SET "used" = "used" + 1 WHERE "workspaceId" = ${id}`],
+    ["a ledger without a counter", "counter", sql`DELETE FROM "UsagePeriod" WHERE "workspaceId" = ${id}`],
+    ["a counter without a ledger", "counter", sql`DELETE FROM "CreditEntry" WHERE "workspaceId" = ${id}`],
+    ["a job nobody paid for", "no charge", sql`DELETE FROM "CreditEntry" WHERE "generationId" = ${running}::uuid`],
+    ["a failed job without its refund", "no refund", sql`DELETE FROM "CreditEntry" WHERE "generationId" = ${failed}::uuid AND "kind" = 'refund'`],
+    ["a refund without a charge", "wrong refund", sql`DELETE FROM "CreditEntry" WHERE "generationId" = ${failed}::uuid AND "kind" = 'charge'`],
+    ["a refund for a job that didn't fail", "wrong refund", sql`UPDATE "Generation" SET "status" = 'succeeded' WHERE "id" = ${failed}::uuid`],
+    ["a charge that isn't the job's cost", "wrong amount", sql`UPDATE "CreditEntry" SET "delta" = 5 WHERE "generationId" = ${running}::uuid`],
+    ["a refund in another month", "wrong amount", sql`UPDATE "CreditEntry" SET "periodStart" = '2020-01-01' WHERE "generationId" = ${failed}::uuid AND "kind" = 'refund'`],
+    ["a job stuck for more than a day", "overdue", sql`UPDATE "Generation" SET "deadlineAt" = now() - interval '25 hours' WHERE "id" = ${running}::uuid`],
+  ] as const;
+  for (const [name, kind, damage] of damages) {
+    let found: Finding[] = [];
+    const undo = new Error("undo");
+    await db
+      .transaction(async (tx) => {
+        await tx.execute(damage.affectedCount().build());
+        found = ours(await auditCredits(tx));
+        throw undo;
+      })
+      .catch((error: unknown) => {
+        if (error !== undo) throw error;
+      });
+    check(`the audit notices ${name}`, found.some((finding) => finding.kind === kind), found.map((finding) => finding.kind));
+  }
+  check("and every damage was undone", ours(await auditCredits(db)).length === 0);
+}
+
 async function main() {
   plans();
   try {
-    const parts = await Promise.allSettled([races(), allOrNothing(), repeats(), refunds(), oldMonths(), fills()]);
+    const parts = await Promise.allSettled([races(), allOrNothing(), repeats(), refunds(), oldMonths(), fills(), auditNotices()]);
     for (const part of parts) if (part.status === "rejected") check("a part stopped early", false, String(part.reason));
     await audit();
   } finally {

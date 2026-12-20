@@ -15,7 +15,10 @@
     "setup:cloudinary": "tsx --conditions=react-server scripts/setup-cloudinary.ts",
     "check:provider": "tsx --conditions=react-server scripts/check-provider.ts",
     "check:jobs": "tsx --conditions=react-server scripts/check-jobs.ts",
+    "check:sweep": "tsx --conditions=react-server scripts/check-sweep.ts",
     "check:credits": "tsx --conditions=react-server scripts/check-credits.ts",
+    "sweep": "tsx --conditions=react-server scripts/sweep.ts",
+    "audit:credits": "tsx scripts/audit-credits.ts",
     "check:billing": "tsx scripts/check-billing.ts"
   },
   "dependencies": {

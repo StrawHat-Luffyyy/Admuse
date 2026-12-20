@@ -2,7 +2,7 @@ import "server-only";
 import { setTimeout as sleep } from "node:timers/promises";
 import { checkGeneration, claimResult, GenerationRefused, startGeneration } from "@/lib/cloudinary/generate";
 import { runEffect, runFill } from "@/lib/cloudinary/effects";
-import { claimJob, type ClaimedJob, completeJob, DEADLINE_SECONDS, failJob, saveTask } from "@/lib/data/generations";
+import { claimJob, type ClaimedJob, completeJob, DEADLINE_SECONDS, failJob, NO_ANSWER_SECONDS, saveTask } from "@/lib/data/generations";
 import type { WorkspaceId } from "@/lib/workspace";
 
 // Runs queued ads. The database row is the job: this process may die at any
@@ -22,10 +22,11 @@ const REASON = {
   late: "This one took too long.",
 };
 
-/** Errors can carry request options, so log the message only. */
+/** Errors can carry request options, so log the message only, without URLs: a signed one opens a private image. */
 function log(what: string, id: string, error: unknown) {
-  const message = error instanceof Error ? error.message : (error as { error?: { message?: string } } | null)?.error?.message;
-  console.error(`${what} (generation ${id}): ${message ?? "unknown error"}`);
+  // Cloudinary rejects with plain objects: the Upload API puts the message on top, the Admin API under "error".
+  const { message, error: inner } = (error ?? {}) as { message?: string; error?: { message?: string } };
+  console.error(`${what} (generation ${id}): ${(message ?? inner?.message)?.replace(/https?:\S+/g, "(url)") ?? "unknown error"}`);
 }
 
 /** Runs these jobs side by side. Never throws, because it runs after the response. */
@@ -95,14 +96,34 @@ async function runJob(workspaceId: WorkspaceId, id: string): Promise<void> {
   await settleJob(workspaceId, id);
 }
 
-/** Finishes jobs whose deadline passed: with their image if there is one, as failed if not. */
-export async function settleJobs(workspaceId: WorkspaceId, ids: string[]): Promise<void> {
-  await Promise.all(ids.map((id) => settleJob(workspaceId, id).catch((error: unknown) => log("A late job wasn't settled", id, error))));
+/**
+ * Finishes jobs whose deadline passed: with their image if there is one, as failed
+ * if not. Safe to repeat and to run side by side. Never throws. Returns how many
+ * are still open, because Cloudinary couldn't be asked.
+ */
+export async function settleJobs(workspaceId: WorkspaceId, ids: string[]): Promise<number> {
+  const settled = await Promise.all(
+    ids.map((id) =>
+      settleJob(workspaceId, id).catch((error: unknown) => {
+        log("A late job wasn't settled", id, error);
+        return false;
+      }),
+    ),
+  );
+  return settled.filter((done) => !done).length;
 }
 
-async function settleJob(workspaceId: WorkspaceId, id: string): Promise<void> {
-  // When Cloudinary can't be asked this throws, and the next look tries again.
-  const image = await claimResult(workspaceId, id);
-  if (image && (await completeJob(workspaceId, id, image))) return;
+/** False when the job has to wait for another look. */
+async function settleJob(workspaceId: WorkspaceId, id: string): Promise<boolean> {
+  let image;
+  try {
+    image = await claimResult(workspaceId, id);
+  } catch (error) {
+    // Cloudinary can't say. Ask again later, but don't keep the user's credit for more than an hour.
+    log("A late job's picture couldn't be looked up", id, error);
+    return failJob(workspaceId, id, REASON.late, { pastDeadline: NO_ANSWER_SECONDS });
+  }
+  if (image && (await completeJob(workspaceId, id, image))) return true;
   await failJob(workspaceId, id, REASON.late);
+  return true;
 }
