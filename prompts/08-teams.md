@@ -1,6 +1,6 @@
 # 08 · Teams
 
-Status: approved
+Status: done
 
 **Request:** Add teams with Clerk organization using the Clerk plugins. From the account menu, a user can create a team, invite people, accept invitations, and switch between personal and their teams. Everything they make belongs to whichever one is open in their session. Teammates see and continue the team's chats, with each prompt showing who sent it, and chats from anywhere else are not found. Keep everyone's existing chats as their personal ones.
 
@@ -73,15 +73,15 @@ Billing and limits, team deletion and the `organization.deleted` / `user.deleted
 
 ## Steps
 
-- [ ] 1. Save this plan as `prompts/08-teams.md`, index it, and branch `feat/08-teams` from `feat/07-edits` (07 isn't merged). (check: clean tree)
-- [ ] 2. Update `docs/data-model.md` and `prisma/contract.prisma`, emit, then plan the migration with `--rename` for the table and each field. Add the sender backfill before the new check. (check: the SQL has renames only, with no dropped table or column)
-- [ ] 3. Record row counts and chats per owner, confirm a database backup exists, then apply. (check: counts and owners match, `migration status` is clean, `check:db` passes with new sender cases)
-- [ ] 4. Move `lib/auth.ts`, `lib/data/`, `lib/jobs/`, `lib/cloudinary/`, actions, pages, the status route, seed and scripts to `workspaceId`, and save `senderId`. (check: typecheck, `check:jobs` and `check:uploads` with new team cases)
-- [ ] 5. Put `Switcher` in `AccountButton` for both variants. Map its `--cl-*` variables to our tokens in `globals.css`, in the `clerk` layer with a light color scheme. In the phone drawer use Mosaic's `PortalProvider`, since it has its own portal context. (check: every menu action works in the header, the sidebar and the drawer)
-- [ ] 6. Show senders with `lib/senders.ts` and a `sender` prop on `MessageBubble`. Add the state to `/design-system`. (check: screenshots at 1440 and 390 px)
-- [ ] 7. Add the bearer token to polling and the refresh on return. Add "It may belong to another team" to the studio's not found page. (check: the two-tab test below)
-- [ ] 8. Invitation emails. Links from Clerk's own UI can't carry a redirect, so people would land on Clerk's hosted pages and then `/`, which is still the scaffold. Set the dev instance's paths to `/sign-in`, `/sign-up` and home `/studio`, with a dry run first. (check: open a real invitation link signed in, signed out and as a new user)
-- [ ] 9. Run all checks, write the Result, propose the AGENTS.md edits, and hand off.
+- [x] 1. Save this plan as `prompts/08-teams.md`, index it, and branch `feat/08-teams` from `feat/07-edits` (07 isn't merged). (check: clean tree)
+- [x] 2. Update `docs/data-model.md` and `prisma/contract.prisma`, emit, then plan the migration with `--rename` for the table and each field. Add the sender backfill before the new check. (check: the SQL has renames only, with no dropped table or column)
+- [x] 3. Record row counts and chats per owner, confirm a database backup exists, then apply. (check: counts and owners match, `migration status` is clean, `check:db` passes with new sender cases)
+- [x] 4. Move `lib/auth.ts`, `lib/data/`, `lib/jobs/`, `lib/cloudinary/`, actions, pages, the status route, seed and scripts to `workspaceId`, and save `senderId`. (check: typecheck, `check:jobs` and `check:uploads` with new team cases)
+- [x] 5. Put `Switcher` in `AccountButton` for both variants. Map its `--cl-*` variables to our tokens in `globals.css`, in the `clerk` layer with a light color scheme. In the phone drawer use Mosaic's `PortalProvider`, since it has its own portal context. (check: every menu action works in the header, the sidebar and the drawer)
+- [x] 6. Show senders with `lib/senders.ts` and a `sender` prop on `MessageBubble`. Add the state to `/design-system`. (check: screenshots at 1440 and 390 px)
+- [x] 7. Add the bearer token to polling and the refresh on return. Add "It may belong to another team" to the studio's not found page. (check: the two-tab test below)
+- [x] 8. Invitation emails. Links from Clerk's own UI can't carry a redirect, so people would land on Clerk's hosted pages and then `/`, which is still the scaffold. Set the dev instance's paths to `/sign-in`, `/sign-up` and home `/studio`, with a dry run first. (check: open a real invitation link signed in, signed out and as a new user)
+- [x] 9. Run all checks, write the Result, propose the AGENTS.md edits, and hand off.
 
 ## Files
 
@@ -114,3 +114,33 @@ No image generations: only 12 image credits are left this month, and one prompt 
 - **Preview menu.** If `Switcher` fails with Cache Components or in the drawer, stop and ask before falling back to `UserButton` with our own rows.
 - **Invitation paths (step 8)** are the least documented part. If the dev instance ignores them, invitations still work from the menu, and I'll report what the email link does.
 - **Free teams.** With an allowance per team, one person could create many teams for free ads. Billing (next plan) must close this, for example by giving allowances only to paid teams. Until then, keep sign-ups closed, as now.
+
+## Result
+
+Built on `feat/08-teams`. One migration (`teams`), no new dependency.
+
+- **Existing chats kept.** Row counts and ids per owner were identical before and after the migration. Every old prompt has its owner as sender.
+- **Browser pass with Ada (admin), Sam (member) and Nia (new account):** create a team, invite, accept from the menu, switch, read and continue each other's chat, and see names on prompts. The menu works in the header, the sidebar and the phone drawer.
+- **Not found, both ways:** a team chat opened from Personal, a personal chat opened from the team, and a team chat opened by someone not in it. None of the responses held the chat's title or prompt.
+- **Removal:** a removed member with the chat open lost access after 54 seconds, when their session token expired.
+- `check:jobs` (48 checks), `check:uploads` (23), `check:db` (28), lint, types and build pass. No secret from `.env` is in the browser bundle.
+- **Spent:** 2 Remove runs, about 0.1 plan credits. No image credits.
+
+Differences from the plan:
+- **Polling doesn't send the tab's own token.** It worked for the poll, but the page refresh that follows uses the shared cookie, so a background tab got "This chat doesn't exist" when its job finished. Polls now use the cookie too: while another tab's team is in it, the tab waits, and it refreshes only once the cookie can see the chat.
+- **The chat page renders `ChatNotFound` instead of calling `notFound()`.** Next keeps its not-found page until the path changes, so a refresh could never bring the chat back. The page was already HTTP 200, and `noindex` is now set in its metadata.
+- The refresh on return lives in the studio's layout (`RefreshOnReturn`), so it also covers the chat list and personal chats.
+- Clerk's wording says "team". The menu takes its text from `UIProvider`, and the windows it opens take theirs from `ClerkProvider`.
+
+Known limits:
+- **Invitation links on the dev instance end on Clerk's own page.** The invitation is accepted, but Clerk says it "cannot redirect to your application". The `paths` settings accept only relative paths and changed nothing, so they were set back to empty. Accepting from the account menu works. Check the link again on a production instance with a real domain.
+- Nothing outside the menu shows that an invitation is waiting.
+- A team's free allowance is its own, so one person could make many teams. Billing must close this.
+
+Not tested: the two-tab case with real window focus. The browser pane reports every tab as focused, so the test set each tab's focus by hand. Also not tested: "Former member", and the fallback when Clerk can't return names.
+
+## What we learned
+
+- A per-tab choice on top of a per-browser cookie is two sources of truth. Anything a background tab does has to survive seeing the other tab's answer.
+- "Not found" can be a passing state. It must be able to turn back into the page.
+- Keeping the owner and the sender as separate facts let teams share chats without touching the ownership rule: every query still has one condition.

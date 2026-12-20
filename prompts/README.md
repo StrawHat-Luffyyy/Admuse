@@ -11,4 +11,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 05 | [Product photo uploads](05-uploads.md) | done |
 | 06 | [Generate real ads](06-generate.md) | done |
 | 07 | [Edit, Background and Remove](07-edits.md) | done |
-| 08 | [Teams](08-teams.md) | approved |
+| 08 | [Teams](08-teams.md) | done |
