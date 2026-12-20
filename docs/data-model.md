@@ -199,7 +199,7 @@ Every paid AI job. It's the job queue. The credit ledger is CreditEntry.
 | `idempotencyKey` | text, unique | The client's submit id, then `:`, then the slot. |
 | `providerTaskId` | text, nullable | Cloudinary's task id, once the job has started. |
 | `error` | text, nullable | A short reason when the job failed. |
-| `deadlineAt` | timestamptz | After this the sweeper finishes or refunds the job. |
+| `deadlineAt` | timestamptz | 10 s after this, a studio visit, an open chat's poll or the daily sweep finishes or refunds the job. If Cloudinary can't answer, it is refunded 1 hour after this. |
 | `createdAt`, `startedAt`, `finishedAt` | timestamptz | `startedAt` and `finishedAt` are nullable. |
 
 - Partial unique `(sourceAssetId, action) where action in ('fill','upscale') and status <> 'failed'` allows at most one live or finished fill or upscale per image.
@@ -246,7 +246,7 @@ The credit ledger. It's append-only: every change to `UsagePeriod.used` is one r
 2. **All or nothing.** A request that doesn't fit charges nothing. The UI says how many generations are left and offers that many instead.
 3. **Refund.** Moving a job to `failed` decrements the UsagePeriod row for that job's own `periodStart` and inserts a `refund` CreditEntry with `delta = -cost` and the job's error as `reason`, in the same transaction, even if the month has changed since.
 4. **Grant or adjustment.** An admin script changes `used` by the delta, never below 0, and inserts the CreditEntry with a `reason`, in one transaction. Nothing else changes `used`.
-5. **Audit.** For every workspace and month, `sum(delta)` in CreditEntry must equal `used`. Also, every Generation that isn't `failed` has a charge and no refund, and every `failed` one has both. Jobs made before billing (plan 11) have neither, and they get no refund. Entries whose job was deleted with its chat still count in the sum. `npm run audit:credits` checks this.
+5. **Audit.** For every workspace and month, `sum(delta)` in CreditEntry must equal `used`. Also, every Generation that isn't `failed` has a charge and no refund, and every `failed` one has both. Jobs made before billing (plan 11) have neither, and they get no refund. Entries whose job was deleted with its chat still count in the sum. `npm run audit:credits` checks this in one read, changes nothing, and expects a charge only for jobs saved since billing went live (`BILLING_SINCE` in `lib/data/audit.ts`).
 6. **Plan change.** Limits are read at charge time. After a downgrade, if `used` is already over the new limit, new charges are refused until the next month, and nothing goes negative.
 
 ## Deleting

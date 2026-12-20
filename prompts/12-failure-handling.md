@@ -1,6 +1,6 @@
 # 12 · Failure handling
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -130,7 +130,7 @@ Branch `feat/12-failure-handling`, cut from `main`.
 - [x] 3. `sweep()` and `npm run sweep`, with late pictures. (check: a pretend late picture is deleted; those of a running job and an unknown id stay)
 - [x] 4. The route, `proxy.ts`, `vercel.json` and the name in `.env.example`. (check: 401 with no secret, a wrong one, and none set; 200 with the right one; nearby paths still go to sign-in)
 - [x] 5. `npm run audit:credits`. (check: passes on the real data, and fails on each kind of damage, made inside a transaction that is rolled back)
-- [ ] 6. Full verification, docs and close out.
+- [x] 6. Full verification, docs and close out.
 
 ## Files
 
@@ -163,8 +163,33 @@ Branch `feat/12-failure-handling`, cut from `main`.
 
 ## Result
 
-Filled at close-out.
+Shipped as planned. Opening any studio page finishes or refunds the workspace's late jobs, `/api/cron/sweep` does it daily for every workspace and deletes late pictures, and `npm run audit:credits` reports any credit that isn't explained.
+
+Differences from the plan:
+- Step 5 was built before step 2, so the audit could run before any code that settles Ada's stuck jobs.
+- Two files were added: `lib/data/audit.ts` holds the audit's query, so `check:credits` can test it on damaged data, and `lib/cloudinary/delete.ts` holds the delete, so account deletion can reuse it.
+- The audit is one SQL statement. Postgres gives one statement one snapshot, so it needs no transaction.
+- The damage tests are in `npm run check:credits`, not in the audit script.
+- `lib/jobs/run.ts` now logs the Upload API's messages, without URLs. Before, they showed as "unknown error".
+
+Checked:
+- `lint`, `typecheck`, `build`, `check:sweep` (16 checks), `check:jobs` (64), `check:credits` (49), `check:db` (28) and `audit:credits` (35 jobs, 3 counters, 0 mismatches).
+- The principle: 20 settles of one charged job at once, from all three triggers, gave one refund, and the counter went back to where it was.
+- The real case: the audit passed with 5 stuck jobs listed. Opening `/studio` as Ada failed all 5 with 5 refunds, October went from 9 to 4, December stayed at 3, and the audit passed again with nothing listed.
+- A slow Cloudinary (a local stand-in that takes 7 s per answer): the page arrived in 5.3 and 5.6 s, and the job was refunded behind it, about 12 s after the visit. One visit asked Cloudinary once, though three parts of the page wait for it. Without a stuck job the page took 0.4 s.
+- The route: 401 with no secret, a wrong one, one without `Bearer`, one in the query, and with none set on the server. 200 with the right one. `/api/cron`, `/api/cron/sweep/x` and `/api/cron/sweeper` still go to sign-in.
+- `/studio` and one chat at 1440 and 390 px look as before, with no console errors.
+
+Not tested: Vercel calling the route on its schedule (needs a deploy), a real picture arriving late (a pretend one was used), and more than one page of public pictures.
+
+Spent: 0 generations.
+
+One prompt that would have produced this in one pass: "Settle overdue jobs with one function that is safe to repeat, call it from studio renders (shared with cache(), 5 s at most, the rest in after()) and from a daily route behind CRON_SECRET, refund after an hour without an answer by the database's clock, delete public pictures whose job failed, and write a read-only audit of the ledger as one SQL statement."
 
 ## What we learned
 
-Filled at close-out.
+When a cleanup is safe to repeat, it doesn't matter who runs it. The visit, the timer and the poll need no lock between them, because `failJob()` already lets only one caller change the status.
+
+Cloudinary works on one picture name at a time. Of 20 calls at once for the same one, most got "Timeout waiting for parallel processing". That says nothing about the picture, so it has to count as no answer, never as not found. It may also explain the failure with no message in plan 11.
+
+Build the check before the code that changes its evidence. The audit came first because the stuck jobs could be settled only once, and the browser pane was already signed in as Ada.
