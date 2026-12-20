@@ -6,10 +6,10 @@ Updated 2026-12-20. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/08-teams`, cut from `feat/07-edits`. Neither is pushed, and neither has a pull request. `main` is at `e17eb81`, without plans 07 and 08.
+- **Branch:** `feat/08-teams`, cut from `feat/07-edits`. Both are pushed: plan 07 is pull request #9 into `main`, and plan 08 is #10, stacked on it. `main` is at `e17eb81`, without plans 07 and 08.
 - **Active plan:** none. Plans 01 to 08 are done.
 - **Uncommitted work:** none.
-- **Next step:** push and merge plan 07, then plan 08. Do it soon: the shared database already has plan 08's migration, so `main` doesn't run against it.
+- **Next step:** merge #9, then #10 right after. Do it soon: the shared database already has plan 08's migration, so `main` doesn't run against it.
 - **Then, suggested:** plan 09, billing and limits. It closes the spending risk, and its tables already exist. The user has not chosen the next plan.
 - **Open decisions for billing:** 2 variations per prompt on Free and 4 on Pro are agreed, but the app makes 2 for everyone. Ads made since plan 06 were never charged. Each team has its own allowance, so decide what a free team gets, or one person can make many teams.
 - **Failed approaches:** sending each tab's own token with polls, and Clerk's `paths` settings for invitation links. See plan 08's Result.
@@ -63,8 +63,8 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 | 04 Database | One `init` migration. The studio reads and writes Postgres | #6 |
 | 05 Uploads | Private product photos, uploaded straight from the browser | #7 |
 | 06 Real ads | Two ads per prompt, live status, retry | #8 |
-| 07 Edits | Edit, Background and Remove on the selected ad, with linked versions | Not opened |
-| 08 Teams | Clerk organizations: create, invite, accept and switch from the account menu, shared chats, and sender names on prompts | Not opened |
+| 07 Edits | Edit, Background and Remove on the selected ad, with linked versions | #9 |
+| 08 Teams | Clerk organizations: create, invite, accept and switch from the account menu, shared chats, and sender names on prompts | #10 |
 
 ## How it works
 
