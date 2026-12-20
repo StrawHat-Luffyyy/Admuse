@@ -1,5 +1,5 @@
 import "server-only";
-import { deleteImages, deleteImagesOf } from "@/lib/cloudinary/delete";
+import { deleteImagesOf, deleteSavedImages } from "@/lib/cloudinary/delete";
 import { chatStarter, contentsOf, isBusy, type Removed, removeChat, removeWorkspace, type Target } from "@/lib/data/deletion";
 import { overdueIn } from "@/lib/data/generations";
 import { settleJobs } from "@/lib/jobs/run";
@@ -23,7 +23,7 @@ async function empty(target: Target, remove: (deleted: Awaited<ReturnType<typeof
   for (let round = 1; round <= ROUNDS; round += 1) {
     if (await stillWorking(target)) return "busy";
     const contents = await contentsOf(target);
-    await deleteImages(contents.publicIds);
+    await deleteSavedImages(contents.publicIds);
     if (!target.chatId) await deleteImagesOf(target.workspaceId);
     const removed = await remove(contents);
     if (removed !== "changed") return removed;

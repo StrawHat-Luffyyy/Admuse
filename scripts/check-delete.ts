@@ -13,7 +13,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createClerkClient } from "@clerk/backend";
 import { deletionSteps, type Step, TeamsChanged, teamsLeftBy } from "@/lib/account/delete";
 import { cloudinary, credentials, isNotFound, withTimeout } from "@/lib/cloudinary/client";
-import { deleteImages, deleteImagesOf } from "@/lib/cloudinary/delete";
+import { deleteImagesOf, deleteSavedImages } from "@/lib/cloudinary/delete";
 import { resultPublicId } from "@/lib/cloudinary/generate";
 import { ownerOf } from "@/lib/cloudinary/owner";
 import { contentsOf, removeChat, removeWorkspace } from "@/lib/data/deletion";
@@ -103,13 +103,13 @@ async function images() {
     picture(publicResult, "upload"),
     picture(neighbor, "authenticated", ownerOf(other.workspaceId).tag),
   ]);
-  await deleteImages([privateResult, publicResult, "sample/perfume-ad"]);
+  await deleteSavedImages([privateResult, publicResult, "sample/perfume-ad"]);
   check("images: named ones go, private and public", (await countOf([privateResult, publicResult])) === 0);
   check("images: an upload no chat used is still there", await exists(unused));
   await deleteImagesOf(mine.workspaceId);
   check("images: it goes by its owner's tag, though it is private", !(await exists(unused)));
   check("images: another workspace's stays", await exists(neighbor));
-  await Promise.all([deleteImages([privateResult]), deleteImagesOf(mine.workspaceId)]);
+  await Promise.all([deleteSavedImages([privateResult]), deleteImagesOf(mine.workspaceId)]);
   check("images: deleting again is fine", true);
 }
 
@@ -273,7 +273,7 @@ async function cloudinaryDown() {
 async function cleanUp() {
   const quiet = (call: Promise<unknown>) => call.catch(() => undefined);
   await Promise.all([...workspaces].map((id) => db.execute(db.raw.sql`DELETE FROM "Workspace" WHERE "id" = ${id}`.affectedCount().build())));
-  await deleteImages([...pictures]);
+  await deleteSavedImages([...pictures]);
   await Promise.all([...teams].map((id) => quiet(clerk.organizations.deleteOrganization(id))));
   await Promise.all([...people].map((id) => quiet(clerk.users.deleteUser(id))));
   const left = await Promise.all([...people].map((id) => inClerk(clerk.users.getUser(id))));

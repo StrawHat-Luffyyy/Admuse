@@ -21,6 +21,7 @@ import { getBillingDate, getProfile, getTeamName, getTeamsLeft, type Profile } f
 import { requireWorkspace } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { getUsage } from "@/lib/data/studio";
+import { settleVisit } from "@/lib/jobs/visit";
 import { resetsOn } from "@/lib/limits";
 import { isTeam } from "@/lib/workspace";
 
@@ -34,6 +35,7 @@ const PLAN_NAME = { free: "Free", pro: "Pro", team: "Team", "unpaid-team": "No p
 
 async function ProfileHeader() {
   const { workspaceId, entitlements } = await requireWorkspace();
+  await settleVisit(workspaceId);
   const { left } = await getUsage(workspaceId, entitlements.generations);
   return <AppHeader credits={left} account={<AccountButton />} className="shrink-0" />;
 }
@@ -130,6 +132,7 @@ function Person({ profile }: { profile: Profile }) {
 async function ProfileContent() {
   const session = await requireWorkspace();
   const { workspaceId, userId, entitlements, isAdmin } = session;
+  await settleVisit(workspaceId);
   const paid = entitlements.plan === "pro" || entitlements.plan === "team";
   const inTeam = isTeam(workspaceId);
   const [profile, teamName, billing, usage, teams] = await Promise.all([

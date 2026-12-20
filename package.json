@@ -18,6 +18,8 @@
     "check:sweep": "tsx --conditions=react-server scripts/check-sweep.ts",
     "check:credits": "tsx --conditions=react-server scripts/check-credits.ts",
     "check:delete": "tsx --conditions=react-server scripts/check-delete.ts",
+    "sweep": "tsx --conditions=react-server scripts/sweep.ts",
+    "audit:credits": "tsx scripts/audit-credits.ts",
     "check:billing": "tsx scripts/check-billing.ts"
   },
   "dependencies": {
