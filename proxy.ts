@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 // every page, layout and server action. A plain prefix check, because Clerk
 // deprecated createRouteMatcher in favor of those per-resource checks.
 const AUTH_PAGES = ["/sign-in", "/sign-up"];
-const PUBLIC_PAGES = [...AUTH_PAGES, "/pricing"];
+const PUBLIC_PAGES = [...AUTH_PAGES, "/pricing", "/privacy", "/terms"];
 /** The landing page. Compared exactly, because every path starts with "/". */
 const HOME = "/";
 /** Search engines read these without a session. Only these exact paths. */

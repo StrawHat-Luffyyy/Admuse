@@ -5,7 +5,7 @@ import { AccountButton } from "@/components/account-button";
 import { AppHeader } from "@/components/app-header";
 import { PlanAction, PlanActionFallback } from "@/components/pricing/plan-action";
 import { PlanCard } from "@/components/pricing/plan-card";
-import { Barcode } from "@/components/ui/barcode";
+import { SiteFooter } from "@/components/site-footer";
 import { CornerFrame } from "@/components/ui/corner-frame";
 import { ImageTile } from "@/components/ui/image-tile";
 import { Pill } from "@/components/ui/pill";
@@ -129,17 +129,7 @@ export default function PricingPage() {
         </CornerFrame>
       </main>
 
-      <footer className="flex items-center justify-between rounded-b-xl border-hairline border-t-0 border-line/60 px-4 py-5 sm:px-8">
-        <Barcode className="h-5" />
-        <p className="flex items-center gap-4 font-display text-label text-muted uppercase">
-          AdMuse / Pricing
-          <span aria-hidden className="flex gap-1.5">
-            <span className="size-2.5 bg-muted" />
-            <span className="size-2.5 bg-muted" />
-            <span className="size-2.5 bg-muted" />
-          </span>
-        </p>
-      </footer>
+      <SiteFooter page="Pricing" />
     </div>
   );
 }

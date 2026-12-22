@@ -2,3 +2,16 @@
 const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 
 export const SITE_URL = host ? `https://${host}` : "http://localhost:3000";
+
+/**
+ * Who runs AdMuse, for /privacy and /terms. Public, on the site and in the repo.
+ * npm run check:launch fails while a "TO FILL IN" is left.
+ */
+export const OPERATOR = {
+  name: "[TO FILL IN: legal name]",
+  email: "[TO FILL IN: contact address]",
+  country: "[TO FILL IN: country]",
+};
+
+/** Change it with every change to the privacy policy or the terms. */
+export const LEGAL_UPDATED = "22 December 2026";
