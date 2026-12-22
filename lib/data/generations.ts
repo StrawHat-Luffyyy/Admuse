@@ -7,7 +7,7 @@
 
 import { randomUUID } from "node:crypto";
 import { ACTIONS, type ExtraAction, EXTRAS, isExtraAction, isPillAction, type JobAction, type PillAction } from "@/lib/actions";
-import type { AspectRatio } from "@/lib/aspect";
+import { type AspectRatio, type FillRatio, FILLS, isFillRatio } from "@/lib/aspect";
 import { resultPublicId, type ResultImage } from "@/lib/cloudinary/generate";
 import { isCloudinaryPublicId } from "@/lib/cloudinary/delivery";
 import { take } from "@/lib/data/rate-limits";
@@ -335,17 +335,23 @@ export async function retryJob(workspaceId: WorkspaceId, chatId: string, failedI
 }
 
 /**
- * Queues the 16:9 fill of one finished ad. Each ad gets one, so asking again while
+ * Queues the 16:9 or 9:16 fill of one finished ad. Each ad gets one of each, so asking again while
  * it runs or after it finished is "already". Only a failure can be tried again,
  * once each. "missing": no such ad of the caller's that Cloudinary holds.
  */
-export async function queueFill(workspaceId: WorkspaceId, chatId: string, variationId: string, allowance: Allowance): Promise<{ queued: string } | TooMany | "already" | "missing"> {
-  return queueExtra("fill", workspaceId, chatId, allowance, (tx) => findAd(tx, workspaceId, chatId, variationId));
+export async function queueFill(
+  workspaceId: WorkspaceId,
+  chatId: string,
+  variationId: string,
+  ratio: FillRatio,
+  allowance: Allowance,
+): Promise<{ queued: string } | TooMany | "already" | "missing"> {
+  return queueExtra(FILLS[ratio], workspaceId, chatId, allowance, (tx) => findAd(tx, workspaceId, chatId, variationId));
 }
 
 /**
  * Queues the upscale of the picture that one size of a finished ad is cut from: the ad
- * itself, or its finished fill for 16:9. Each picture gets one, on the same terms as a
+ * itself, or its finished fill for 16:9 and 9:16. Each picture gets one, on the same terms as a
  * fill. "not included": the plan has no HD, so nothing is looked up or charged.
  */
 export async function queueUpscale(
@@ -358,8 +364,8 @@ export async function queueUpscale(
   if (!hdDownload) return "not included";
   return queueExtra("upscale", workspaceId, chatId, allowance, async (tx) => {
     const ad = await findAd(tx, workspaceId, chatId, variationId);
-    if (!ad || ratio !== "16:9") return ad;
-    return tx.orm.public.Asset.where({ chatId, workspaceId, kind: "fill", parentId: ad.id }).select("id", "publicId").first();
+    if (!ad || !isFillRatio(ratio)) return ad;
+    return tx.orm.public.Asset.where({ chatId, workspaceId, kind: FILLS[ratio], parentId: ad.id }).select("id", "publicId").first();
   });
 }
 

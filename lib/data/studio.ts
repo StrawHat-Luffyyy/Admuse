@@ -13,14 +13,14 @@ import { connection } from "next/server";
 import { z } from "zod";
 import { db } from "@/prisma/db";
 import type { ExtraAction, PillAction } from "@/lib/actions";
-import { ASPECT_RATIOS, type AspectRatio } from "@/lib/aspect";
+import { ASPECT_RATIOS, type AspectRatio, FILLS, isFillRatio } from "@/lib/aspect";
 import { isCloudinaryPublicId, signedImageUrl } from "@/lib/cloudinary/delivery";
 import { fileNameOf, type Frame, frameOf, renderAd } from "@/lib/cloudinary/render";
 import type { UploadedPhoto } from "@/lib/cloudinary/uploads";
 import { isParentGone, isUniqueViolation, OverLimit, queueJobs, type Spend, tooMany, type TooMany, usedThisMonth, wasSubmitted } from "@/lib/data/generations";
 import { isSamplePublicId, SAMPLE_PRODUCT, sampleSrc } from "@/lib/data/sample-images";
 import type { Entitlements } from "@/lib/entitlements";
-import { STANDARD_SIZE } from "@/lib/plans";
+import { standardSize } from "@/lib/plans";
 import { upscaledSize } from "@/lib/upscale";
 import type { Workspace, WorkspaceId } from "@/lib/workspace";
 import type { Chat, ChatHistory, ImageRef, Message, SizeView, UpscaleView, Usage, Variation, Version } from "@/lib/data/types";
@@ -63,20 +63,19 @@ function sizesOf(
   nameFor: (ratio: AspectRatio) => string,
   hd: boolean,
 ): Record<AspectRatio, SizeView> {
-  const fill = extraOf("fill", ad.id);
-
   function sizeOf(ratio: AspectRatio): SizeView {
     const name = nameFor(ratio);
     // Cloudinary doesn't hold the samples, so the page crops them and every size saves the same file.
     if (image.sample) return { status: "ready", image, download: image.src, fileName: `${name}.${ad.format}` };
-    const source = ratio === "16:9" ? fill.picture : ad;
+    const fill = isFillRatio(ratio) ? extraOf(FILLS[ratio], ad.id) : null;
+    const source = fill ? fill.picture : ad;
     if (!source) {
-      if (!fill.job) return { status: "missing" };
+      if (!fill?.job) return { status: "missing" };
       const { id, status, error } = fill.job;
       return status === "queued" || status === "running" ? { status, jobId: id } : { status: "failed", error: error ?? NO_REASON };
     }
     const upscale = extraOf("upscale", source.id);
-    const { src, download, width, height } = renderAd((hd && upscale.picture) || source, ratio, ad.headline, name, hd ? Infinity : STANDARD_SIZE);
+    const { src, download, width, height } = renderAd((hd && upscale.picture) || source, ratio, ad.headline, name, hd ? Infinity : standardSize(ratio));
     const alt = ad.headline ? `${image.alt}, with the headline "${ad.headline}"` : image.alt;
     return {
       status: "ready",
@@ -165,7 +164,7 @@ export async function getChat(
   if (!chat) return null;
   const oldest = oldestShown(historyDays);
   if (oldest !== null && new Date(chat.updatedAt) < new Date(oldest)) return "hidden";
-  const longest = hdDownload ? FULL : STANDARD_SIZE;
+  const longest = hdDownload ? FULL : standardSize("1:1");
 
   const [messages, assets, generations] = await Promise.all([
     db.orm.public.Message.where({ chatId, workspaceId }).orderBy((m) => m.seq.asc()).all(),

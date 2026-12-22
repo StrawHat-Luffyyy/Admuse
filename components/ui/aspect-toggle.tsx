@@ -1,11 +1,8 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent } from "react";
+import { ASPECT_RATIOS, type AspectRatio } from "@/lib/aspect";
 import { cn } from "@/lib/cn";
-
-export type AspectRatio = "1:1" | "4:5" | "16:9";
-
-const RATIOS: AspectRatio[] = ["1:1", "4:5", "16:9"];
 
 type AspectToggleProps = {
   value?: AspectRatio;
@@ -38,14 +35,14 @@ export function AspectToggle({
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    const next = (index + step + RATIOS.length) % RATIOS.length;
-    select(RATIOS[next]);
+    const next = (index + step + ASPECT_RATIOS.length) % ASPECT_RATIOS.length;
+    select(ASPECT_RATIOS[next]!);
     refs.current[next]?.focus();
   }
 
   return (
-    <div role="radiogroup" aria-label={label} className={cn("grid grid-cols-3 gap-4", className)}>
-      {RATIOS.map((ratio, index) => {
+    <div role="radiogroup" aria-label={label} className={cn("grid grid-cols-4 gap-3", className)}>
+      {ASPECT_RATIOS.map((ratio, index) => {
         const checked = ratio === selected;
         return (
           <button

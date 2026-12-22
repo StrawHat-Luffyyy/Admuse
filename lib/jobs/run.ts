@@ -1,6 +1,7 @@
 import "server-only";
 import { setTimeout as sleep } from "node:timers/promises";
 import { checkGeneration, claimResult, GenerationRefused, startGeneration } from "@/lib/cloudinary/generate";
+import { fillRatioOf } from "@/lib/aspect";
 import { runEffect, runFill, runUpscale } from "@/lib/cloudinary/effects";
 import { claimJob, type ClaimedJob, completeJob, DEADLINE_SECONDS, failJob, NO_ANSWER_SECONDS, saveTask } from "@/lib/data/generations";
 import { take } from "@/lib/data/rate-limits";
@@ -36,8 +37,9 @@ export async function runJobs(workspaceId: WorkspaceId, ids: string[]): Promise<
 /** Starts a job once. Returns the task to follow, or null when an effect has already finished. */
 async function start(workspaceId: WorkspaceId, job: ClaimedJob): Promise<string | null> {
   const { id: generationId, action, prompt, sourcePublicId, sourceWidth: width, sourceHeight: height } = job;
-  if (action === "fill") {
-    await runFill({ workspaceId, generationId, sourcePublicId, ratio: "16:9", width, height });
+  const ratio = fillRatioOf(action);
+  if (ratio) {
+    await runFill({ workspaceId, generationId, sourcePublicId, ratio, width, height });
     return null;
   }
   if (action === "upscale") {

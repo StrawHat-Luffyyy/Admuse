@@ -139,8 +139,8 @@ async function repeatsAndFills() {
   const ad = (await jobs(user))[0]!.id;
   await claimJob(id, ad);
   await completeJob(id, ad, { publicId: resultPublicId(ad), width: 10, height: 10, format: "jpg" });
-  check("16:9 is refused when the day is full", isFull(await queueFill(id, one.chatId, ad, { limit: 1_000, free: { ...allowance.free!, perDay: 1 } })));
-  check("and counts when it isn't", typeof (await queueFill(id, one.chatId, ad, allowance)) === "object" && (await pool(allowance)) === 2);
+  check("16:9 is refused when the day is full", isFull(await queueFill(id, one.chatId, ad, "16:9", { limit: 1_000, free: { ...allowance.free!, perDay: 1 } })));
+  check("and counts when it isn't", typeof (await queueFill(id, one.chatId, ad, "16:9", allowance)) === "object" && (await pool(allowance)) === 2);
 }
 
 /** Cloudinary's own ids are saved and used. The two calls to Cloudinary are stand-ins, so nothing is asked or started. */

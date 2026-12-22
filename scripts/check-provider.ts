@@ -18,7 +18,7 @@ import { z } from "zod";
 import { cloudinary, credentials, withTimeout } from "@/lib/cloudinary/client";
 import { signedImageUrl } from "@/lib/cloudinary/delivery";
 import { checkGeneration, claimResult, GenerationRefused, resultPublicId, startGeneration } from "@/lib/cloudinary/generate";
-import { FILLS } from "@/lib/aspect";
+import { fillRatioOf } from "@/lib/aspect";
 import { imageModel } from "@/lib/cloudinary/image-models";
 import { runEffect, runFill, runUpscale, type EffectName } from "@/lib/cloudinary/effects";
 import { signUpload } from "@/lib/cloudinary/uploads";
@@ -40,7 +40,7 @@ function argument(name: string): string | undefined {
 }
 
 const action = (argument("action") ?? "generate") as "generate" | "fill" | "fill_tall" | "upscale" | EffectName;
-const fillRatio = action === FILLS["16:9"] ? "16:9" : action === FILLS["9:16"] ? "9:16" : null;
+const fillRatio = fillRatioOf(action);
 
 /** Effects bill as transformations, models as Image Generation credits. */
 async function creditsUsed(): Promise<string> {
@@ -76,8 +76,8 @@ async function effect(name: EffectName, sourcePublicId: string): Promise<string>
 async function make(sourcePublicId: string, size: { width: number; height: number }): Promise<string> {
   if (action === "generate") return generate(sourcePublicId);
   if (action === "upscale") await runUpscale({ workspaceId, generationId, sourcePublicId, ...size });
-  else if (action === "fill" || action === "fill_tall") await runFill({ workspaceId, generationId, sourcePublicId, ratio: fillRatio!, ...size });
-  else return effect(action, sourcePublicId);
+  else if (action === "background" || action === "remove") return effect(action, sourcePublicId);
+  else await runFill({ workspaceId, generationId, sourcePublicId, ratio: fillRatio!, ...size });
   return "completed";
 }
 

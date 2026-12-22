@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { ExtendFrame } from "@/components/studio/extend-frame";
 import { HeadlineForm } from "@/components/studio/headline-form";
 import { UpscaleRow } from "@/components/studio/upscale-row";
@@ -33,6 +33,8 @@ export function VersionDemo() {
 
 const nothing = async () => ({});
 
+const FRAME_LIMIT = { "16:9": undefined, "9:16": "max-w-48" };
+
 const NOW = { width: 1024, height: 1024 };
 const LARGE = { width: 4096, height: 4096 };
 
@@ -49,15 +51,19 @@ export function UpscaleDemo() {
   );
 }
 
-/** The headline field, and the 16:9 size before its picture exists. */
+/** The headline field, and 16:9 and 9:16 before their pictures exist. */
 export function PreviewDemo() {
   return (
     <div className="grid w-full gap-6">
       <Labeled label="Headline"><HeadlineForm saved="Morning in a cup" onSave={nothing} /></Labeled>
       <div className="grid gap-6 sm:grid-cols-3">
-        <ExtendFrame image={DONE} view={{ status: "missing" }} onExtend={nothing} />
-        <ExtendFrame image={DONE} view={{ status: "running", jobId: "r" }} />
-        <ExtendFrame image={DONE} view={{ status: "failed", error: "This one took too long." }} onExtend={nothing} />
+        {(["16:9", "9:16"] as const).map((ratio) => (
+          <Fragment key={ratio}>
+            <ExtendFrame ratio={ratio} image={DONE} view={{ status: "missing" }} onExtend={nothing} className={FRAME_LIMIT[ratio]} />
+            <ExtendFrame ratio={ratio} image={DONE} view={{ status: "running", jobId: "r" }} className={FRAME_LIMIT[ratio]} />
+            <ExtendFrame ratio={ratio} image={DONE} view={{ status: "failed", error: "This one took too long." }} onExtend={nothing} className={FRAME_LIMIT[ratio]} />
+          </Fragment>
+        ))}
       </div>
     </div>
   );

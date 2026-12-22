@@ -22,11 +22,11 @@ export const ACTIONS: Record<PillAction, ActionSpec> = {
 };
 
 /**
- * What else each picture can get, once, and what it costs: an ad its 16:9 fill, and an ad
- * or a fill its upscale. They aren't pills: they add no message, and their result stays
+ * What else each picture can get, once, and what it costs: an ad its 16:9 and 9:16
+ * fills, and an ad or a fill its upscale. They aren't pills: they add no message, and their result stays
  * hidden under the picture it was made from.
  */
-export const EXTRAS = { fill: 1, upscale: 1 } as const;
+export const EXTRAS = { fill: 1, fill_tall: 1, upscale: 1 } as const;
 
 export type ExtraAction = keyof typeof EXTRAS;
 

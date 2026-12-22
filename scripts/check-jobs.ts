@@ -7,7 +7,7 @@
 
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
-import type { AspectRatio } from "@/lib/aspect";
+import { type AspectRatio, type FillRatio, FILLS } from "@/lib/aspect";
 import { plainWords, thingToRemove } from "@/lib/actions/effect-text";
 import { resultPublicId } from "@/lib/cloudinary/generate";
 import * as generations from "@/lib/data/generations";
@@ -43,14 +43,15 @@ const createChat = async (user: Workspace, input: NoSpend<Parameters<typeof stud
 const sendMessage = async (user: Workspace, chatId: string, input: NoSpend<Parameters<typeof studio.sendMessage>[2]>) =>
   fits(await studio.sendMessage(user, chatId, { ...input, ...spend } as Parameters<typeof studio.sendMessage>[2]));
 const retryJob = async (id: WorkspaceId, chatId: string, failedId: string) => fits(await generations.retryJob(id, chatId, failedId, allowance));
-const queueFill = async (id: WorkspaceId, chatId: string, ad: string) => fits(await generations.queueFill(id, chatId, ad, allowance));
+const queueFill = async (id: WorkspaceId, chatId: string, ad: string, ratio: FillRatio) => fits(await generations.queueFill(id, chatId, ad, ratio, allowance));
 const queueUpscale = async (id: WorkspaceId, chatId: string, ad: string, ratio: AspectRatio) =>
   fits(await generations.queueUpscale(id, chatId, ad, ratio, { ...allowance, hdDownload: true }));
 
-function check(name: string, ok: boolean, detail: unknown = "") {
+function report(name: string, ok: boolean, detail: unknown = "") {
   if (!ok) failures += 1;
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail === "" ? "" : `  (${JSON.stringify(detail)})`}`);
 }
+const check = report;
 
 /** A product photo that isn't in Cloudinary, so any start is refused before it costs anything. */
 function newChatInput() {
@@ -220,15 +221,16 @@ async function editGuards() {
   check("a retried edit keeps its action, source and text, once", queued.length === 1 && again?.action === "background" && again.sourceAssetId === mine.original.id && again.prompt === failed[1]!.prompt);
 }
 
-/** The 16:9 fill is paid, so each ad gets one, however often it is asked for. */
-async function fills() {
+/** A fill is paid, so each ad gets one of each size, however often it is asked for. */
+async function fills(ratio: FillRatio) {
+  const check = (name: string, ok: boolean, detail?: unknown) => report(`${ratio}: ${name}`, ok, detail);
   const { chatId, original } = await chatWithAd();
   const ad = original.generationId!;
-  const ask = () => queueFill(userA.workspaceId, chatId, ad);
+  const ask = () => queueFill(userA.workspaceId, chatId, ad, ratio);
   const queuedOf = (results: Awaited<ReturnType<typeof ask>>[]) => results.flatMap((r) => (typeof r === "object" ? [r.queued] : []));
-  const fillsOfAd = () => db.orm.public.Generation.where({ sourceAssetId: original.id, action: "fill" }).all();
+  const fillsOfAd = () => db.orm.public.Generation.where({ sourceAssetId: original.id, action: FILLS[ratio] }).all();
 
-  const outside = await Promise.all([queueFill(userB.workspaceId, chatId, ad), queueFill(userA.workspaceId, chatId, randomUUID())]);
+  const outside = await Promise.all([queueFill(userB.workspaceId, chatId, ad, ratio), queueFill(userA.workspaceId, chatId, randomUUID(), ratio)]);
   check("a fill of someone else's or an unknown ad is refused", outside.join() === "missing,missing" && (await fillsOfAd()).length === 0, outside);
 
   const first = queuedOf(await Promise.all([ask(), ask(), ask()]));
@@ -250,14 +252,37 @@ async function fills() {
 
   const third = queuedOf([await ask()])[0]!;
   const filled = await finish(third);
-  check("a finished fill is stored under its ad", filled.kind === "fill" && filled.parentId === original.id && filled.rootId === original.id && filled.headline === null);
+  check("a finished fill is stored under its ad", filled.kind === FILLS[ratio] && filled.parentId === original.id && filled.rootId === original.id && filled.headline === null);
   check("it isn't selected", (await selected(chatId)) === original.id);
   check("it can't be selected, edited or given a headline", !(await selectVariation(userA.workspaceId, chatId, third)) && (await edit(chatId, third)) === "no-source" && !(await saveHeadline(userA.workspaceId, chatId, third, "x")));
   const again = await Promise.all([ask(), ask()]);
   check("asking again after it finished makes nothing", again.join() === "already,already" && (await fillsOfAd()).length === 3, again);
 }
 
-/** An upscale is paid too: one for each picture, so one for the ad and one for its fill. */
+/** 16:9 and 9:16 are separate pictures: one ad gets both, each made and charged once, even when all are asked for at once. */
+async function bothFills() {
+  const { chatId, original } = await chatWithAd();
+  const ad = original.generationId!;
+  const ratios: FillRatio[] = ["16:9", "9:16", "16:9", "9:16", "16:9", "9:16"];
+  const askAll = (id: WorkspaceId) => Promise.all(ratios.map((ratio) => queueFill(id, chatId, ad, ratio)));
+  const jobsAndCharges = async () => {
+    const jobs = (await db.orm.public.Generation.where({ sourceAssetId: original.id }).all()).filter((row) => row.action === "fill" || row.action === "fill_tall");
+    const charges = await Promise.all(jobs.map(({ id }) => db.orm.public.CreditEntry.where({ generationId: id, kind: "charge" }).all()));
+    return { actions: jobs.map((row) => row.action).sort().join(), charges: charges.flat().map((row) => row.delta).join() };
+  };
+  const twoOnce = { actions: "fill,fill_tall", charges: "1,1" };
+
+  const outside = await askAll(userB.workspaceId);
+  check("another workspace is refused both sizes", outside.every((r) => r === "missing") && (await jobsAndCharges()).actions === "", outside);
+  const queued = (await askAll(userA.workspaceId)).flatMap((r) => (typeof r === "object" ? [r.queued] : []));
+  const made = await jobsAndCharges();
+  check("three 16:9 and three 9:16 asked for at once make two jobs and two charges", queued.length === 2 && JSON.stringify(made) === JSON.stringify(twoOnce), made);
+  await Promise.all(queued.map(finish));
+  const again = await askAll(userA.workspaceId);
+  check("asking again after both finished makes nothing", again.every((r) => r === "already") && JSON.stringify(await jobsAndCharges()) === JSON.stringify(twoOnce));
+}
+
+/** An upscale is paid too: one for each picture, so one for the ad and one for each of its fills. */
 async function upscales() {
   const { chatId, original } = await chatWithAd();
   const ad = original.generationId!;
@@ -265,8 +290,8 @@ async function upscales() {
   const queuedOf = (results: Awaited<ReturnType<typeof ask>>[]) => results.flatMap((r) => (typeof r === "object" ? [r.queued] : []));
   const upscalesOf = (assetId: string) => db.orm.public.Generation.where({ sourceAssetId: assetId, action: "upscale" }).all();
 
-  const outside = await Promise.all([ask("1:1", userB.workspaceId), ask("1:1", userA.workspaceId, randomUUID()), ask("16:9")]);
-  check("an upscale of someone else's ad, an unknown ad or a 16:9 that isn't made is refused", outside.join() === "missing,missing,missing" && (await upscalesOf(original.id)).length === 0, outside);
+  const outside = await Promise.all([ask("1:1", userB.workspaceId), ask("1:1", userA.workspaceId, randomUUID()), ask("16:9"), ask("9:16")]);
+  check("an upscale of someone else's ad, an unknown ad or a fill that isn't made is refused", outside.join() === "missing,missing,missing,missing" && (await upscalesOf(original.id)).length === 0, outside);
   check("a plan without HD can't upscale", (await generations.queueUpscale(userA.workspaceId, chatId, ad, "1:1", { ...allowance, hdDownload: false })) === "not included" && (await upscalesOf(original.id)).length === 0);
 
   const first = queuedOf(await Promise.all([ask("1:1"), ask("4:5"), ask("1:1")]));
@@ -285,10 +310,12 @@ async function upscales() {
   const again = await Promise.all([ask("1:1"), ask("4:5")]);
   check("asking again after it finished makes nothing", again.join() === "already,already" && (await upscalesOf(original.id)).length === 2, again);
 
-  const fill = await finish(((await queueFill(userA.workspaceId, chatId, ad)) as { queued: string }).queued);
-  const wide = queuedOf(await Promise.all([ask("16:9"), ask("16:9")]));
-  const wideBig = await finish(wide[0]!);
-  check("the 16:9 picture gets its own, once", wide.length === 1 && wideBig.kind === "upscale" && wideBig.parentId === fill.id && wideBig.rootId === original.id && (await ask("16:9")) === "already");
+  for (const ratio of ["16:9", "9:16"] as const) {
+    const fill = await finish(((await queueFill(userA.workspaceId, chatId, ad, ratio)) as { queued: string }).queued);
+    const asked = queuedOf(await Promise.all([ask(ratio), ask(ratio)]));
+    const larger = await finish(asked[0]!);
+    check(`the ${ratio} picture gets its own, once`, asked.length === 1 && larger.kind === "upscale" && larger.parentId === fill.id && larger.rootId === original.id && (await ask(ratio)) === "already");
+  }
 }
 
 async function headlines() {
@@ -359,7 +386,7 @@ async function main() {
   try {
     await db.execute(db.raw.sql`INSERT INTO "Workspace" ("id") VALUES (${userB.workspaceId}), (${otherTeamB.workspaceId})`.affectedCount().build());
     // Independent chats, so the parts run side by side.
-    const parts = await Promise.allSettled([submits(), races(), crashes(), refusals(), versions(), editGuards(), fills(), upscales(), headlines(), teams()]);
+    const parts = await Promise.allSettled([submits(), races(), crashes(), refusals(), versions(), editGuards(), fills("16:9"), fills("9:16"), bothFills(), upscales(), headlines(), teams()]);
     for (const part of parts) if (part.status === "rejected") check("a part stopped early", false, String(part.reason));
   } finally {
     for (const { workspaceId } of [userA, userB, teamA, otherTeamB]) {

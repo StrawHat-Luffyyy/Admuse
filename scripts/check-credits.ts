@@ -169,8 +169,8 @@ async function fills() {
   await claimJob(id, ad);
   // A public id only Cloudinary results have, so the ad can be extended.
   await completeJob(id, ad, { publicId: resultPublicId(ad), width: 10, height: 10, format: "jpg" });
-  check("a fill in a full month is refused", isLeft(await queueFill(id, chatId, ad, upTo(1)), 0) && (await used(id)) === 1);
-  const asks = await Promise.all([1, 2, 3].map(() => queueFill(id, chatId, ad, upTo(2))));
+  check("a fill in a full month is refused", isLeft(await queueFill(id, chatId, ad, "16:9", upTo(1)), 0) && (await used(id)) === 1);
+  const asks = await Promise.all([1, 2, 3].map(() => queueFill(id, chatId, ad, "16:9", upTo(2))));
   check("a fill pressed three times is charged once", asks.filter((r) => typeof r === "object" && "queued" in r).length === 1 && (await used(id)) === 2, asks);
 
   const upscale = (limit: number, hdDownload = true) => queueUpscale(id, chatId, ad, "1:1", { ...upTo(limit), hdDownload });

@@ -18,6 +18,7 @@ import { ImageTile } from "@/components/ui/image-tile";
 import { Sheet } from "@/components/ui/sheet";
 import type { ActionState } from "@/lib/action-state";
 import { cn } from "@/lib/cn";
+import type { FillRatio } from "@/lib/aspect";
 import type { AspectRatio, Chat, Message, PillAction, StudioLimits } from "@/lib/data/types";
 
 type ChatWorkspaceProps = {
@@ -28,8 +29,8 @@ type ChatWorkspaceProps = {
   send: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   retry: (variationId: string) => Promise<ActionState>;
   select: (variationId: string) => Promise<ActionState>;
-  /** Makes an ad's 16:9 version. */
-  extend: (variationId: string) => Promise<ActionState>;
+  /** Makes an ad's 16:9 or 9:16 version. */
+  extend: (variationId: string, ratio: FillRatio) => Promise<ActionState>;
   /** Makes the picture behind one size of an ad larger. */
   upscale: (variationId: string, ratio: AspectRatio) => Promise<ActionState>;
   saveHeadline: (variationId: string, text: string) => Promise<ActionState>;
@@ -168,7 +169,7 @@ export function ChatWorkspace({ chat, senders, limits, send, retry, select, exte
             }
           : undefined
       }
-      onExtend={ownAd ? () => extend(selected.id) : undefined}
+      onExtend={ownAd ? (fill) => extend(selected.id, fill) : undefined}
       onUpscale={ownAd && limits.canUpscale ? () => upscale(selected.id, ratio) : undefined}
       canUpgrade={limits.canUpgrade}
       onHeadline={ownAd ? (text) => saveHeadline(selected.id, text) : undefined}

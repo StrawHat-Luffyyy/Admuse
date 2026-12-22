@@ -4,12 +4,12 @@ import { signedUrl } from "@/lib/cloudinary/delivery";
 
 // One finished ad: cut to a size, with its headline drawn on top. Nothing here is
 // stored. Each result is a signed URL, so changing the headline costs nothing.
-// The 16:9 picture is the exception: it must already be a stored fill.
+// The 16:9 and 9:16 pictures are the exception: each must already be a stored fill.
 
 type Source = { publicId: string; width: number; height: number };
 export type Frame = { width: number; height: number };
 
-const RATIO: Record<AspectRatio, number> = { "1:1": 1, "4:5": 4 / 5, "16:9": 16 / 9 };
+const RATIO: Record<AspectRatio, number> = { "1:1": 1, "4:5": 4 / 5, "16:9": 16 / 9, "9:16": 9 / 16 };
 
 /** The largest frame of this shape inside the image, so nothing is enlarged. */
 export function frameOf({ width, height }: Frame, ratio: AspectRatio): Frame {
@@ -42,8 +42,13 @@ function fontOf(text: string, size: number): string {
   return `${/\p{Script=Cyrillic}/u.test(text) ? "Montserrat" : "Space%20Grotesk"}%40google_${size}_700_center`;
 }
 
+/** Where the headline starts, as a part of the height. On 9:16, Instagram covers the top 14% with the profile icon. */
+function headlineTop(ratio: AspectRatio): number {
+  return ratio === "9:16" ? 0.15 : 0.07;
+}
+
 /** The text must come from lib/headline.ts: one character that can't be drawn breaks the image. */
-function headlineLayer(text: string, frame: Frame): string {
+function headlineLayer(text: string, frame: Frame, ratio: AspectRatio): string {
   const short = Math.min(frame.width, frame.height);
   const line = Math.round(Math.min(frame.width * 0.84, short * 1.2));
   const wanted = short * (text.length <= 20 ? 0.09 : text.length <= 40 ? 0.07 : 0.055);
@@ -51,7 +56,7 @@ function headlineLayer(text: string, frame: Frame): string {
   return [
     `c_fit,co_white,l_text:${fontOf(text, size)}:${encodeText(text)},w_${line}`,
     `co_black,e_shadow:60,x_0,y_${Math.max(1, Math.round(size / 18))}`,
-    `fl_layer_apply,g_north,y_${Math.round(frame.height * 0.07)}`,
+    `fl_layer_apply,g_north,y_${Math.round(frame.height * headlineTop(ratio))}`,
   ].join("/");
 }
 
@@ -73,7 +78,7 @@ const SCREEN_SIZE = 1600;
 export function renderAd(source: Source, ratio: AspectRatio, headline: string | null, fileName: string, longest = Infinity): { src: string; download: string } & Frame {
   if (!/^[a-z0-9-]+$/.test(fileName)) throw new Error("A download's name may only have a-z, 0-9 and hyphens.");
   const frame = shrinkTo(frameOf(source, ratio), longest);
-  const picture = [`c_fill,g_auto,h_${frame.height},w_${frame.width}`, ...(headline ? [headlineLayer(headline, frame)] : [])].join("/");
+  const picture = [`c_fill,g_auto,h_${frame.height},w_${frame.width}`, ...(headline ? [headlineLayer(headline, frame, ratio)] : [])].join("/");
   return {
     ...frame,
     src: signedUrl(source.publicId, `${picture}/${Math.max(frame.width, frame.height) > SCREEN_SIZE ? `c_limit,h_${SCREEN_SIZE},w_${SCREEN_SIZE}/` : ""}f_auto,q_auto`),

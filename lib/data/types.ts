@@ -34,7 +34,7 @@ export type Variation = {
   version?: Version;
 };
 
-/** One ad at one size. Only 16:9 can be anything but ready: it is made by AI, once, when asked for. */
+/** One ad at one size. Only 16:9 and 9:16 can be anything but ready: AI makes each, once, when asked for. */
 export type SizeView =
   | { status: "ready"; image: ImageRef; download: string; fileName: string; upscale?: UpscaleView }
   | { status: "missing" }
