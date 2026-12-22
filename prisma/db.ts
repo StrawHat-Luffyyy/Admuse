@@ -11,13 +11,26 @@ import contractJson from "./contract.json" with { type: "json" };
 /** Per server. A studio page reads several things at once, and the direct URL allows 45 connections in all. */
 const MAX_CONNECTIONS = 5;
 
+/** Postgres cancels a query that takes longer, so a stuck one can't keep its connection. */
+const QUERY_LIMIT_MS = 15_000;
+
+function connectionUrl(): string {
+  // The pooler, once it is chosen (see .env.example). It refuses every connection that asks for a query limit.
+  const pooled = process.env["DATABASE_URL_POOLED"];
+  if (pooled) return pooled;
+  // Prisma's own commands use DATABASE_URL as it is, so a slow migration has no limit.
+  const direct = process.env["DATABASE_URL"];
+  if (!direct) throw new Error("DATABASE_URL is not set. Add it to .env (see .env.example).");
+  const url = new URL(direct);
+  // It has to be asked for here: Prisma's proxy sends "no limit" otherwise, which overrides one set on the database.
+  url.searchParams.set("statement_timeout", String(QUERY_LIMIT_MS));
+  return url.toString();
+}
+
 function createDb() {
-  // The pooler, once it is chosen (see .env.example). Prisma's own commands always use DATABASE_URL.
-  const url = process.env["DATABASE_URL_POOLED"] || process.env["DATABASE_URL"];
-  if (!url) throw new Error("DATABASE_URL is not set. Add it to .env (see .env.example).");
   return postgres({
     contract: contractFromJson<Contract>(contractJson),
-    url,
+    url: connectionUrl(),
     poolOptions: { connectionTimeoutMillis: 10_000, idleTimeoutMillis: 30_000, max: MAX_CONNECTIONS },
   });
 }
