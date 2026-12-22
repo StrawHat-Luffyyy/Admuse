@@ -187,7 +187,7 @@ Branch `feat/14-abuse-limits`, cut from `main`.
 
 - [x] 1. `prisma/db.ts` with the optional pooled URL and `max: 5`, and `DATABASE_URL_POOLED` in `.env.example`. Nothing changes in `.env`. (check: `check:credits` and `check:jobs` pass on the direct URL, and again with the pooled one set for that run only)
 - [ ] 2. `npm run setup:db`. Ask before running it, because it changes a database setting. (check: a new connection reports 15 s, direct and pooled, a 20 s sleep is cancelled at 15 s, and the next query works)
-- [ ] 3. `docs/data-model.md` and the contract, `contract emit`, plan the migration, read its SQL, then apply it. Ask before applying. (check: `migration status` is clean, and `check:db` refuses a count of 0 and an empty key)
+- [x] 3. `docs/data-model.md` and the contract, `contract emit`, plan the migration, read its SQL, then apply it. Ask before applying. (check: `migration status` is clean, and `check:db` refuses a count of 0 and an empty key)
 - [ ] 4. `lib/rate-limits.ts` (rules), `lib/data/rate-limits.ts` (`take()`), and `scripts/check-limits.ts`. (check: 50 at once on a limit of 10 lets exactly 10 through, a new window starts at 0, and a cost above the limit is refused)
 - [ ] 5. The four prompt actions and uploads. (check: in the browser as Ada, with her counter filled by hand, each gives its message, and a new chat is refused before Cloudinary is asked. Remove the row afterwards.)
 - [ ] 6. `Allowance`, the Free limits in `queue()`, and the messages. Update the check scripts to the new parameter. (check: `check:limits` covers the cases under Verification, and `check:credits` and `check:jobs` pass)

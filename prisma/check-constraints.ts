@@ -154,6 +154,8 @@ const cases: Case[] = [
     sql: `INSERT INTO "CreditEntry" ("workspaceId", "periodStart", "delta", "kind", "reason") VALUES ('${u1}', '${month}', 0, 'adjustment', 'x')`,
   },
   { name: "usage never goes below 0", expect: "23514", sql: `UPDATE "UsagePeriod" SET "used" = -1 WHERE "workspaceId" = '${u1}'` },
+  { name: "a rate limit counts at least one", expect: "23514", sql: `INSERT INTO "RateLimit" ("key", "windowStart", "count") VALUES ('check:${u1}', '${now}', 0)` },
+  { name: "a rate limit has a key", expect: "23514", sql: `INSERT INTO "RateLimit" ("key", "windowStart", "count") VALUES ('', '${now}', 1)` },
 ];
 
 async function main() {

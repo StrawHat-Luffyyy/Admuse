@@ -24,6 +24,10 @@
       "model": "Message",
       "namespace": "public"
     },
+    "RateLimit": {
+      "model": "RateLimit",
+      "namespace": "public"
+    },
     "UsagePeriod": {
       "model": "UsagePeriod",
       "namespace": "public"
@@ -236,6 +240,13 @@
                   "kind": "scalar"
                 }
               },
+              "providerAssetId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "publicId": {
                 "nullable": false,
                 "type": {
@@ -438,6 +449,9 @@
                 },
                 "parentId": {
                   "column": "parentId"
+                },
+                "providerAssetId": {
+                  "column": "providerAssetId"
                 },
                 "publicId": {
                   "column": "publicId"
@@ -1213,6 +1227,47 @@
               "table": "Message"
             }
           },
+          "RateLimit": {
+            "fields": {
+              "count": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "key": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "windowStart": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "count": {
+                  "column": "count"
+                },
+                "key": {
+                  "column": "key"
+                },
+                "windowStart": {
+                  "column": "windowStart"
+                }
+              },
+              "namespaceId": "public",
+              "table": "RateLimit"
+            }
+          },
           "UsagePeriod": {
             "fields": {
               "periodStart": {
@@ -1453,6 +1508,11 @@
                 "parentId": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "providerAssetId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "nullable": true
                 },
                 "publicId": {
@@ -2410,6 +2470,46 @@
                 }
               ]
             },
+            "RateLimit": {
+              "checks": [
+                {
+                  "expression": "\"count\" > 0",
+                  "name": "rate_limit_count_positive_e5a6c4f8",
+                  "prefix": "rate_limit_count_positive"
+                },
+                {
+                  "expression": "char_length(\"key\") BETWEEN 1 AND 200",
+                  "name": "rate_limit_key_length_2db43d42",
+                  "prefix": "rate_limit_key_length"
+                }
+              ],
+              "columns": {
+                "count": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "key": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "windowStart": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "key",
+                  "windowStart"
+                ]
+              },
+              "uniques": []
+            },
             "UsagePeriod": {
               "checks": [
                 {
@@ -2568,7 +2668,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "663fdbc568195bd30870a87298071fca3708d94fa40e7a31d4b247fb2cbe2fdd"
+    "storageHash": "3256fe1aa0548e74ce4fbb9c8f53053c4b0e64f4d9ffc0e89a909544343b1799"
   },
   "execution": {
     "executionHash": "c3d05dda84d0e93692e5a1a7fabd42b1197cad30fa380c587fc8fc4a8b06d399",

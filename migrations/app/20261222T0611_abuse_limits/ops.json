@@ -1,0 +1,111 @@
+[
+  {
+    "id": "table.RateLimit",
+    "label": "Create table \"RateLimit\"",
+    "summary": "Creates table \"RateLimit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "RateLimit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"RateLimit\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RateLimit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"RateLimit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"RateLimit\"",
+        "sql": "CREATE TABLE \"public\".\"RateLimit\" (\n  \"count\" int4 NOT NULL,\n  \"key\" text NOT NULL,\n  \"windowStart\" timestamptz NOT NULL,\n  PRIMARY KEY (\"key\", \"windowStart\"),\n  CONSTRAINT \"rate_limit_count_positive_e5a6c4f8\" CHECK (\"count\" > 0),\n  CONSTRAINT \"rate_limit_key_length_2db43d42\" CHECK (char_length(\"key\") BETWEEN 1 AND 200)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"RateLimit\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"RateLimit\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"RateLimit\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.Asset.providerAssetId",
+    "label": "Add column \"providerAssetId\" to \"Asset\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "providerAssetId",
+        "table": "Asset"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"providerAssetId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Asset",
+          "providerAssetId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"providerAssetId\" on \"Asset\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"providerAssetId\"",
+        "sql": "ALTER TABLE \"public\".\"Asset\" ADD COLUMN \"providerAssetId\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"providerAssetId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Asset",
+          "providerAssetId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"providerAssetId\" on \"Asset\""
+        }
+      },
+      {
+        "description": "verify column \"providerAssetId\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Asset",
+          "providerAssetId",
+          "text"
+        ]
+      }
+    ]
+  }
+]

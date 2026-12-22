@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'663fdbc568195bd30870a87298071fca3708d94fa40e7a31d4b247fb2cbe2fdd'>;
+  StorageHashBase<'3256fe1aa0548e74ce4fbb9c8f53053c4b0e64f4d9ffc0e89a909544343b1799'>;
 export type ExecutionHash =
   ExecutionHashBase<'c3d05dda84d0e93692e5a1a7fabd42b1197cad30fa380c587fc8fc4a8b06d399'>;
 export type ProfileHash =
@@ -386,6 +386,7 @@ export namespace Models {
     id: FieldOutputTypes['public']['Asset']['id'];
     kind: FieldOutputTypes['public']['Asset']['kind'];
     parentId: FieldOutputTypes['public']['Asset']['parentId'];
+    providerAssetId: FieldOutputTypes['public']['Asset']['providerAssetId'];
     publicId: FieldOutputTypes['public']['Asset']['publicId'];
     rootId: FieldOutputTypes['public']['Asset']['rootId'];
     width: FieldOutputTypes['public']['Asset']['width'];
@@ -481,6 +482,12 @@ export namespace Models {
     sourceAsset: public_Asset | null;
     readonly [RelationKeys]?: 'chat' | 'generations' | 'sourceAsset';
   };
+  export type public_RateLimit = {
+    count: FieldOutputTypes['public']['RateLimit']['count'];
+    key: FieldOutputTypes['public']['RateLimit']['key'];
+    windowStart: FieldOutputTypes['public']['RateLimit']['windowStart'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_UsagePeriod = {
     periodStart: FieldOutputTypes['public']['UsagePeriod']['periodStart'];
     used: FieldOutputTypes['public']['UsagePeriod']['used'];
@@ -506,6 +513,7 @@ export declare const models: {
     CreditEntry: Models.public_CreditEntry;
     Generation: Models.public_Generation;
     Message: Models.public_Message;
+    RateLimit: Models.public_RateLimit;
     UsagePeriod: Models.public_UsagePeriod;
     Workspace: Models.public_Workspace;
   };
@@ -587,6 +595,12 @@ type ContractBase = Omit<
                 readonly parentId: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly providerAssetId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: true;
                   readonly many: false;
                 };
@@ -1230,6 +1244,32 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly RateLimit: {
+              columns: {
+                readonly count: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly key: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly windowStart: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['key', 'windowStart'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
             readonly UsagePeriod: {
               columns: {
                 readonly periodStart: {
@@ -1352,6 +1392,7 @@ type ContractBase = Omit<
       readonly model: 'Generation';
     };
     readonly Message: { readonly namespace: 'public' & NamespaceId; readonly model: 'Message' };
+    readonly RateLimit: { readonly namespace: 'public' & NamespaceId; readonly model: 'RateLimit' };
     readonly UsagePeriod: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'UsagePeriod';
@@ -1402,6 +1443,10 @@ type ContractBase = Omit<
               readonly parentId: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly providerAssetId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly publicId: {
                 readonly nullable: false;
@@ -1532,6 +1577,7 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly kind: { readonly column: 'kind' };
                 readonly parentId: { readonly column: 'parentId' };
+                readonly providerAssetId: { readonly column: 'providerAssetId' };
                 readonly publicId: { readonly column: 'publicId' };
                 readonly rootId: { readonly column: 'rootId' };
                 readonly width: { readonly column: 'width' };
@@ -1999,6 +2045,35 @@ type ContractBase = Omit<
                 readonly sourceAssetId: { readonly column: 'sourceAssetId' };
                 readonly text: { readonly column: 'text' };
                 readonly workspaceId: { readonly column: 'workspaceId' };
+              };
+            };
+          };
+          readonly RateLimit: {
+            readonly fields: {
+              readonly count: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly key: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly windowStart: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'RateLimit';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly count: { readonly column: 'count' };
+                readonly key: { readonly column: 'key' };
+                readonly windowStart: { readonly column: 'windowStart' };
               };
             };
           };

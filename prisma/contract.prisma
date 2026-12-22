@@ -123,6 +123,8 @@ model Asset {
   rootId          Uuid?
   generationId    Uuid?        @unique
   publicId        String       @unique
+  /// Cloudinary's own id for the image, which the image model asks for. Null on images saved before plan 14.
+  providerAssetId String?
   width           Int
   height          Int
   format          String
@@ -196,6 +198,19 @@ model UsagePeriod {
   @@id([workspaceId, periodStart])
   @@check(expression: sql`"used" >= 0`, name: "usage_used_not_negative")
   @@check(expression: sql`EXTRACT(DAY FROM "periodStart") = 1`, name: "usage_period_month_start")
+}
+
+/// How often something was asked for in one window of time. No foreign key to
+/// Workspace, on purpose: deleting an account must not reset its counters. The
+/// sweep removes old rows.
+model RateLimit {
+  key         String
+  windowStart Instant
+  count       Int
+
+  @@id([key, windowStart])
+  @@check(expression: sql`"count" > 0`, name: "rate_limit_count_positive")
+  @@check(expression: sql`char_length("key") BETWEEN 1 AND 200`, name: "rate_limit_key_length")
 }
 
 /// The credit ledger. Append-only: every change to UsagePeriod.used is one row.
