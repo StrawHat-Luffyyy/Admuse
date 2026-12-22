@@ -1,5 +1,6 @@
 import "server-only";
 import type { TransformationOptions } from "cloudinary";
+import type { FillRatio } from "@/lib/aspect";
 import { cloudinary, credentials, withTimeout } from "@/lib/cloudinary/client";
 import { originalImageUrl } from "@/lib/cloudinary/delivery";
 import { GenerationRefused, resultPublicId } from "@/lib/cloudinary/generate";
@@ -8,7 +9,7 @@ import { reasonOf } from "@/lib/log";
 import { upscaledSize } from "@/lib/upscale";
 import type { WorkspaceId } from "@/lib/workspace";
 
-// Background, Remove, the 16:9 fill and Upscale: Cloudinary's own AI effects. The source is uploaded
+// Background, Remove, the 16:9 and 9:16 fills and Upscale: Cloudinary's own AI effects. The source is uploaded
 // again through the effect, so the effect runs once and its result is stored as
 // a new private image at generations/<generationId>-<code>. It is never public.
 
@@ -32,16 +33,16 @@ export async function runEffect({ effect, text, ...target }: Target & { effect: 
   await store(target, [{ effect: effectOf(effect, text) }]);
 }
 
-/** Extends an ad to 16:9, keeping its height. Never call it twice for one generation either. */
-export async function runFill({ height, ...target }: Target & { height: number }): Promise<void> {
-  await store(target, [{ aspect_ratio: "16:9", background: "gen_fill", crop: "pad", height }]);
+/** Extends an ad to 16:9, keeping its height, or to 9:16, keeping its width. Never call it twice for one generation either. */
+export async function runFill({ ratio, width, height, ...target }: Target & { ratio: FillRatio; width: number; height: number }): Promise<void> {
+  await store(target, [{ aspect_ratio: ratio, background: "gen_fill", crop: "pad", ...(ratio === "16:9" ? { height } : { width }) }]);
 }
 
 /** The effect makes 16 times the pixels, and the account takes pictures of up to 25 megapixels. */
 const UPSCALE_FROM_PIXELS = 1_500_000;
 
 /**
- * Redraws an ad or its 16:9 fill with more pixels, as large as upscaledSize() says. It
+ * Redraws an ad or one of its fills with more pixels, as large as upscaledSize() says. It
  * always makes each side 4 times longer, so a big source is shrunk first and the result
  * after. Never call it twice for one generation either.
  */

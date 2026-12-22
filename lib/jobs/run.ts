@@ -37,7 +37,7 @@ export async function runJobs(workspaceId: WorkspaceId, ids: string[]): Promise<
 async function start(workspaceId: WorkspaceId, job: ClaimedJob): Promise<string | null> {
   const { id: generationId, action, prompt, sourcePublicId, sourceWidth: width, sourceHeight: height } = job;
   if (action === "fill") {
-    await runFill({ workspaceId, generationId, sourcePublicId, height });
+    await runFill({ workspaceId, generationId, sourcePublicId, ratio: "16:9", width, height });
     return null;
   }
   if (action === "upscale") {
