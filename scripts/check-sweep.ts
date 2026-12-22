@@ -1,4 +1,5 @@
-// Proves a job whose server died is finished or refunded, once, whoever notices.
+// Proves a job whose server died is finished or refunded, once, whoever notices, and that
+// the sweep deletes people's data and unused uploads only on proof.
 //
 //   npm run check:sweep
 //
@@ -8,15 +9,18 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
+import { type Directory, goneOwners } from "@/lib/account/gone";
 import { cloudinary, credentials, isNotFound, withTimeout } from "@/lib/cloudinary/client";
-import { deleteImages } from "@/lib/cloudinary/delete";
+import { deleteImages, RESOURCE_TYPES } from "@/lib/cloudinary/delete";
 import { generationIdOf, resultPublicId } from "@/lib/cloudinary/generate";
 import { claimJob, overdueEverywhere, overdueIn } from "@/lib/data/generations";
+import { ownerOf } from "@/lib/cloudinary/owner";
 import { createChat } from "@/lib/data/studio";
 import { forgetOldCounts } from "@/lib/data/rate-limits";
 import { settleDue, settleJobs } from "@/lib/jobs/run";
-import { deleteLatePictures, settleEach } from "@/lib/jobs/sweep";
+import { deleteLatePictures, deleteUnused, emptyEach, settleEach, unusedUploads } from "@/lib/jobs/sweep";
 import { settleWorkspace } from "@/lib/jobs/visit";
+import { reasonOf } from "@/lib/log";
 import { openWorkspace, type Workspace, type WorkspaceId } from "@/lib/workspace";
 import { db } from "@/prisma/db";
 
@@ -31,8 +35,8 @@ function check(name: string, ok: boolean, detail: unknown = "") {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail === "" ? "" : `  (${JSON.stringify(detail)})`}`);
 }
 
-function newUser(): Workspace {
-  const user = openWorkspace({ userId: `user_sweep_${made.length}_${run}` });
+function newUser(userId = `user_sweep_${made.length}_${run}`): Workspace {
+  const user = openWorkspace({ userId });
   made.push(user);
   return user;
 }
@@ -53,11 +57,12 @@ async function stuckJobs(user: Workspace, images: number, secondsLate: number): 
 const makeLate = (id: string, seconds: number) =>
   db.execute(db.raw.sql`UPDATE "Generation" SET "deadlineAt" = now() - ${seconds}::int * interval '1 second' WHERE "id" = ${id}::uuid`.affectedCount().build());
 
+const PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
 /** A picture where Cloudinary's image model leaves its results: public, until a job claims it. */
 async function addPicture(id: string, publicId = resultPublicId(id)) {
   pictures.push(publicId);
-  const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-  await withTimeout(cloudinary.uploader.upload(pixel, { ...credentials(), public_id: publicId, type: "upload", overwrite: false }), 30_000);
+  await withTimeout(cloudinary.uploader.upload(PIXEL, { ...credentials(), public_id: publicId, type: "upload", overwrite: false }), 30_000);
 }
 
 /** Runs this while Cloudinary refuses every call, which says nothing about a picture. */
@@ -193,6 +198,114 @@ async function latePictures() {
   check("the late picture's job stays failed and refunded", (await job(late)).status === "failed" && (await refunds(user.workspaceId)).length === 2);
 }
 
+/** Made up, but shaped like Clerk's, with this run's name at the end. */
+const clerkId = (kind: "user" | "org") => `${kind}_${randomUUID().replaceAll("-", "").slice(0, 19)}${run}`;
+
+/** Stands in for Clerk. listed: who its list names. alone: who it finds when asked for one. */
+function directory(listed: string[], alone: string[] = listed): Directory & { asked: string[] } {
+  const asked: string[] = [];
+  const list = async (ids: string[] = []) => {
+    asked.push(...ids);
+    return { data: ids.filter((id) => listed.includes(id)).map((id) => ({ id })) };
+  };
+  const one = async (id: string) => {
+    if (alone.includes(id)) return { id };
+    throw Object.assign(new Error("not found"), { status: 404, errors: [{ code: "resource_not_found" }] });
+  };
+  return {
+    asked,
+    users: { getUserList: (params: { userId: string[] }) => list(params.userId), getUser: one },
+    organizations: {
+      getOrganizationList: (params: { organizationId: string[] }) => list(params.organizationId),
+      getOrganization: (params: { organizationId: string }) => one(params.organizationId),
+    },
+  } as unknown as Directory & { asked: string[] };
+}
+
+const chatsOf = async (id: WorkspaceId) => (await db.orm.public.Chat.where({ workspaceId: id }).select("id").all()).length;
+
+async function owners() {
+  const person = newUser(clerkId("user"));
+  const team = openWorkspace({ userId: person.userId, orgId: clerkId("org") });
+  made.push(team);
+  const stays = newUser(clerkId("user"));
+  const fixture = newUser();
+  const all = [person, team, stays, fixture].map(({ workspaceId }) => workspaceId);
+  const photos: string[] = [];
+  for (const user of [person, team, stays]) {
+    // Failed long ago, so nothing can still arrive.
+    const jobs = await stuckJobs(user, 1, 3_000);
+    await settleJobs(user.workspaceId, jobs);
+    const { publicId } = (await db.orm.public.Asset.where({ workspaceId: user.workspaceId }).select("publicId").first())!;
+    await addUpload(publicId, "image", ownerOf(user.workspaceId).tag);
+    photos.push(publicId);
+  }
+
+  const failing = (status: number, code: string) => async () => {
+    throw Object.assign(new Error("Clerk said no"), { status, errors: [{ code }] });
+  };
+  const refuses = async (clerk: Directory) => goneOwners(clerk, all, 5).then(() => false, () => true);
+  const normal = directory([stays.workspaceId]);
+  const down = { ...normal, users: { ...normal.users, getUserList: failing(500, "internal") } } as unknown as Directory;
+  check("gone: Clerk doesn't answer its list, so the part stops", await refuses(down));
+  const half = { ...normal, users: { ...normal.users, getUser: failing(500, "internal") } } as unknown as Directory;
+  check("gone: nor when it can't answer about one person", await refuses(half));
+  const odd = { ...normal, users: { ...normal.users, getUser: failing(404, "something_else") } } as unknown as Directory;
+  check("gone: a 404 that means something else isn't proof", await refuses(odd));
+  check("gone: Clerk knows nobody, so nobody is gone", (await goneOwners(directory([]), all, 5)).length === 0);
+  check("gone: left out of the list but found alone, so they stay", (await goneOwners(directory([stays.workspaceId], all), all, 5)).length === 0);
+  check("gone: no more than asked for", (await goneOwners(normal, all, 1)).length === 1);
+  const gone = await goneOwners(normal, all, 5);
+  check("gone: a person and a team Clerk doesn't have are", gone.join() === [person.workspaceId, team.workspaceId].join());
+  check("gone: Clerk is never asked about an id that isn't its own kind", !normal.asked.includes(fixture.workspaceId) && normal.asked.includes(person.workspaceId));
+  const swept = await emptyEach(gone);
+  const left = await Promise.all([chatsOf(person.workspaceId), chatsOf(team.workspaceId), chatsOf(stays.workspaceId), ...photos.map((id) => hasUpload(id, "image"))]);
+  check("gone: their rows and images go, the other person's stay", swept.emptied === 2 && left.map(Number).join() === "0,0,1,0,0,1", left);
+}
+
+type ResourceType = (typeof RESOURCE_TYPES)[number];
+/** Private files that may be left in Cloudinary. */
+const uploads: { publicId: string; resourceType: ResourceType }[] = [];
+
+async function addUpload(publicId: string, resourceType: ResourceType = "image", tags?: string): Promise<Date> {
+  uploads.push({ publicId, resourceType });
+  const { created_at } = await withTimeout(
+    cloudinary.uploader.upload(PIXEL, { ...credentials(), resource_type: resourceType, public_id: publicId, type: "authenticated", overwrite: false, ...(tags && { tags }) }),
+    30_000,
+  );
+  return new Date(created_at);
+}
+
+const hasUpload = (publicId: string, resourceType: ResourceType) =>
+  withTimeout(cloudinary.api.resource(publicId, { ...credentials(), resource_type: resourceType, type: "authenticated" })).then(
+    () => true,
+    (error: unknown) => {
+      if (isNotFound(error)) return false;
+      throw error;
+    },
+  );
+
+async function unused() {
+  const user = newUser();
+  await stuckJobs(user, 1, 5);
+  const { publicId: used } = (await db.orm.public.Asset.where({ workspaceId: user.workspaceId }).select("publicId").first())!;
+  const prefix = `${ownerOf(user.workspaceId).folder}/`;
+  const [old, fresh] = [`${prefix}products/old`, `${prefix}products/new`];
+  // The raw file has the name of the photo in use.
+  await Promise.all([addUpload(used), addUpload(old), addUpload(used, "raw")]);
+  await sleep(2_500);
+  const before = await addUpload(fresh);
+  const found = await unusedUploads({ prefix, before });
+  check("unused: finds the old photo and the old raw file, not the new one or the one in a chat", found.map((f) => `${f.resourceType} ${f.publicId}`).join() === `image ${old},raw ${used}`, found);
+  const deleted = await deleteUnused([...found, { publicId: used, resourceType: "image", createdAt: before }]);
+  const left = await Promise.all([hasUpload(old, "image"), hasUpload(used, "raw"), hasUpload(fresh, "image"), hasUpload(used, "image")]);
+  check("unused: they go, and one a chat started using meanwhile stays", deleted === 2 && left.map(Number).join() === "0,0,1,1", left);
+
+  const strange = `${ownerOf(newUser().workspaceId).folder}/`;
+  await addUpload(`${strange}products/one`);
+  check("unused: when no upload at all is in a chat, nothing is listed", (await unusedUploads({ prefix: strange, before: new Date(Date.now() + 60_000) })).length === 0);
+}
+
 async function cleanUp() {
   await db.execute(
     db.raw.sql`DELETE FROM "RateLimit" WHERE "key" LIKE ${`%${run}`} OR "key" IN (SELECT 'settle:' || "id" FROM "Generation" WHERE "workspaceId" LIKE ${`%${run}`})`
@@ -203,20 +316,15 @@ async function cleanUp() {
     await db.execute(db.raw.sql`DELETE FROM "Workspace" WHERE "id" = ${workspaceId}`.affectedCount().build());
   }
   await Promise.all((["upload", "authenticated"] as const).map((type) => deleteImages(pictures, type)));
+  await Promise.all(RESOURCE_TYPES.map((type) => deleteImages(uploads.filter((file) => file.resourceType === type).map((file) => file.publicId), "authenticated", type)));
   const left = await Promise.all(made.map(({ workspaceId }) => db.orm.public.Generation.where({ workspaceId }).all()));
   check("the script's rows are gone", left.flat().length === 0);
 }
 
-/** Cloudinary's errors are plain objects that carry the request options, so print the message only. */
-function messageOf(error: unknown): string {
-  const { message, error: inner } = (error ?? {}) as { message?: string; error?: { message?: string } };
-  return message ?? inner?.message ?? "unknown error";
-}
-
 async function main() {
   try {
-    const stopped = (error: unknown) => check("a part stopped early", false, messageOf(error));
-    await Promise.all([reading, oneRefund, latePictures, oldCounts].map((part) => part().catch(stopped)));
+    const stopped = (error: unknown) => check("a part stopped early", false, reasonOf(error));
+    await Promise.all([reading, oneRefund, latePictures, oldCounts, owners, unused].map((part) => part().catch(stopped)));
     // One at a time, because they make Cloudinary refuse every call for a moment.
     await oneJob().catch(stopped);
     await polls().catch(stopped);
@@ -229,6 +337,6 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  console.error(messageOf(error));
+  console.error(reasonOf(error));
   process.exitCode = 1;
 });

@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { cloudinary, credentials, isNotFound, withTimeout } from "@/lib/cloudinary/client";
+import type { ResourceType } from "@/lib/cloudinary/delete";
 import { ownerOf } from "@/lib/cloudinary/owner";
 import { UPLOAD_FORMATS, UPLOAD_MAX_BYTES, type SignedUpload } from "@/lib/upload";
 import type { WorkspaceId } from "@/lib/workspace";
@@ -37,6 +38,25 @@ export function signUpload(workspaceId: WorkspaceId): SignedUpload {
     url: `https://api.cloudinary.com/v1_1/${cloud_name}/image/upload`,
     fields: { ...params, api_key, signature: cloudinary.utils.api_sign_request(params, api_secret) },
   };
+}
+
+/** Every workspace's uploads are under this. */
+const UPLOADS_FOLDER = "admuse/";
+
+const storedPage = z.object({
+  resources: z.array(z.object({ public_id: z.string(), created_at: z.coerce.date() })),
+  next_cursor: z.string().optional(),
+});
+
+export type StoredUpload = { publicId: string; resourceType: ResourceType; createdAt: Date };
+
+/** One page of the private uploads of one type, whoever they belong to. Only for the sweep. Spends one Admin API call. */
+export async function storedUploads(resourceType: ResourceType, cursor?: string, prefix = UPLOADS_FOLDER): Promise<{ uploads: StoredUpload[]; next?: string }> {
+  const page: unknown = await withTimeout(
+    cloudinary.api.resources({ ...credentials(), resource_type: resourceType, type: "authenticated", prefix, max_results: 500, next_cursor: cursor }),
+  );
+  const { resources, next_cursor } = storedPage.parse(page);
+  return { uploads: resources.map(({ public_id, created_at }) => ({ publicId: public_id, resourceType, createdAt: created_at })), next: next_cursor };
 }
 
 /** providerAssetId is Cloudinary's own id. Saving it saves a lookup for every ad made from the photo. */

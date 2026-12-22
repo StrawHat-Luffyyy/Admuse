@@ -52,9 +52,13 @@ export async function deleteAccountAction(typed: string, teams: string[]) {
   // Another tab could still have saved something with its old token.
   after(async () => {
     await sleep(TOKEN_OUTLIVES_USER_MS);
-    await emptyWorkspace(openWorkspace({ userId }).workspaceId).catch((error: unknown) =>
-      console.error(`The last cleanup of a deleted account failed: ${reasonOf(error)}`),
-    );
+    // What this misses, the daily sweep finds, because the person is gone from Clerk.
+    try {
+      const last = await emptyWorkspace(openWorkspace({ userId }).workspaceId);
+      if (last === "busy") console.error("The last cleanup of a deleted account has to wait for an ad.");
+    } catch (error) {
+      console.error(`The last cleanup of a deleted account failed: ${reasonOf(error)}`);
+    }
   });
   return { deleted: true as const };
 }

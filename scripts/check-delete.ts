@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createClerkClient } from "@clerk/backend";
 import { deletionSteps, type Step, TeamsChanged, teamsLeftBy } from "@/lib/account/delete";
+import { goneOwners } from "@/lib/account/gone";
 import { cloudinary, credentials, isNotFound, withTimeout } from "@/lib/cloudinary/client";
 import { deleteImagesOf, deleteSavedImages } from "@/lib/cloudinary/delete";
 import { resultPublicId } from "@/lib/cloudinary/generate";
@@ -20,6 +21,7 @@ import { contentsOf, removeChat, removeWorkspace } from "@/lib/data/deletion";
 import { completeJob, claimJob, failJob } from "@/lib/data/generations";
 import { createChat, sendMessage } from "@/lib/data/studio";
 import { deleteChat, emptyWorkspace } from "@/lib/deletion";
+import { emptyEach } from "@/lib/jobs/sweep";
 import { openWorkspace, type Workspace, type WorkspaceId } from "@/lib/workspace";
 import { db } from "@/prisma/db";
 
@@ -258,6 +260,23 @@ async function account() {
   check("account: Clerk's own Delete account button, which skips all this, is off", !deleteSelfEnabled);
 }
 
+/** Deleted straight in Clerk, as its dashboard does. Our code never hears of it. */
+async function dashboard() {
+  const [left, stays] = await Promise.all([person("Dashboard"), person("Stays")]);
+  const [gone, kept] = [open(left), open(stays)];
+  const [theirs, others] = await Promise.all([chatIn(gone), chatIn(kept)]);
+  const unused = `${ownerOf(gone.workspaceId).folder}/products/unused`;
+  await picture(unused, "authenticated", ownerOf(gone.workspaceId).tag);
+  const both = [gone.workspaceId, kept.workspaceId];
+  check("dashboard: nobody is gone while both have an account", (await goneOwners(clerk, both, 5)).length === 0);
+  await clerk.users.deleteUser(left);
+  const found = await goneOwners(clerk, both, 5);
+  check("dashboard: the real Clerk says who is gone", found.join() === gone.workspaceId, found);
+  const { emptied } = await emptyEach(found);
+  check("dashboard: their chat and images go, and a photo no chat used", emptied === 1 && (await chats(gone.workspaceId)) === 0 && (await countOf([...theirs.images, unused])) === 0);
+  check("dashboard: the other person keeps everything", (await chats(kept.workspaceId)) === 1 && (await countOf(others.images)) === 2);
+}
+
 /** Alone, because it makes every call to Cloudinary fail. */
 async function cloudinaryDown() {
   const user = open(`user_del_down_${run}`);
@@ -291,7 +310,7 @@ function messageOf(error: unknown): string {
 async function main() {
   const part = (work: () => Promise<void>) => work().catch((error: unknown) => check(`${work.name} stopped early`, false, messageOf(error)));
   try {
-    await Promise.all([images, chat, busy, race, account].map(part));
+    await Promise.all([images, chat, busy, race, account, dashboard].map(part));
     await part(cloudinaryDown);
   } finally {
     await cleanUp();
