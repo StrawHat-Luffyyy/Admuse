@@ -6,10 +6,10 @@ Updated 2026-12-22. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/16-upscaling`, finished but not pushed. Pull requests #1 to #19 are merged, and their branches are deleted.
+- **Branch:** `feat/16-upscaling`, finished, with its pull request open. Pull requests #1 to #19 are merged, and their branches are deleted.
 - **Active plan:** none. Plans 01 to 16 are done. The last one is [upscaling](../prompts/16-upscaling.md).
 - **Uncommitted work:** none.
-- **Next step:** push the branch and open its pull request, if the user agrees. Then every planned feature is built, and "Before launch" below lists what is left. Separately, when image credits renew, make one new chat and one Edit (about 22 credits) and check that their `Asset` rows have a `providerAssetId`.
+- **Next step:** merge that pull request when the user says so. Then every planned feature is built, and "Before launch" below lists what is left. Separately, when image credits renew, make one new chat and one Edit (about 22 credits) and check that their `Asset` rows have a `providerAssetId`.
 - **Waiting on the user:** a random `CRON_SECRET` (16 characters or more) in `.env`, and in Vercel at deploy. Until then the sweep route refuses every call, and `npm run sweep` does the same work by hand.
 - **At deploy:** the timer in `vercel.json` runs daily, because Vercel's free plan allows no more. Change it to every 10 minutes on the paid plan, and look at the first run in Vercel's logs.
 - **Billing:** the user tried it and confirmed it works, on Clerk's dev instance with test payments. Production is not set up.
