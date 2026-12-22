@@ -1,11 +1,13 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import { AdIdeas } from "@/components/studio/ad-ideas";
 import { ExtendFrame } from "@/components/studio/extend-frame";
 import { HeadlineForm } from "@/components/studio/headline-form";
 import { UpscaleRow } from "@/components/studio/upscale-row";
 import { VariationTile } from "@/components/studio/variation-tile";
 import { VersionStrip } from "@/components/studio/version-strip";
+import { Textarea } from "@/components/ui/textarea";
 import type { Variation } from "@/lib/data/types";
 
 const DONE = { src: "/sample/perfume-ad.webp", alt: "Perfume ad", width: 1122, height: 1402 };
@@ -65,6 +67,17 @@ export function PreviewDemo() {
           </Fragment>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** The new chat's ideas, with the field they fill. */
+export function IdeasDemo() {
+  const [prompt, setPrompt] = useState("");
+  return (
+    <div className="grid w-full min-w-0 gap-3">
+      <AdIdeas prompt={prompt} onPick={setPrompt} />
+      <Textarea aria-label="Prompt for the ideas" placeholder="Describe your ad…" value={prompt} onChange={(event) => setPrompt(event.target.value)} />
     </div>
   );
 }

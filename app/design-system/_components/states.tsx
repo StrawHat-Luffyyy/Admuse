@@ -10,6 +10,7 @@ import { Avatar } from "@/components/avatar";
 import { Logo } from "@/components/logo";
 import { ActionCard } from "@/components/ui/action-card";
 import { AspectToggle } from "@/components/ui/aspect-toggle";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
@@ -21,7 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DialogDemo } from "@/app/design-system/_components/dialog-demo";
 import { SheetDemo } from "@/app/design-system/_components/sheet-demo";
 import { EDIT_MODES, MODES } from "@/components/studio/modes";
-import { PreviewDemo, UpscaleDemo, VariationDemo, VersionDemo } from "@/app/design-system/_components/variation-demo";
+import { IdeasDemo, PreviewDemo, UpscaleDemo, VariationDemo, VersionDemo } from "@/app/design-system/_components/variation-demo";
 import { Pill } from "@/components/ui/pill";
 import avatar from "@/public/design-system/avatar.png";
 
@@ -154,9 +155,8 @@ export function States() {
 
       <Panel title="Composer input">
         <div className="grid gap-5 sm:grid-cols-2">
-          <Labeled label="Pill">
-            <Input
-              shape="pill"
+          <Labeled label="Pill (grows to four lines)">
+            <Textarea
               placeholder="Describe your next edit…"
               aria-label="Prompt example"
               leading={<span className="grid size-9 place-items-center" aria-hidden><Plus className="size-5" /></span>}
@@ -173,8 +173,9 @@ export function States() {
               ))}
             </div>
           </Labeled>
+          <Labeled label="Ideas (try one)"><IdeasDemo /></Labeled>
           <Labeled label="Pill, error">
-            <Input shape="pill" defaultValue="" aria-label="Prompt error example" placeholder="Describe your ad…" error="Describe the ad first." />
+            <Textarea defaultValue="" aria-label="Prompt error example" placeholder="Describe your ad…" error="Describe the ad first." />
           </Labeled>
         </div>
       </Panel>
