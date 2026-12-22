@@ -1,6 +1,6 @@
 # 14 · Abuse limits and database connections
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -189,12 +189,12 @@ Branch `feat/14-abuse-limits`, cut from `main`.
 - [x] 2. The 15 s limit in the app's own connection. Changed during the build with the user's approval: set on the database, as first planned, it did nothing, because Prisma's proxy sends `statement_timeout=0` with every connection. (check: the app's client cancels a 20 s sleep at 15 s, and its next query works)
 - [x] 3. `docs/data-model.md` and the contract, `contract emit`, plan the migration, read its SQL, then apply it. Ask before applying. (check: `migration status` is clean, and `check:db` refuses a count of 0 and an empty key)
 - [x] 4. `lib/rate-limits.ts` (rules), `lib/data/rate-limits.ts` (`take()`), and `scripts/check-limits.ts`. (check: 50 at once on a limit of 10 lets exactly 10 through, a new window starts at 0, and a cost above the limit is refused)
-- [ ] 5. The four prompt actions and uploads. (check: in the browser as Ada, with her counter filled by hand, each gives its message, and a new chat is refused before Cloudinary is asked. Remove the row afterwards.)
+- [x] 5. The four prompt actions and uploads. (check: in the browser as Ada, with her counter filled by hand, each gives its message, and a new chat is refused before Cloudinary is asked. Remove the row afterwards.)
 - [x] 6. `Allowance`, the Free limits in `queue()`, and the messages. Update the check scripts to the new parameter. (check: `check:limits` covers the cases under Verification, and `check:credits` and `check:jobs` pass)
 - [x] 7. `settleDue()` in both routes and the visit. (check: 20 polls at once of a late job, with Cloudinary refusing, look once. `check:sweep` passes.)
 - [x] 8. `providerAssetId` from upload and result to the start. (check: a job with a saved id makes no lookup, and one without still does, using a stand-in for the call)
 - [x] 9. The sweep deletes counters older than 2 days and logs how many. (check: `check:sweep` sees an old row go and a new one stay)
-- [ ] 10. Full verification, the launch notes in the handoff, `AGENTS.md` and close out.
+- [x] 10. Full verification, the launch notes in the handoff, `AGENTS.md` and close out.
 
 ## Files
 
@@ -231,8 +231,31 @@ Branch `feat/14-abuse-limits`, cut from `main`.
 
 ## Result
 
-Filled at close-out.
+Shipped as planned, except for the query limit. Prompts and uploads are limited per person, Free has a daily cap per workspace and one for all of Free, late jobs are looked up once per 30 s, and a new four-ad chat needs 5 Admin API calls instead of 9.
+
+Differences from the plan:
+- **The 15 s query limit is in `prisma/db.ts`, not on the database** (approved by the user during the build). `ALTER DATABASE` was stored but did nothing, because Prisma's proxy sends `statement_timeout=0` with every connection, and that wins. The stored setting was removed again, and there is no `setup:db`. Prisma's own commands have no limit. Neither has the app once it uses the pooler, which refuses the setting and stops queries after 10 minutes.
+- A full Free day is `{ left: 0, freeFull: true }`, a form of the existing `TooMany`, not a new `"free-full"` answer. Every caller already handled that shape.
+- `take()` gets the transaction as an option and uses `db` otherwise, so `app/` still never imports the database.
+
+Checked:
+- `lint`, `typecheck`, `build`, `migration status`, `check:limits` (25 checks), `check:credits` (49), `check:jobs` (64), `check:sweep` (20), `check:delete` (36), `check:uploads` (23), `check:db` (30) and `audit:credits` (0 mismatches). `check:credits` and `check:jobs` also passed through the pooler.
+- The principle: 20 Free workspaces at once on a pool of 5 gave exactly 5 jobs, 5 charges and a count of 5. The other 15 left no chat, job, charge or count.
+- 20 polls at once during a pretend outage asked Cloudinary once.
+- The app's client cancelled a 20 s sleep at 15 s, and its next query worked.
+- The migration changed no row count.
+- Browser, as Ada: each of the three messages, the Free one at 1440 and 390 px with "See plans". Nothing was saved or charged.
+
+`check:jobs` failed once, while it ran beside three other checks: Cloudinary answered "Timeout waiting for parallel processing" to two settles of the same job, which counts as no answer (plan 12). It passed alone and in every later run.
+
+Not tested: the real run. It needs about 22 image credits, and 4 are left. The saved id was proven with stand-ins, and saving it with real answers from Cloudinary. Also not tested: the "retry" and "16:9" messages in the browser.
+
+Spent: 0 generations.
+
+One prompt that would have produced this in one pass: "Count expensive requests in one Postgres table with a conditional upsert: 40 prompts an hour and 40 uploads a day per person, one look per late job per 30 s, and for Free 10 images a day per workspace and 50 for all, counted in the transaction that charges. Save Cloudinary's asset_id on Asset so starts need no lookup. Set statement_timeout in the app's connection string, because Prisma's proxy overrides a database default."
 
 ## What we learned
 
-Filled at close-out.
+Count first, then do the expensive thing, and let one database statement do both the checking and the counting. When the count sits in the same transaction as the charge, a refusal needs no cleanup, because everything rolls back together.
+
+A setting is only a claim until a new connection shows it. The query limit was stored without an error and still did nothing.
