@@ -109,7 +109,7 @@ export default function PricingPage() {
               features={[
                 { id: "generations", label: <><strong>{pro.generations}</strong> generations / month</> },
                 { id: "variations", label: <><strong>{pro.variations}</strong> variations per prompt</> },
-                ...(pro.hdDownload ? [{ id: "hd", label: "HD downloads" }] : []),
+                ...(pro.hdDownload ? [{ id: "hd", label: "HD downloads and upscaling" }] : []),
                 { id: "history", label: history(pro) },
               ]}
               action={action("pro")}

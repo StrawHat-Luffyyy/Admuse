@@ -30,6 +30,8 @@ type ChatWorkspaceProps = {
   select: (variationId: string) => Promise<ActionState>;
   /** Makes an ad's 16:9 version. */
   extend: (variationId: string) => Promise<ActionState>;
+  /** Makes the picture behind one size of an ad larger. */
+  upscale: (variationId: string, ratio: AspectRatio) => Promise<ActionState>;
   saveHeadline: (variationId: string, text: string) => Promise<ActionState>;
 };
 
@@ -41,7 +43,7 @@ function isDesktop() {
 }
 
 /** The conversation and the preview of one chat. */
-export function ChatWorkspace({ chat, senders, limits, send, retry, select, extend, saveHeadline }: ChatWorkspaceProps) {
+export function ChatWorkspace({ chat, senders, limits, send, retry, select, extend, upscale, saveHeadline }: ChatWorkspaceProps) {
   const [prompt, setPrompt] = useState("");
   // Names one submit, so sending the same text again after a lost answer can't make it twice.
   const submit = useRef<{ what: string; id: string }>(null);
@@ -167,6 +169,8 @@ export function ChatWorkspace({ chat, senders, limits, send, retry, select, exte
           : undefined
       }
       onExtend={ownAd ? () => extend(selected.id) : undefined}
+      onUpscale={ownAd && limits.canUpscale ? () => upscale(selected.id, ratio) : undefined}
+      canUpgrade={limits.canUpgrade}
       onHeadline={ownAd ? (text) => saveHeadline(selected.id, text) : undefined}
       ratio={ratio}
       onRatioChange={setRatio}

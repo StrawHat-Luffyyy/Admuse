@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { fillAction, retryAction, saveHeadlineAction, selectVariationAction, sendMessageAction } from "@/app/studio/actions";
+import { fillAction, retryAction, saveHeadlineAction, selectVariationAction, sendMessageAction, upscaleAction } from "@/app/studio/actions";
 import { WorkspaceFallback } from "@/app/studio/_workspace-fallback";
 import { ChatNotFound, ChatTooOld } from "@/components/studio/chat-not-found";
 import { ChatWorkspace } from "@/components/studio/chat-workspace";
@@ -41,6 +41,7 @@ async function ChatContent({ params }: { params: PageProps<"/studio/[chatId]">["
       retry={retryAction.bind(null, chat.id)}
       select={selectVariationAction.bind(null, chat.id)}
       extend={fillAction.bind(null, chat.id)}
+      upscale={upscaleAction.bind(null, chat.id)}
       saveHeadline={saveHeadlineAction.bind(null, chat.id)}
     />
   );

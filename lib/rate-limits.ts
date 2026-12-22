@@ -4,7 +4,7 @@ const HOUR = 3_600;
 const DAY = 24 * HOUR;
 
 export const RATE_LIMITS = {
-  /** Per person: new chats, prompts, retries and 16:9. Each can cost several of Cloudinary's hourly calls. */
+  /** Per person: new chats, prompts, retries, 16:9 and upscales. Each can cost several of Cloudinary's hourly calls. */
   prompts: { max: 40, seconds: HOUR },
   /** Per person: places to upload a photo to. */
   uploads: { max: 40, seconds: DAY },

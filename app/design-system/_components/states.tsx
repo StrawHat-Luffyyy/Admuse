@@ -20,7 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DialogDemo } from "@/app/design-system/_components/dialog-demo";
 import { SheetDemo } from "@/app/design-system/_components/sheet-demo";
 import { EDIT_MODES, MODES } from "@/components/studio/modes";
-import { PreviewDemo, VariationDemo, VersionDemo } from "@/app/design-system/_components/variation-demo";
+import { PreviewDemo, UpscaleDemo, VariationDemo, VersionDemo } from "@/app/design-system/_components/variation-demo";
 import { Pill } from "@/components/ui/pill";
 import avatar from "@/public/design-system/avatar.png";
 
@@ -138,6 +138,7 @@ export function States() {
             <VariationDemo />
             <Labeled label="Versions"><VersionDemo /></Labeled>
             <PreviewDemo />
+            <UpscaleDemo />
           </div>
         </Panel>
 

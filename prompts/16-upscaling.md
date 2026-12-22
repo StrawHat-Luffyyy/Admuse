@@ -131,7 +131,7 @@ Branch `feat/16-upscaling` from `main`. Commit each step once its check passes.
 - [x] 3. **Queue.** Turn the body of `queueFill()` into one shared helper, and add `queueUpscale()` and `UPSCALE_COST`. Teach `claimJob()`, `completeJob()` and `lib/jobs/run.ts` about `upscale`, with the source's width as well as its height. (check: new cases in `check:jobs` and `check:credits`)
 - [x] 4. **Rendering.** Separate the screen size from the download size in `renderAd()` and `getChat()`, which also fixes the 1600×900 downloads. (check: `check:render`, with new cases for a 1820×1024 download, a 4096 px source with a headline, and 720 px without HD)
 - [x] 5. **Studio data and polling.** Give a ready `SizeView` its pixel size and its upscale state. Turn the `fills/[jobId]` route into `jobs/[jobId]`, which answers for both kinds, and poll both in `useGenerationStatus`. (check: `typecheck`, and a 404 for another workspace's job)
-- [ ] 6. **Action and UI.** Add `upscaleAction`, a new `components/studio/upscale-row.tsx`, the row in `PreviewPanel` with its `--controls` heights adjusted, the pricing line, and every state on `/design-system`. (check: 1440 and 390 px screenshots)
+- [x] 6. **Action and UI.** Add `upscaleAction`, a new `components/studio/upscale-row.tsx`, the row in `PreviewPanel` with its `--controls` heights adjusted, the pricing line, and every state on `/design-system`. (check: 1440 and 390 px screenshots)
 - [ ] 7. **End to end** in the studio with 1 real upscale (see Verification).
 - [ ] 8. **Close out.** Fill in Result, correct `docs/data-model.md`, `CLAUDE.md` and the handoff, and propose the `AGENTS.md` lines. Ask before saving those.
 

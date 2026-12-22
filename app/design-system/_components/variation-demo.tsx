@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ExtendFrame } from "@/components/studio/extend-frame";
 import { HeadlineForm } from "@/components/studio/headline-form";
+import { UpscaleRow } from "@/components/studio/upscale-row";
 import { VariationTile } from "@/components/studio/variation-tile";
 import { VersionStrip } from "@/components/studio/version-strip";
 import type { Variation } from "@/lib/data/types";
@@ -31,6 +32,22 @@ export function VersionDemo() {
 }
 
 const nothing = async () => ({});
+
+const NOW = { width: 1024, height: 1024 };
+const LARGE = { width: 4096, height: 4096 };
+
+/** The row above Download, in every state. */
+export function UpscaleDemo() {
+  return (
+    <div className="grid w-full max-w-md gap-6">
+      <Labeled label="Not upscaled"><UpscaleRow view={{ status: "missing", now: NOW, to: LARGE }} onUpscale={nothing} /></Labeled>
+      <Labeled label="Working"><UpscaleRow view={{ status: "running", now: NOW, jobId: "demo" }} onUpscale={nothing} /></Labeled>
+      <Labeled label="Failed"><UpscaleRow view={{ status: "failed", now: NOW, to: LARGE, error: "This one took too long." }} onUpscale={nothing} /></Labeled>
+      <Labeled label="Done"><UpscaleRow view={{ status: "ready", now: LARGE }} onUpscale={nothing} /></Labeled>
+      <Labeled label="On Free"><UpscaleRow view={{ status: "missing", now: { width: 720, height: 720 }, to: LARGE }} canUpgrade /></Labeled>
+    </div>
+  );
+}
 
 /** The headline field, and the 16:9 size before its picture exists. */
 export function PreviewDemo() {
