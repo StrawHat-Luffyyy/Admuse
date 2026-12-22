@@ -22,4 +22,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 16 | [Upscaling](16-upscaling.md) | done |
 | 17 | [Launch as a free beta](17-launch.md) | approved |
 | 19 | [The rest of the security audit](19-audit-fixes.md) | done |
-| 20 | [Ad ideas and the 9:16 size](20-ad-ideas-and-9x16.md) | approved |
+| 20 | [Ad ideas and the 9:16 size](20-ad-ideas-and-9x16.md) | done |

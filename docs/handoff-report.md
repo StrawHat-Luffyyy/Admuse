@@ -6,10 +6,11 @@ Updated 2026-12-22. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/20-ideas-and-9x16`, not pushed yet. It holds only the plan and this note. Pull requests #1 to #22 are merged.
-- **Active plan:** [Ad ideas and the 9:16 size](../prompts/20-ad-ideas-and-9x16.md), approved by the user on 2026-12-22. No step is built.
+- **Branch:** `feat/20-ideas-and-9x16`, built and not pushed yet. Pull requests #1 to #22 are merged.
+- **Last plan:** [Ad ideas and the 9:16 size](../prompts/20-ad-ideas-and-9x16.md), done on 2026-12-22. Its migration is applied to the development database, so run this branch or a later `main` against it.
 - **`main` is protected.** Every change needs a pull request with a green `check`, for the owner too. Put handoff notes in the feature's pull request.
-- **Next step:** "build plan 20", from step 1, a migration on the development database. The user approved the whole plan, with up to 3 real fills and 1 real upscale. Step 8 needs Ada signed in, and the browser pane was last signed in as Nia.
+- **Next step:** push the branch and open its pull request, when the user says so. After the image credits reset, try each of the six ideas in `lib/ad-ideas.ts` once (14 credits each) and rewrite any that disappoint. "In hand" is the riskiest. The user hasn't reviewed the texts yet.
+- **Browser pane:** last signed in as Ada.
 - **Paused:** [Launching as a free beta](../prompts/17-launch.md), because the user will buy the domain later. Don't press for it. Steps 2 and 4 are done, and step 3 is built and waits for the user's review. To go on, use a new branch: fill in `OPERATOR` in `lib/site.ts`, get the texts approved, then step 5. Creating Clerk's production instance can't be undone, so ask first.
 - **Waiting on the user, for the launch only:** a domain. The legal name, contact address and country. A review of `/privacy` and `/terms`. Later, Google credentials, a new Cloudinary account, `.env.launch` and a Vercel project, as steps 5 to 7 say.
 - **Merging deploys, once Vercel is connected.** It isn't yet. From then on, run migrations before each merge to `main`.
@@ -25,7 +26,7 @@ Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
 AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
 
-**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Visitors get a landing page at `/`. On Pro and Team, an ad can also be upscaled to 4096×4096, or 3840×2160 at 16:9. Plans 01 to 16 and 19 are merged. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
+**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5, 16:9 or 9:16, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Visitors get a landing page at `/`. On Pro and Team, an ad can also be upscaled to 4096×4096, or to 3840 px on the long side at 16:9 and 9:16. A new chat offers six ideas that fill the prompt box. Plans 01 to 16 and 19 are merged, and plan 20 is built on its branch. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
 
 **Not built yet:** the launch itself. Plan 17 is under way. See "Not finished" for smaller gaps.
 
@@ -79,6 +80,7 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 | 15 Landing page | `/` for visitors, with `robots.txt` and `sitemap.xml` | #19 |
 | 16 Upscaling | One stored 4096 px picture per ad (3840×2160 at 16:9) on Pro and Team, for 1 generation | #20 |
 | 19 Audit fixes | The sweep deletes what gone people and unused uploads leave, and audits the credits. CI on every pull request, and a daily check | #22 |
+| 20 Ideas and 9:16 | Six ready-made prompts, a prompt box that grows, and one stored 9:16 fill per ad | not opened yet |
 
 ## How it works
 
@@ -112,7 +114,7 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 
 **Versions.** An edit is a new Asset with `parentId` (the version it came from) and `rootId` (the original ad). Nothing is overwritten. Going back only changes `Chat.selectedAssetId`. A finished edit is selected only if its source is still selected. The strip under the preview lists the versions.
 
-**Sizes and headlines.** 1:1 and 4:5 are signed URLs, cut on delivery. 16:9 is made by AI once, after the user presses Extend, and stored as a `fill` Asset under its ad. The headline is text on the ad's Asset, drawn over any size by the URL, so changing it is free. `lib/cloudinary/render.ts` builds these URLs. An upscale is one stored `upscale` Asset for each picture, so 1:1 and 4:5 share one and 16:9 has its own.
+**Sizes and headlines.** 1:1 and 4:5 are signed URLs, cut on delivery. 16:9 and 9:16 are each made by AI once, after the user presses Extend, and stored as a `fill` or `fill_tall` Asset under the ad. The headline is text on the ad's Asset, drawn over any size by the URL, so changing it is free. `lib/cloudinary/render.ts` builds these URLs. An upscale is one stored `upscale` Asset for each picture, so 1:1 and 4:5 share one, and 16:9 and 9:16 have their own.
 
 **Model.** The default is `gpt-image-2.6-flare-edit`. `IMAGE_MODEL` can switch to another model listed in `lib/cloudinary/image-models.ts`; the others have not been tested. The default was measured at 18 to 19 seconds and 7 image credits per ad, so 14 per prompt on Free and 28 on Pro and Team.
 
@@ -141,9 +143,9 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 
 ## Checks
 
-Run on 2026-12-22 during plan 14: every check in its Result passes, with the new `check:limits` (25 checks). Run on 2026-12-20 during plan 13: `check:delete` passes all 36 checks. Don't run `check:jobs` beside `check:sweep`. Also passing: `lint`, `typecheck`, `build`, `check:sweep` (16 checks), `check:credits` (49), `check:db` (28), `check:jobs` (64) and `audit:credits`. Last run in plan 11, also passing: `check:billing`, `check:uploads` (23) and `check:render`. Don't run the audit beside `check:credits`, which damages its own made-up rows.
+Run on 2026-12-22 during plan 20, all passing: `check:jobs` (89 checks), `check:render` (69), `check:credits` (53), `check:delete` (40), `check:db` (34), `check:sweep` (34), `check:limits` (25), `audit:credits`, `lint`, `typecheck` and `build`. Last run in earlier plans, also passing: `check:uploads` (23) and `check:billing`. Don't run `check:jobs` beside `check:sweep`. Don't run the audit beside `check:credits`, which damages its own made-up rows.
 
-`check:provider -- --yes` makes one paid image. Add `--action=background`, `remove`, `fill` or `upscale` to test an effect. Background and Remove passed in plan 07, and Upscale in plan 16. The Generate version last passed in plan 06, and the script has changed since.
+`check:provider -- --yes` makes one paid image. Add `--action=background`, `remove`, `fill`, `fill_tall` or `upscale` to test an effect. Background and Remove passed in plan 07, Upscale in plan 16, and the 9:16 fill in plan 20. The Generate version last passed in plan 06, and the script has changed since.
 
 Plan 07 was also tried in the browser as the test user, at 1440 and 390 px, with one real edit of each kind.
 

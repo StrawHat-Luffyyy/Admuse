@@ -1,6 +1,6 @@
 # 20 · Ad ideas and the 9:16 size
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -147,7 +147,7 @@ Branch `feat/20-ideas-and-9x16` from `main`. Commit each step once its check pas
 - [x] 6. **Prompt box.** `Textarea`, `Composer`, new lines on the server and in the title, `/design-system`. (check: Enter, Shift+Enter, a 500-character prompt with new lines, a disabled send, both widths)
 - [x] 7. **Ideas.** `lib/ad-ideas.ts` and the pills. (check: mouse, keyboard and touch; own words are never replaced; both widths)
 - [x] 8. **End to end** in the studio on the headphones ad, with 1 real fill and 1 real upscale. Save its 9:16 with the headline "Hear every detail" as `public/landing/size-9x16.webp`, then update the landing and pricing pages. (check: see Verification)
-- [ ] 9. **Close out.** Result, `docs/data-model.md`, `CLAUDE.md`, the handoff (its lines on pull request #22 are out of date too) and proposed `AGENTS.md` lines. Ask before saving those.
+- [x] 9. **Close out.** Result, `docs/data-model.md`, `CLAUDE.md`, the handoff (its lines on pull request #22 are out of date too) and proposed `AGENTS.md` lines. Ask before saving those.
 
 ## Files
 
@@ -191,8 +191,33 @@ Branch `feat/20-ideas-and-9x16` from `main`. Commit each step once its check pas
 
 ## Result
 
-Filled at close-out.
+Built on `feat/20-ideas-and-9x16`. One migration, `tall_fill`, which replaced three checks and one index and touched no rows. No new dependency.
+
+- **9:16 works.** One fill took 6 s at Cloudinary and came out private at 1024×1820. Both real ones were looked at: no seam, no second product, and the product unchanged.
+- **Real pass as Ada on Pro:** looking at 9:16 cost nothing. A double click on Extend charged once (194 to 193), and a reload while it ran picked it up. The upscale then took 193 to 192. Downloads were 2160×3840, and 3840×2160, 4096×4096 and 3277×4096 for the other sizes, which didn't change.
+- **The proof:** three 16:9 and three 9:16 requests at once made two jobs and two charges. Asking again made none, and another workspace was refused both.
+- **Ideas:** checked with mouse, keyboard and a scripted click at phone size. The user's own words are never replaced.
+- **The prompt box** grows to four lines and then scrolls. The server takes 500 characters over 50 lines and refuses 501.
+- **Spent:** 2 of the 3 real fills and the 1 real upscale. No image credits.
+- **Checks:** `check:jobs` (89), `check:render` (69), `check:credits` (53), `check:delete` (40), `check:db` (34), `check:sweep` (34), `check:limits` (25), `audit:credits` (40 jobs, 0 mismatches), lint, types and build pass, and `migration status` is clean.
+
+Differences from the plan:
+
+- **A bug from before this plan is fixed.** A prompt sent while its chat was being deleted could say "This sample chat has no photo of yours". It now says the chat isn't available. Nothing was ever saved or charged. This was the timing failure in `check:delete` that plan 16 lists. It showed in 5 of 60 tries before the fix and in none of 60 after.
+- **`check:delete` now extends a chat to 9:16,** because it had no chat with a fill to delete.
+- **The 9:16 preview is narrower than planned,** at most 14rem on phones, so that Download stays on the screen.
+
+Known limits:
+
+- With both Headline and Resize open in a 900 px high window, the 9:16 preview scrolls a little.
+- `check:render` stopped once on a dropped connection while `check:delete` was running. It passed by itself.
+
+Not tested: the six ideas with real ads (see Risks), 9:16 on a real phone, a 9:16 that fails in the browser (`check:jobs` covers its refund and retry), and a team.
+
+The prompt that would have produced this in one pass: "Add 9:16 as a second stored fill with its own action, 1 generation, a headline at least 14% from the top, and its own upscale. Add six ready-made briefs that fill an empty prompt box, and let the box grow to four lines."
 
 ## What we learned
 
-Filled at close-out.
+- The database already allowed one job per picture and action. Giving 9:16 its own action name, instead of adding a ratio column, meant that rule, the charge, the refund and the retry all worked for it unchanged.
+- A check that fails now and then is telling you something. This one had been written off as timing, and it was a real wrong message. Repeating only the race, before and after the fix, proved it in seconds.
+- Two reads in one transaction can see different data. Between "the chat exists" and "here is its photo", someone else can delete both.
