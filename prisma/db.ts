@@ -8,13 +8,17 @@ import { contractFromJson } from "@prisma/orm-postgres/static";
 import type { Contract } from "./contract.d";
 import contractJson from "./contract.json" with { type: "json" };
 
+/** Per server. A studio page reads several things at once, and the direct URL allows 45 connections in all. */
+const MAX_CONNECTIONS = 5;
+
 function createDb() {
-  const url = process.env["DATABASE_URL"];
+  // The pooler, once it is chosen (see .env.example). Prisma's own commands always use DATABASE_URL.
+  const url = process.env["DATABASE_URL_POOLED"] || process.env["DATABASE_URL"];
   if (!url) throw new Error("DATABASE_URL is not set. Add it to .env (see .env.example).");
   return postgres({
     contract: contractFromJson<Contract>(contractJson),
     url,
-    poolOptions: { connectionTimeoutMillis: 10_000, idleTimeoutMillis: 30_000 },
+    poolOptions: { connectionTimeoutMillis: 10_000, idleTimeoutMillis: 30_000, max: MAX_CONNECTIONS },
   });
 }
 

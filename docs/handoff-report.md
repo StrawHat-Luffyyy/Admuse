@@ -1,15 +1,15 @@
 # AdMuse handoff report
 
-Updated 2026-12-20. It is for a chat that has not seen this project. A fresh session needs only the first block, then the active plan.
+Updated 2026-12-22. It is for a chat that has not seen this project. A fresh session needs only the first block, then the active plan.
 
 ## Next session
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
 - **Branch:** `main`, up to date with GitHub. Pull requests #1 to #17 are merged, and their branches are deleted.
-- **Active plan:** none. Plans 01 to 13 are done.
-- **Uncommitted work:** none.
-- **Next step:** the user picks the next feature. There is no landing page yet, and production isn't set up.
+- **Active plan:** 14, [abuse limits and database connections](../prompts/14-abuse-limits.md), approved and not started. Plans 01 to 13 are done.
+- **Uncommitted work:** the plan, its line in `prompts/README.md` and this block. Work in this folder, because a new worktree won't have them. They go on `feat/14-abuse-limits` with the build. The GitHub repo is public, so push nothing of plan 14 until its fixes are built, and ask first.
+- **Next step:** "build plan 14", from step 1. Ask the user before step 2 (a database setting) and before applying the migration in step 3. The real run at the end needs about 22 image credits. After that the user picks the next feature: there is no landing page yet, and production isn't set up.
 - **Waiting on the user:** a random `CRON_SECRET` (16 characters or more) in `.env`, and in Vercel at deploy. Until then the sweep route refuses every call, and `npm run sweep` does the same work by hand.
 - **At deploy:** the timer in `vercel.json` runs daily, because Vercel's free plan allows no more. Change it to every 10 minutes on the paid plan, and look at the first run in Vercel's logs.
 - **Billing:** the user tried it and confirmed it works, on Clerk's dev instance with test payments. Production is not set up.
@@ -24,7 +24,7 @@ Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
 AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
 
-**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Plans 01 to 11 are merged, and plan 12 is built on its branch. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
+**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Plans 01 to 13 are merged. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
 
 **Not built yet:** upscaling and a landing page.
 
