@@ -6,27 +6,27 @@ Updated 2026-12-22. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `main`. No feature branch is open. Pull requests #1 to #19 are merged, and their branches are deleted.
-- **Active plan:** none. Plans 01 to 15 are done. The last one is the [landing page](../prompts/15-landing-page.md).
+- **Branch:** `feat/16-upscaling`, finished but not pushed. Pull requests #1 to #19 are merged, and their branches are deleted.
+- **Active plan:** none. Plans 01 to 16 are done. The last one is [upscaling](../prompts/16-upscaling.md).
 - **Uncommitted work:** none.
-- **Next step:** ask the user what to build next. Upscaling is the only planned feature not built, and "Before launch" below lists the rest. Separately, when image credits renew, make one new chat and one Edit (about 22 credits) and check that their `Asset` rows have a `providerAssetId`.
+- **Next step:** push the branch and open its pull request, if the user agrees. Then every planned feature is built, and "Before launch" below lists what is left. Separately, when image credits renew, make one new chat and one Edit (about 22 credits) and check that their `Asset` rows have a `providerAssetId`.
 - **Waiting on the user:** a random `CRON_SECRET` (16 characters or more) in `.env`, and in Vercel at deploy. Until then the sweep route refuses every call, and `npm run sweep` does the same work by hand.
 - **At deploy:** the timer in `vercel.json` runs daily, because Vercel's free plan allows no more. Change it to every 10 minutes on the paid plan, and look at the first run in Vercel's logs.
 - **Billing:** the user tried it and confirmed it works, on Clerk's dev instance with test payments. Production is not set up.
 - **Before launch:** turn off the option that lets users delete their own accounts in Clerk's production instance, because Clerk's own button skips our cleanup. It is off in development, and `npm run check:delete` checks it. Also check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys. Vercel's free plan is for non-commercial use, so selling plans needs its paid plan. From plan 14: in Clerk's production instance, turn on bot protection and block disposable addresses and subaddresses. Set `FREE_IMAGES_PER_DAY` to fit the Cloudinary plan, which needs its own paid account, because 500 Admin API calls an hour are shared. Decide on `DATABASE_URL_POOLED` (see plan 14's risks). From plan 15: write privacy and terms pages and link them in the landing page's footer.
-- **Test accounts:** both test subscriptions were ended, so Ada is on Free and "Sole Studio" is unpaid. Buy again with "Pay with test card" in the checkout window.
+- **Test accounts:** Ada is on Pro (test card, bought 2026-12-22), and "Sole Studio" is unpaid. Buy again with "Pay with test card" in the checkout window.
 - **Failed approaches:** for headlines, built-in Montserrat for Cyrillic, Noto Sans SC, and a raw `@` in a font name. See plan 09's Result.
-- **Checks not yet run:** see "Not tested" in plans 08 to 15.
+- **Checks not yet run:** see "Not tested" in plans 08 to 16. Run the database checks at most two or three at a time, because five at once use up its connections.
 - **If the account menu shows a huge picture and icons:** the dev server is serving an old `globals.css` without Clerk's styles (see "Stale dev CSS" in `AGENTS.md`). Production builds were never affected.
-- **Budget:** 4 Cloudinary image credits are left this month, too few for an Edit (8) or a prompt (14). Fills, Background and Remove use plan credits instead.
+- **Budget:** 4 Cloudinary image credits are left this month, too few for an Edit (8) or a prompt (14). Fills, upscales, Background and Remove use plan credits instead.
 
 ## Summary
 
 AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
 
-**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Visitors get a landing page at `/`. Plans 01 to 15 are merged. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
+**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Visitors get a landing page at `/`. On Pro and Team, an ad can also be upscaled to 4096×4096, or 3840×2160 at 16:9. Plans 01 to 15 are merged, and plan 16 is on its branch. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
 
-**Not built yet:** upscaling.
+**Not built yet:** nothing that was planned. See "Not finished" for smaller gaps.
 
 **Biggest risk:** Clerk Billing may not support the country the user sells from. See "Before launch" above.
 
@@ -105,7 +105,7 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 
 **Versions.** An edit is a new Asset with `parentId` (the version it came from) and `rootId` (the original ad). Nothing is overwritten. Going back only changes `Chat.selectedAssetId`. A finished edit is selected only if its source is still selected. The strip under the preview lists the versions.
 
-**Sizes and headlines.** 1:1 and 4:5 are signed URLs, cut on delivery. 16:9 is made by AI once, after the user presses Extend, and stored as a `fill` Asset under its ad. The headline is text on the ad's Asset, drawn over any size by the URL, so changing it is free. `lib/cloudinary/render.ts` builds these URLs.
+**Sizes and headlines.** 1:1 and 4:5 are signed URLs, cut on delivery. 16:9 is made by AI once, after the user presses Extend, and stored as a `fill` Asset under its ad. The headline is text on the ad's Asset, drawn over any size by the URL, so changing it is free. `lib/cloudinary/render.ts` builds these URLs. An upscale is one stored `upscale` Asset for each picture, so 1:1 and 4:5 share one and 16:9 has its own.
 
 **Model.** The default is `gpt-image-2.6-flare-edit`. `IMAGE_MODEL` can switch to another model listed in `lib/cloudinary/image-models.ts`; the others have not been tested. The default was measured at 18 to 19 seconds and 7 image credits per ad, so 14 per prompt on Free and 28 on Pro and Team.
 
@@ -113,7 +113,6 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 
 | Item | Current behavior |
 |---|---|
-| Upscale | Not built |
 | Home page `/` | The landing page. `proxy.ts` sends signed-in people to `/studio` |
 | Renaming chats | Not built |
 | A user or team deleted in Clerk's dashboard | Our rows and images stay, because no webhook listens for it |

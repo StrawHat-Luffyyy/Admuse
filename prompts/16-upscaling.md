@@ -1,6 +1,6 @@
 # 16 · Upscaling
 
-Status: approved
+Status: done
 
 **Request:** "write plan 16 for upscaling"
 
@@ -132,8 +132,8 @@ Branch `feat/16-upscaling` from `main`. Commit each step once its check passes.
 - [x] 4. **Rendering.** Separate the screen size from the download size in `renderAd()` and `getChat()`, which also fixes the 1600×900 downloads. (check: `check:render`, with new cases for a 1820×1024 download, a 4096 px source with a headline, and 720 px without HD)
 - [x] 5. **Studio data and polling.** Give a ready `SizeView` its pixel size and its upscale state. Turn the `fills/[jobId]` route into `jobs/[jobId]`, which answers for both kinds, and poll both in `useGenerationStatus`. (check: `typecheck`, and a 404 for another workspace's job)
 - [x] 6. **Action and UI.** Add `upscaleAction`, a new `components/studio/upscale-row.tsx`, the row in `PreviewPanel` with its `--controls` heights adjusted, the pricing line, and every state on `/design-system`. (check: 1440 and 390 px screenshots)
-- [ ] 7. **End to end** in the studio with 1 real upscale (see Verification).
-- [ ] 8. **Close out.** Fill in Result, correct `docs/data-model.md`, `CLAUDE.md` and the handoff, and propose the `AGENTS.md` lines. Ask before saving those.
+- [x] 7. **End to end** in the studio with 1 real upscale (see Verification).
+- [x] 8. **Close out.** Fill in Result, correct `docs/data-model.md`, `CLAUDE.md` and the handoff, and propose the `AGENTS.md` lines. Ask before saving those.
 
 ## Files
 
@@ -182,4 +182,40 @@ Branch `feat/16-upscaling` from `main`. Commit each step once its check passes.
 
 ## Result
 
+Built on `feat/16-upscaling`. No migration and no new dependency.
+
+- **It works on private images.** One upload through `e_upscale` stores a private JPG, and its unsigned URLs answer 404 and 401.
+- **Measured:** 6 s at Cloudinary, 10 to 12 s from press to finished in the studio. Each run cost about 100 transformations.
+
+| Picture | From | To | Stored file |
+|---|---|---|---|
+| Square ad | 1024×1024 | 4096×4096 | 2.2 MB |
+| 16:9 fill | 1820×1024 | 3840×2160 | 1.3 MB |
+
+- **Quality:** the smallest label text on a jar stayed correct and got sharper. Some blurred city lights in the background gained slightly harder edges.
+- **Real pass as Ada on Pro:** a double click made one request and one charge (196 to 195). A reload while it ran picked it up, and Download kept giving the original. The 16:9 picture then took its own upscale (195 to 194). No version or message was added.
+- **The 4:5 crop didn't move.** Before and after differ by 2 out of 255 on average.
+- **Fixed on the way:** Pro and Team 16:9 downloads are 1820×1024 again, not 1600×900.
+- **Spent:** 4 of the 4 real upscales, and no image credits.
+- **Checks:** `check:jobs` (74), `check:credits` (53), `check:render` (49), `check:db` (30), `check:limits` (25), `check:sweep` (20), `check:uploads` (23), `check:billing`, lint, types, build and `audit:credits` (38 jobs, 0 mismatches) pass. For `check:delete`, see the known limits.
+
+Differences from the plan:
+
+- **The row for plans without HD says "A paid plan can upscale it"**, not "Pro can", because an unpaid team needs Team.
+- **Two extra files.** `lib/upscale.ts` holds the target size, so the text and the engine can't disagree. `components/studio/use-start.ts` holds the press, wait and error code that Extend and Upscale share.
+- **The picture in the preview is a little smaller on desktop**, so that Download stays in view under the new row.
+
+Known limits:
+
+- **`check:delete` can fail on timing.** One race expects "missing" when a chat is deleted while a prompt is being sent, and once got "no-photo". The outcome was safe: the delete won and nothing was saved. A second run passed (36). This plan didn't change that code.
+- **Don't run the database checks all at once.** Five together used up the connections, and `check:credits` failed with timeouts. It passes by itself.
+
+Not tested: an upscale that times out with an unknown outcome, pressing Try again on a failed one in the browser (`check:jobs` covers its logic), and a team.
+
+The prompt that would have produced this in one pass: "Add Upscale for Pro and Team, 1 generation per picture, stored once like the 16:9 fill. One upscale serves 1:1 and 4:5, and 16:9 gets its own at 3840×2160."
+
 ## What we learned
+
+- A second paid feature was mostly configuration, because the first one was built as a pattern: one job per picture, a unique index, a stored result. What was new was only the effect and the row that offers it.
+- Test the risky part first and cheaply. Two real images answered whether it works, how fast it is and how good it looks, before any screen was built.
+- One number used for two purposes is a bug waiting. The screen limit had also been limiting paid downloads, and nobody noticed until something needed them to differ.
