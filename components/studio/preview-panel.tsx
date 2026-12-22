@@ -24,7 +24,7 @@ const ASPECT_CLASS: Record<AspectRatio, string> = {
   "4:5": "aspect-[4/5] lg:max-w-[max(16rem,calc((100dvh-var(--controls)-var(--row))*0.8))]",
   "16:9": "aspect-video",
   // On phones it is narrower than the screen, so Download stays close.
-  "9:16": "aspect-[9/16] max-w-64 lg:max-w-[max(12rem,calc((100dvh-var(--controls)-var(--row))*0.5625))]",
+  "9:16": "aspect-[9/16] max-w-56 lg:max-w-[max(10rem,calc((100dvh-var(--controls)-var(--row))*0.5625))]",
 };
 
 type PreviewPanelProps = {
