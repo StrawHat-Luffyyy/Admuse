@@ -127,7 +127,7 @@ Branch `feat/17-launch` from `main`. Commit each step once its check passes. **Y
 - [x] 4. **`check:launch`, `authorizedParties` and `vercel.json`** (`sin1`, only `main` deploys, still the daily timer). (check: the script fails in the right places against `localhost`)
 - [ ] 5. **Clerk production.** Creating it can't be undone, so Claude asks first. **You:** add the DNS records, and make Google's credentials and enter them in Clerk. **Claude,** with a dry run first: invite only, bot protection on, disposable addresses and subaddresses blocked, billing off, Apple off, consent to the two legal pages required. **You,** in the dashboard: turn off "Delete account" and creating organizations. (check: Clerk reports the domain as complete)
 - [ ] 6. **Database and Cloudinary production.** **You:** approve the new database, make a new Cloudinary account, and fill in `.env.launch`. **Claude:** apply the migrations, run `setup:cloudinary`, then `check:uploads`, `check:render` and one paid `check:provider`. Each command first prints which host and account it uses. (check: `prisma migration status` is clean, and all three checks pass)
-- [ ] 7. **First deploy.** Ask, then merge the pull request. **You:** create the Vercel project from GitHub, enter the keys for Production only, and add the domain. The `CRON_SECRET` is a new random one. (check: `check:launch` passes, except for being invite only)
+- [ ] 7. **First deploy.** Ask first. Merge whatever is left, with the migrations already run. **You:** create the Vercel project from GitHub, enter the keys for Production only, and add the domain. The `CRON_SECRET` is a new random one. (check: `check:launch` passes, except for being invite only)
 - [ ] 8. **Test the closed site** as an invited user, with the rest of the image budget (see Verification). **Stop and fix** if deleting the account fails.
 - [ ] 9. **Pay, then open.** **You:** buy Vercel Pro and Cloudinary Plus, choose the image credit plan, set its spending limit if it has one, and publish the Google app. **Claude:** set the timer to every 10 minutes. After your clear yes, switch sign-up to public. (check: `check:launch` passes in full, and a new visitor signs up)
 - [ ] 10. **Close out.** Watch the first timer run and the first day's errors in Vercel. Fill in Result, correct `CLAUDE.md` and the handoff, and propose the `AGENTS.md` lines. Ask before saving those.
@@ -175,7 +175,7 @@ Branch `feat/17-launch` from `main`. Commit each step once its check passes. **Y
 
 ## Result
 
-**So far (2026-12-22): steps 2 to 4 are built, and nothing is deployed.** Step 3 waits for the user's review and the three facts in `OPERATOR` (`lib/site.ts`).
+**Paused on 2026-12-22, because the user will buy the domain later.** Steps 2 to 4 are built and merged in pull request #21, earlier than step 7 planned, so that new work builds on them. Nothing is deployed, because no Vercel project exists. Step 3 waits for the user's review and the three facts in `OPERATOR` (`lib/site.ts`).
 
 Evidence:
 

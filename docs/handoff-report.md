@@ -6,12 +6,12 @@ Updated 2026-12-22. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/17-launch`, cut from `main` and pushed. Its pull request is [StrawHat-Luffyyy/Admuse#21](https://github.com/StrawHat-Luffyyy/Admuse/pull/21), open until step 7. Pull requests #1 to #20 are merged, and their branches are deleted.
-- **Active plan:** [launching as a free beta](../prompts/17-launch.md), approved. Steps 2 and 4 are done. Step 3 is built, and waits for the user's review.
+- **Branch:** `main`. No feature branch is open. Pull requests #1 to #21 are merged, and their branches are deleted.
+- **Active plan:** none being worked on. [Launching as a free beta](../prompts/17-launch.md) is paused (2026-12-22), because the user will buy the domain later. Steps 2 and 4 are done. Step 3 is built, and waits for the user's review.
 - **Uncommitted work:** none.
-- **Next step:** step 1 or 3, whichever the user has ready. Once `OPERATOR` in `lib/site.ts` is filled in and the texts are approved, go on to step 5. Creating Clerk's production instance can't be undone, so ask first.
-- **Waiting on the user:** a domain. The legal name, contact address and country. A review of `/privacy` and `/terms`. Later, Google credentials, a new Cloudinary account, `.env.launch` and a Vercel project, as steps 5 to 7 say.
-- **Don't merge early:** once Vercel is connected, merging to `main` deploys. Migrations run before the merge.
+- **Next step:** ask the user what to do next, and don't press for the domain. When they want to launch, continue plan 17 on a new branch: fill in `OPERATOR` in `lib/site.ts`, get the texts approved, then step 5. Creating Clerk's production instance can't be undone, so ask first.
+- **Waiting on the user, for the launch only:** a domain. The legal name, contact address and country. A review of `/privacy` and `/terms`. Later, Google credentials, a new Cloudinary account, `.env.launch` and a Vercel project, as steps 5 to 7 say.
+- **Merging deploys, once Vercel is connected.** It isn't yet. From then on, run migrations before each merge to `main`.
 - **Before launch:** plan 17 now holds this list. Selling Pro and Team is plan 18, and needs the country of the user's Stripe account first.
 - **Trying it closed:** start the app with `SALES_OPEN=false` to see the beta's "Coming soon". On Clerk's test keys selling is open by default. The landing page reads the setting when it is built, so changing it needs a new deploy.
 - **Test accounts:** Ada is on Pro (test card, bought 2026-12-22), Nia is on Free, and "Sole Studio" is unpaid. Buy again with "Pay with test card" in the checkout window.
@@ -34,7 +34,7 @@ AdMuse is an AI product ad studio. A signed-in user uploads a product photo, des
 
 - Repository: https://github.com/StrawHat-Luffyyy/Admuse
 - Local folder: `D:\Projects\Admuse\muse`. The parent `D:\Projects\Admuse` is not a git repository.
-- Pull requests #1 to #20 are merged.
+- Pull requests #1 to #21 are merged.
 
 If you can open the repository, these hold the detail:
 
