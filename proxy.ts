@@ -1,5 +1,6 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
+import { SESSION_ORIGINS } from "@/lib/site";
 
 // The optimistic gate: signed out visitors go to /sign-in from every page
 // except these. requireWorkspace() in lib/auth.ts is still the real check, in
@@ -31,7 +32,7 @@ export default clerkMiddleware(async (auth, request) => {
   // redirects in a way the client follows.
   if (request.headers.has("next-action")) return;
   if (!isUnder(pathname, PUBLIC_PAGES)) await auth.protect();
-});
+}, { authorizedParties: SESSION_ORIGINS });
 
 export const config = {
   matcher: [

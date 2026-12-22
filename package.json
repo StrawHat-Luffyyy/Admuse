@@ -21,7 +21,8 @@
     "check:delete": "tsx --conditions=react-server scripts/check-delete.ts",
     "sweep": "tsx --conditions=react-server scripts/sweep.ts",
     "audit:credits": "tsx scripts/audit-credits.ts",
-    "check:billing": "tsx scripts/check-billing.ts"
+    "check:billing": "tsx scripts/check-billing.ts",
+    "check:launch": "tsx scripts/check-launch.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "7.15.0",
