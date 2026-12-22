@@ -6,17 +6,17 @@ Updated 2026-12-22. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/15-landing-page`, cut from `main`. It holds only the approved plan and this block, and isn't pushed. Pull requests #1 to #18 are merged, and their branches are deleted.
-- **Active plan:** 15, [landing page](../prompts/15-landing-page.md), approved and not started. Plans 01 to 14 are done.
+- **Branch:** `feat/15-landing-page`, cut from `main`. It holds plan 15, built and closed, and isn't pushed. Pull requests #1 to #18 are merged, and their branches are deleted.
+- **Active plan:** none. Plans 01 to 15 are done. The last one is the [landing page](../prompts/15-landing-page.md).
 - **Uncommitted work:** none.
-- **Next step:** "build plan 15", from step 1. The user approved its one real 16:9 fill on Ada's account and making its nine pictures public. Ask before pushing. Separately, when image credits renew, make one new chat and one Edit (about 22 credits) and check that their `Asset` rows have a `providerAssetId`.
+- **Next step:** ask the user to approve the `AGENTS.md` lines about the landing page (its Identity line still lists only `/sign-in`, `/sign-up` and `/pricing` as public), then push and open the pull request. Separately, when image credits renew, make one new chat and one Edit (about 22 credits) and check that their `Asset` rows have a `providerAssetId`.
 - **Waiting on the user:** a random `CRON_SECRET` (16 characters or more) in `.env`, and in Vercel at deploy. Until then the sweep route refuses every call, and `npm run sweep` does the same work by hand.
 - **At deploy:** the timer in `vercel.json` runs daily, because Vercel's free plan allows no more. Change it to every 10 minutes on the paid plan, and look at the first run in Vercel's logs.
 - **Billing:** the user tried it and confirmed it works, on Clerk's dev instance with test payments. Production is not set up.
-- **Before launch:** turn off the option that lets users delete their own accounts in Clerk's production instance, because Clerk's own button skips our cleanup. It is off in development, and `npm run check:delete` checks it. Also check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys. Vercel's free plan is for non-commercial use, so selling plans needs its paid plan. From plan 14: in Clerk's production instance, turn on bot protection and block disposable addresses and subaddresses. Set `FREE_IMAGES_PER_DAY` to fit the Cloudinary plan, which needs its own paid account, because 500 Admin API calls an hour are shared. Decide on `DATABASE_URL_POOLED` (see plan 14's risks).
+- **Before launch:** turn off the option that lets users delete their own accounts in Clerk's production instance, because Clerk's own button skips our cleanup. It is off in development, and `npm run check:delete` checks it. Also check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys. Vercel's free plan is for non-commercial use, so selling plans needs its paid plan. From plan 14: in Clerk's production instance, turn on bot protection and block disposable addresses and subaddresses. Set `FREE_IMAGES_PER_DAY` to fit the Cloudinary plan, which needs its own paid account, because 500 Admin API calls an hour are shared. Decide on `DATABASE_URL_POOLED` (see plan 14's risks). From plan 15: write privacy and terms pages and link them in the landing page's footer.
 - **Test accounts:** both test subscriptions were ended, so Ada is on Free and "Sole Studio" is unpaid. Buy again with "Pay with test card" in the checkout window.
 - **Failed approaches:** for headlines, built-in Montserrat for Cyrillic, Noto Sans SC, and a raw `@` in a font name. See plan 09's Result.
-- **Checks not yet run:** see "Not tested" in plans 08 to 14.
+- **Checks not yet run:** see "Not tested" in plans 08 to 15.
 - **If the account menu shows a huge picture and icons:** the dev server is serving an old `globals.css` without Clerk's styles (see "Stale dev CSS" in `AGENTS.md`). Production builds were never affected.
 - **Budget:** 4 Cloudinary image credits are left this month, too few for an Edit (8) or a prompt (14). Fills, Background and Remove use plan credits instead.
 
@@ -24,9 +24,9 @@ Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
 AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
 
-**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Plans 01 to 13 are merged. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
+**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Visitors get a landing page at `/`. Plans 01 to 14 are merged. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
 
-**Not built yet:** upscaling and a landing page.
+**Not built yet:** upscaling.
 
 **Biggest risk:** Clerk Billing may not support the country the user sells from. See "Before launch" above.
 
@@ -34,14 +34,14 @@ AdMuse is an AI product ad studio. A signed-in user uploads a product photo, des
 
 - Repository: https://github.com/StrawHat-Luffyyy/Admuse
 - Local folder: `D:\Projects\Admuse\muse`. The parent `D:\Projects\Admuse` is not a git repository.
-- Pull requests #1 to #15 are merged.
+- Pull requests #1 to #18 are merged.
 
 If you can open the repository, these hold the detail:
 
 1. `AGENTS.md`: the rules, design invariants, known gotchas and workflow. It is the source of truth.
 2. `CLAUDE.md`: the current state and test accounts.
 3. `docs/data-model.md`: the agreed database design. Read it before touching data.
-4. `prompts/01` to `prompts/12`: one plan per feature. For a finished one, read from `## Result`.
+4. `prompts/01` to `prompts/15`: one plan per feature. For a finished one, read from `## Result`.
 
 ## Stack
 
@@ -114,7 +114,7 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 | Item | Current behavior |
 |---|---|
 | Upscale | Not built |
-| Home page `/` | Redirects to `/studio`. There is no landing page |
+| Home page `/` | The landing page. `proxy.ts` sends signed-in people to `/studio` |
 | Renaming chats | Not built |
 | A user or team deleted in Clerk's dashboard | Our rows and images stay, because no webhook listens for it |
 | Alerts for a failed sweep or audit | Nobody is told. Look at Vercel's logs, or run `npm run audit:credits` |

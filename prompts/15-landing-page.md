@@ -1,6 +1,6 @@
 # 15 · Landing page
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -118,9 +118,9 @@ Visitors spend nothing. The build spends one 16:9 fill on Ada's account: 1 of he
 - [x] 2. `proxy.ts`: `/` is public and redirects to `/studio` when signed in; `/robots.txt` and `/sitemap.xml` are public. All three match exactly, not as prefixes. (check: status and target of `/`, `/robots.txt`, `/sitemap.xml`, `/pricing`, `/studio`, `/profile` and `/design-system`, signed out and signed in)
 - [x] 3. `AppHeader` gets `visitor`. Add it to `/design-system`. (check: 1440 and 390 px; studio and pricing headers look the same as before)
 - [x] 4. The hero, plans, closing and footer in `app/page.tsx`. (check: 1440 and 390 px; a changed number in `lib/plans.ts` reaches the page)
-- [ ] 5. The chain (`components/landing/scenes.tsx`) and the sizes. (check: mouse, touch and arrow keys; reduced motion; JavaScript off)
+- [x] 5. The chain (`components/landing/scenes.tsx`) and the sizes. (check: mouse, touch and arrow keys; reduced motion; JavaScript off)
 - [x] 6. `lib/site.ts`, `metadataBase`, the page's title and description, `app/opengraph-image.jpg` (1200×630, the photo beside the ad on cream) with its alt text, `app/robots.ts` and `app/sitemap.ts`. (check: the tags in the built HTML, and both files)
-- [ ] 7. Compare with the Page section at 1440 and 390 px, list the differences, fix them, and run every check below.
+- [x] 7. Compare with the Page section at 1440 and 390 px, list the differences, fix them, and run every check below.
 
 ## Files
 
@@ -160,8 +160,32 @@ Visitors spend nothing. The build spends one 16:9 fill on Ada's account: 1 of he
 
 ## Result
 
-Filled at close-out.
+Shipped as planned. `/` is a static page with five parts, drawn from nine real AdMuse images and `lib/plans.ts`. Signed-in people go to `/studio` from `proxy.ts`, and search engines can read `/robots.txt` and `/sitemap.xml`.
+
+Differences from the plan:
+- From `lg` the chain's columns are 5 to 6 instead of equal, so the frame reaches the planned size. At 1024 px its heading takes three lines.
+- On phones each plan's name and price share a row and the numbers sit under them. Side by side they wrapped badly.
+- A scene fades in over the old one, which stays solid until then. In a plain crossfade the product dims halfway.
+- The page has its own title, "AdMuse · One photo, many ads", and a canonical address. The plan gave no wording for the title.
+
+Checked:
+- `lint`, `typecheck`, `build`, `check:uploads` (all passed) and `audit:credits` (36 jobs, 0 mismatches).
+- The principle: the build lists `/` as static, and on a production build with an unreachable `DATABASE_URL` it answers 200.
+- Addresses on the production build. Signed out: `/`, `/pricing`, `/robots.txt` and `/sitemap.xml` 200, `/studio`, `/profile`, `/design-system` and `/robots.txt/x` 307 to `/sign-in`. Signed in: `/`, `/sign-in` and `/sign-up` go to `/studio`, `/design-system` is 404, the rest 200.
+- 1440, 1024 and 390 px: no sideways scrolling. Changing a scene by mouse and arrow keys moved nothing (layout shift 0), and the focus ring shows with the Tab key.
+- Contrast: 5.9 to 1 at the lowest (muted on cream), 15.5 on the mint card.
+- Free's generations changed to 13 in `lib/plans.ts` reached both places on the page, then changed back.
+- "Start free" opens `/sign-up`. The preview tags are in the built HTML.
+- The database: one new `fill`, succeeded, with one charge. Ada went from 7 left to 6.
+
+Not tested: reduced motion and JavaScript off in a real browser. The reduced motion rule is in the built CSS, and the HTML holds the first scene and all the text. Touch was tried with a click at 390 px, not on a phone.
+
+Spent: 1 generation (the 16:9 fill), no image credits.
+
+One prompt that would have produced this in one pass: "Build a static landing page at `/` from the design system: hero, four real prompts as radio inputs that swap one stacked frame, three sizes, plans from `lib/plans.ts`, closing. Redirect signed-in people in `proxy.ts`, matching `/`, `/robots.txt` and `/sitemap.xml` exactly. Keep pictures as files in `public/landing/`. Add `lib/site.ts`, a preview image, robots and a sitemap."
 
 ## What we learned
 
-Filled at close-out.
+When a page is the same for everyone, take the one visitor-dependent decision out of it. The page then needs no session and no database, and it stays up when they are down.
+
+Look at the widths between the two in the design. 1440 and 390 px were both right while the frame was wrong at 1024.
