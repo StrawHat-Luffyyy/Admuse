@@ -6,10 +6,10 @@ Updated 2026-12-22. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/16-upscaling`, finished, with its pull request open. Pull requests #1 to #19 are merged, and their branches are deleted.
+- **Branch:** `main`. No feature branch is open. Pull requests #1 to #20 are merged, and their branches are deleted.
 - **Active plan:** none. Plans 01 to 16 are done. The last one is [upscaling](../prompts/16-upscaling.md).
 - **Uncommitted work:** none.
-- **Next step:** merge that pull request when the user says so. Then every planned feature is built, and "Before launch" below lists what is left. Separately, when image credits renew, make one new chat and one Edit (about 22 credits) and check that their `Asset` rows have a `providerAssetId`.
+- **Next step:** ask the user what to do next. Every planned feature is built, and "Before launch" below lists what is left. Separately, when image credits renew, make one new chat and one Edit (about 22 credits) and check that their `Asset` rows have a `providerAssetId`.
 - **Waiting on the user:** a random `CRON_SECRET` (16 characters or more) in `.env`, and in Vercel at deploy. Until then the sweep route refuses every call, and `npm run sweep` does the same work by hand.
 - **At deploy:** the timer in `vercel.json` runs daily, because Vercel's free plan allows no more. Change it to every 10 minutes on the paid plan, and look at the first run in Vercel's logs.
 - **Billing:** the user tried it and confirmed it works, on Clerk's dev instance with test payments. Production is not set up.
@@ -24,7 +24,7 @@ Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
 AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
 
-**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Visitors get a landing page at `/`. On Pro and Team, an ad can also be upscaled to 4096×4096, or 3840×2160 at 16:9. Plans 01 to 15 are merged, and plan 16 is on its branch. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
+**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Visitors get a landing page at `/`. On Pro and Team, an ad can also be upscaled to 4096×4096, or 3840×2160 at 16:9. Plans 01 to 16 are merged. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
 
 **Not built yet:** nothing that was planned. See "Not finished" for smaller gaps.
 
@@ -34,7 +34,7 @@ AdMuse is an AI product ad studio. A signed-in user uploads a product photo, des
 
 - Repository: https://github.com/StrawHat-Luffyyy/Admuse
 - Local folder: `D:\Projects\Admuse\muse`. The parent `D:\Projects\Admuse` is not a git repository.
-- Pull requests #1 to #19 are merged.
+- Pull requests #1 to #20 are merged.
 
 If you can open the repository, these hold the detail:
 
@@ -74,6 +74,9 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 | 11 Billing | Clerk checkout for Pro and Team, monthly limits, charges and refunds, 720 px and 30 days of chats on Free | #14 |
 | 12 Failure handling | Late jobs settled on a visit and by a daily timer, late pictures deleted, and a credit audit | #16 |
 | 13 Profile and deletion | `/profile`, delete chat and delete account, images first and Clerk last | #17 |
+| 14 Abuse limits | Hourly and daily limits, daily caps on Free, and a query time limit | #18 |
+| 15 Landing page | `/` for visitors, with `robots.txt` and `sitemap.xml` | #19 |
+| 16 Upscaling | One stored 4096 px picture per ad (3840×2160 at 16:9) on Pro and Team, for 1 generation | #20 |
 
 ## How it works
 
@@ -101,6 +104,8 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 | Background | The `gen_background_replace` effect (beta) | 13 to 15 s | about 0.23 plan credits |
 | Remove | The `gen_remove` effect | 7 to 9 s | about 0.05 plan credits |
 
+Upscale is not a pill, but it uses the same queue. It runs the `upscale` effect in about 6 s for about 0.1 plan credits.
+
 Image credits and plan credits are separate monthly quotas. Effect results are stored private from the start. User text for an effect is reduced to plain words in `lib/actions/effect-text.ts`, because characters such as `/` and `,` are commands there.
 
 **Versions.** An edit is a new Asset with `parentId` (the version it came from) and `rootId` (the original ad). Nothing is overwritten. Going back only changes `Chat.selectedAssetId`. A finished edit is selected only if its source is still selected. The strip under the preview lists the versions.
@@ -121,7 +126,7 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 ## Risks
 
 - **The timer has never run on Vercel.** Only its route and `npm run sweep` are proven. A studio visit settles that workspace's jobs either way.
-- **Little Cloudinary quota left.** 46 of 50 free monthly image credits are used. The remaining 4 cover neither an Edit (8) nor a new prompt (14 on Free, 28 on Pro and Team). Background and Remove use the plan quota instead, which is almost unused (under 1 of 25 credits).
+- **Little Cloudinary quota left.** 46 of 50 free monthly image credits are used. The remaining 4 cover neither an Edit (8) nor a new prompt (14 on Free, 28 on Pro and Team). Fills, upscales, Background and Remove use the plan quota instead (about 2.5 of 25 credits used).
 - **Uncharged jobs already exist.** Ads and edits made before plan 11 have no charge and get no refund. The audit skips them by date (`BILLING_SINCE`).
 - **Remove can't tell when it finds nothing.** Cloudinary returns the same picture and reports success, so the user gets an identical version. Detecting it needs an image library.
 - **Background can keep small props.** One coffee bean stayed in a test.
@@ -135,7 +140,7 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 
 Run on 2026-12-22 during plan 14: every check in its Result passes, with the new `check:limits` (25 checks). Run on 2026-12-20 during plan 13: `check:delete` passes all 36 checks. Don't run `check:jobs` beside `check:sweep`. Also passing: `lint`, `typecheck`, `build`, `check:sweep` (16 checks), `check:credits` (49), `check:db` (28), `check:jobs` (64) and `audit:credits`. Last run in plan 11, also passing: `check:billing`, `check:uploads` (23) and `check:render`. Don't run the audit beside `check:credits`, which damages its own made-up rows.
 
-`check:provider -- --yes` makes one paid image. Add `--action=background` or `--action=remove` to test an effect. Both effects passed in plan 07. The Generate version last passed in plan 06, and the script has changed since.
+`check:provider -- --yes` makes one paid image. Add `--action=background`, `remove`, `fill` or `upscale` to test an effect. Background and Remove passed in plan 07, and Upscale in plan 16. The Generate version last passed in plan 06, and the script has changed since.
 
 Plan 07 was also tried in the browser as the test user, at 1440 and 390 px, with one real edit of each kind.
 
