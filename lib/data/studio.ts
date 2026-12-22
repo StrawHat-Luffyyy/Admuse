@@ -335,8 +335,9 @@ async function saveTurn({ workspaceId, userId }: Workspace, chatId: string, inpu
     const ads = tx.orm.public.Asset.where({ chatId, workspaceId });
     const found = action === "generate" ? ads.where({ kind: "product" }) : ads.where({ kind: "variation", generationId: input.sourceId });
     const source = await found.select("id", "publicId").first();
-    if (!source && action !== "generate") return "no-source";
-    if (!source || !isCloudinaryPublicId(source.publicId)) return "no-photo";
+    // Every chat has a product photo, so without one the chat was deleted since the read above.
+    if (!source) return action === "generate" ? "missing" : "no-source";
+    if (!isCloudinaryPublicId(source.publicId)) return "no-photo";
 
     const { top } = await tx.orm.public.Message.where({ chatId }).aggregate((a) => ({ top: a.max("seq") }));
     const seq = (top ?? 0) + 1;
