@@ -69,7 +69,8 @@ export default function PrivacyPage() {
       <LegalSection title="How long we keep it">
         <p>
           We keep your work until you delete it. Deleting a chat deletes its photos and ads. Deleting your account, on your
-          profile page, deletes your account, your personal chats and all their images. Two things remain:
+          profile page, deletes your account, your personal chats and all their images. A photo you upload but never use is
+          deleted within a few days. Two things remain:
         </p>
         <ul>
           <li>Chats you wrote in a team with other members stay with that team.</li>

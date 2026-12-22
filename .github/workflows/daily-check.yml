@@ -1,0 +1,29 @@
+# Runs the daily cleanup once more, a few hours after Vercel's timer, and fails unless
+# it answers 200. GitHub then emails the owner. That covers a failed part, a wrong
+# credit total, a missing or different secret, and a site that is down.
+# Needs the repository variable SITE_URL and the secret CRON_SECRET. Skipped without SITE_URL.
+name: Daily check
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sweep:
+    if: vars.SITE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Prints the status code only, because the logs of a public repository are public.
+      - name: Call the sweep
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 330 \
+            --header "authorization: Bearer $CRON_SECRET" "${SITE_URL%/}/api/cron/sweep") || true
+          echo "The sweep answered $status."
+          test "$status" = 200

@@ -165,7 +165,7 @@ Branch `feat/19-audit-fixes` from `main`. The repo is public and this plan descr
 - [x] 3. The address with a code. (check: `check:sweep`, `check:jobs` and `check:delete` pass, a late picture at an old address is still deleted, and an old ad still opens)
 - [x] 4. Unused uploads, and account deletion for raw files and videos. (check: first upload a tiny text file and video with a photo's signature and note whether Cloudinary takes them. Then the cases under Verification)
 - [x] 5. Owners who are gone, and the log line in `deleteAccountAction`. (check: the cases under Verification)
-- [ ] 6. The sweep in parts, the audit, the 500 and `--list`. (check: with Cloudinary refusing, the audit still runs and the route answers 500. With all well it answers 200)
+- [x] 6. The sweep in parts, the audit, the 500 and `--list`. (check: with Cloudinary refusing, the audit still runs and the route answers 500. With all well it answers 200)
 - [ ] 7. Run `npm run sweep -- --list` on development and show the user the result. **Ask before the first real run,** because it deletes the 2 unused photos. (check: afterwards the list is empty, and `check:uploads` passes)
 - [ ] 8. Both workflows, then ask to push and open the pull request. (check: `check` is green on it, a throwaway commit with a type error turns it red, and `daily-check` is skipped)
 - [ ] 9. **Ask, then change GitHub's settings:** the rule on `main` and Dependabot. (check: `gh` shows the rule active without exceptions, and a direct push to `main` of an empty commit is refused)
