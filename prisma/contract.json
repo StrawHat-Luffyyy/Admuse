@@ -57,6 +57,10 @@
                 "value": "fill"
               },
               {
+                "name": "fill_tall",
+                "value": "fill_tall"
+              },
+              {
                 "name": "upscale",
                 "value": "upscale"
               }
@@ -105,6 +109,10 @@
               {
                 "name": "fill",
                 "value": "fill"
+              },
+              {
+                "name": "fill_tall",
+                "value": "fill_tall"
               },
               {
                 "name": "upscale",
@@ -1430,8 +1438,8 @@
             "Asset": {
               "checks": [
                 {
-                  "expression": "\"kind\" IN ('product', 'variation', 'fill', 'upscale')",
-                  "name": "Asset_kind_check_2cc61f4a",
+                  "expression": "\"kind\" IN ('product', 'variation', 'fill', 'fill_tall', 'upscale')",
+                  "name": "Asset_kind_check_63942c61",
                   "prefix": "Asset_kind_check"
                 },
                 {
@@ -1994,8 +2002,8 @@
             "Generation": {
               "checks": [
                 {
-                  "expression": "\"action\" IN ('generate', 'edit', 'background', 'remove', 'fill', 'upscale')",
-                  "name": "Generation_action_check_41d43407",
+                  "expression": "\"action\" IN ('generate', 'edit', 'background', 'remove', 'fill', 'fill_tall', 'upscale')",
+                  "name": "Generation_action_check_e663524a",
                   "prefix": "Generation_action_check"
                 },
                 {
@@ -2009,8 +2017,8 @@
                   "prefix": "generation_cost_positive"
                 },
                 {
-                  "expression": "(\"action\" IN ('fill', 'upscale')) = (\"messageId\" IS NULL)",
-                  "name": "generation_message_by_action_da875e00",
+                  "expression": "(\"action\" IN ('fill', 'fill_tall', 'upscale')) = (\"messageId\" IS NULL)",
+                  "name": "generation_message_by_action_11abaac6",
                   "prefix": "generation_message_by_action"
                 },
                 {
@@ -2274,10 +2282,10 @@
                     "sourceAssetId",
                     "action"
                   ],
-                  "name": "generation_one_live_fill_or_upscale_7b048870",
+                  "name": "generation_one_live_fill_or_upscale_96bab271",
                   "prefix": "generation_one_live_fill_or_upscale",
                   "unique": true,
-                  "where": "\"action\" IN ('fill', 'upscale') AND \"status\" <> 'failed'"
+                  "where": "\"action\" IN ('fill', 'fill_tall', 'upscale') AND \"status\" <> 'failed'"
                 }
               ],
               "primaryKey": {
@@ -2614,6 +2622,7 @@
                 "product",
                 "variation",
                 "fill",
+                "fill_tall",
                 "upscale"
               ]
             },
@@ -2634,6 +2643,7 @@
                 "background",
                 "remove",
                 "fill",
+                "fill_tall",
                 "upscale"
               ]
             },
@@ -2668,7 +2678,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "3256fe1aa0548e74ce4fbb9c8f53053c4b0e64f4d9ffc0e89a909544343b1799"
+    "storageHash": "c3d881cfaea966f60a5f2dab32577ae6e4aacaa18f072ecf71269f659b50e8e5"
   },
   "execution": {
     "executionHash": "c3d05dda84d0e93692e5a1a7fabd42b1197cad30fa380c587fc8fc4a8b06d399",

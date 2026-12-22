@@ -1,0 +1,388 @@
+[
+  {
+    "id": "dropCheckConstraint.Asset.Asset_kind_check_2cc61f4a",
+    "label": "Drop check constraint \"Asset_kind_check_2cc61f4a\" on \"Asset\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Asset_kind_check_2cc61f4a",
+        "table": "Asset"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Asset_kind_check_2cc61f4a\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Asset_kind_check_2cc61f4a",
+          "public",
+          "\"public\".\"Asset\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"Asset_kind_check_2cc61f4a\" on \"Asset\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"Asset_kind_check_2cc61f4a\"",
+        "sql": "ALTER TABLE \"public\".\"Asset\" DROP CONSTRAINT \"Asset_kind_check_2cc61f4a\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"Asset_kind_check_2cc61f4a\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Asset_kind_check_2cc61f4a",
+          "public",
+          "\"public\".\"Asset\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Asset_kind_check_2cc61f4a\" on \"Asset\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.Generation.Generation_action_check_41d43407",
+    "label": "Drop check constraint \"Generation_action_check_41d43407\" on \"Generation\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Generation_action_check_41d43407",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Generation_action_check_41d43407\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Generation_action_check_41d43407",
+          "public",
+          "\"public\".\"Generation\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"Generation_action_check_41d43407\" on \"Generation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"Generation_action_check_41d43407\"",
+        "sql": "ALTER TABLE \"public\".\"Generation\" DROP CONSTRAINT \"Generation_action_check_41d43407\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"Generation_action_check_41d43407\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Generation_action_check_41d43407",
+          "public",
+          "\"public\".\"Generation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Generation_action_check_41d43407\" on \"Generation\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.Generation.generation_message_by_action_da875e00",
+    "label": "Drop check constraint \"generation_message_by_action_da875e00\" on \"Generation\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "generation_message_by_action_da875e00",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"generation_message_by_action_da875e00\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "generation_message_by_action_da875e00",
+          "public",
+          "\"public\".\"Generation\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"generation_message_by_action_da875e00\" on \"Generation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"generation_message_by_action_da875e00\"",
+        "sql": "ALTER TABLE \"public\".\"Generation\" DROP CONSTRAINT \"generation_message_by_action_da875e00\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"generation_message_by_action_da875e00\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "generation_message_by_action_da875e00",
+          "public",
+          "\"public\".\"Generation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"generation_message_by_action_da875e00\" on \"Generation\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.Generation.generation_one_live_fill_or_upscale_7b048870",
+    "label": "Drop index \"generation_one_live_fill_or_upscale_7b048870\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "generation_one_live_fill_or_upscale_7b048870",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"generation_one_live_fill_or_upscale_7b048870\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"generation_one_live_fill_or_upscale_7b048870\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"generation_one_live_fill_or_upscale_7b048870\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"generation_one_live_fill_or_upscale_7b048870\"",
+        "sql": "DROP INDEX \"public\".\"generation_one_live_fill_or_upscale_7b048870\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"generation_one_live_fill_or_upscale_7b048870\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"generation_one_live_fill_or_upscale_7b048870\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"generation_one_live_fill_or_upscale_7b048870\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Asset.Asset_kind_check_63942c61",
+    "label": "Add check constraint \"Asset_kind_check_63942c61\" on \"Asset\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Asset_kind_check_63942c61",
+        "table": "Asset"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Asset_kind_check_63942c61\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Asset_kind_check_63942c61",
+          "public",
+          "\"public\".\"Asset\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Asset_kind_check_63942c61\" on \"Asset\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"Asset_kind_check_63942c61\"",
+        "sql": "ALTER TABLE \"public\".\"Asset\" ADD CONSTRAINT \"Asset_kind_check_63942c61\" CHECK (\"kind\" IN ('product', 'variation', 'fill', 'fill_tall', 'upscale'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"Asset_kind_check_63942c61\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "Asset_kind_check_63942c61",
+          "public",
+          "\"public\".\"Asset\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Generation.Generation_action_check_e663524a",
+    "label": "Add check constraint \"Generation_action_check_e663524a\" on \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Generation_action_check_e663524a",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Generation_action_check_e663524a\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Generation_action_check_e663524a",
+          "public",
+          "\"public\".\"Generation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Generation_action_check_e663524a\" on \"Generation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"Generation_action_check_e663524a\"",
+        "sql": "ALTER TABLE \"public\".\"Generation\" ADD CONSTRAINT \"Generation_action_check_e663524a\" CHECK (\"action\" IN ('generate', 'edit', 'background', 'remove', 'fill', 'fill_tall', 'upscale'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"Generation_action_check_e663524a\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "Generation_action_check_e663524a",
+          "public",
+          "\"public\".\"Generation\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Generation.generation_message_by_action_11abaac6",
+    "label": "Add check constraint \"generation_message_by_action_11abaac6\" on \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "generation_message_by_action_11abaac6",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"generation_message_by_action_11abaac6\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "generation_message_by_action_11abaac6",
+          "public",
+          "\"public\".\"Generation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"generation_message_by_action_11abaac6\" on \"Generation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"generation_message_by_action_11abaac6\"",
+        "sql": "ALTER TABLE \"public\".\"Generation\" ADD CONSTRAINT \"generation_message_by_action_11abaac6\" CHECK ((\"action\" IN ('fill', 'fill_tall', 'upscale')) = (\"messageId\" IS NULL))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"generation_message_by_action_11abaac6\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "generation_message_by_action_11abaac6",
+          "public",
+          "\"public\".\"Generation\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Generation.generation_one_live_fill_or_upscale_96bab271",
+    "label": "Create index \"generation_one_live_fill_or_upscale_96bab271\" on \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "generation_one_live_fill_or_upscale_96bab271",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"generation_one_live_fill_or_upscale_96bab271\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"generation_one_live_fill_or_upscale_96bab271\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"generation_one_live_fill_or_upscale_96bab271\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"generation_one_live_fill_or_upscale_96bab271\"",
+        "sql": "CREATE UNIQUE INDEX \"generation_one_live_fill_or_upscale_96bab271\" ON \"public\".\"Generation\" (\"sourceAssetId\", \"action\") WHERE (\"action\" IN ('fill', 'fill_tall', 'upscale') AND \"status\" <> 'failed')",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"generation_one_live_fill_or_upscale_96bab271\" exists on \"Generation\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"generation_one_live_fill_or_upscale_96bab271\"",
+          "i",
+          "I",
+          "\"public\".\"Generation\"",
+          "btree",
+          "[\"sourceAssetId\",\"action\"]"
+        ]
+      }
+    ]
+  }
+]

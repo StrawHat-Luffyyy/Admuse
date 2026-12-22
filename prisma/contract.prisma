@@ -27,6 +27,7 @@ enum AssetKind {
   product = "product"
   variation = "variation"
   fill = "fill"
+  fill_tall = "fill_tall"
   upscale = "upscale"
 }
 
@@ -37,6 +38,7 @@ enum GenerationAction {
   background = "background"
   remove = "remove"
   fill = "fill"
+  fill_tall = "fill_tall"
   upscale = "upscale"
 }
 
@@ -179,12 +181,12 @@ model Generation {
   result         Asset?           @relation("GenerationResult")
   creditEntries  CreditEntry[]
 
-  @@index([sourceAssetId, action], unique: true, where: sql`"action" IN ('fill', 'upscale') AND "status" <> 'failed'`, name: "generation_one_live_fill_or_upscale")
+  @@index([sourceAssetId, action], unique: true, where: sql`"action" IN ('fill', 'fill_tall', 'upscale') AND "status" <> 'failed'`, name: "generation_one_live_fill_or_upscale")
   @@index([status, deadlineAt])
   @@index([messageId, slot])
   @@check(expression: sql`"cost" > 0`, name: "generation_cost_positive")
   @@check(expression: sql`"slot" >= 0`, name: "generation_slot_not_negative")
-  @@check(expression: sql`("action" IN ('fill', 'upscale')) = ("messageId" IS NULL)`, name: "generation_message_by_action")
+  @@check(expression: sql`("action" IN ('fill', 'fill_tall', 'upscale')) = ("messageId" IS NULL)`, name: "generation_message_by_action")
   @@check(expression: sql`EXTRACT(DAY FROM "periodStart") = 1`, name: "generation_period_month_start")
 }
 

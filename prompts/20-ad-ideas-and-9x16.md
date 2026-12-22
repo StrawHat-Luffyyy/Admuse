@@ -139,7 +139,7 @@ Texts for `lib/ad-ideas.ts`, **for the user to review**:
 
 Branch `feat/20-ideas-and-9x16` from `main`. Commit each step once its check passes.
 
-- [ ] 1. **Migration.** Change the contract, emit it, plan `tall_fill`, read `migration.ts` and `ops.json`, then apply it. Add cases to `prisma/check-constraints.ts`. (check: it only replaces the checks and the index and touches no rows, `migration status` is clean, `check:db` passes. **Stop and ask** if it wants to drop or rewrite anything else)
+- [x] 1. **Migration.** Change the contract, emit it, plan `tall_fill`, read `migration.ts` and `ops.json`, then apply it. Add cases to `prisma/check-constraints.ts`. (check: it only replaces the checks and the index and touches no rows, `migration status` is clean, `check:db` passes. **Stop and ask** if it wants to drop or rewrite anything else)
 - [ ] 2. **Engine.** Give `runFill()` the ratio, and add `--action=fill_tall` to `check:provider`. (check: 1 real fill is 9:16 and about 1024×1820, stored private. Look at it for seams, a repeated product or a changed label. **Stop and ask** if it looks worse than the 16:9 ones)
 - [ ] 3. **Queue.** `FILLS`, `fill_tall` in `EXTRAS`, `queueFill()` and `queueUpscale()` by ratio, and `lib/jobs/run.ts`. (check: `check:jobs` runs its fill cases for both sizes, plus the proof below)
 - [ ] 4. **Rendering.** The ratio, the headline's place, `standardSize()` and `upscaledSize()`. (check: `check:render` with 9:16 at Free, full and upscaled size, and every test headline. Look at the saved pictures)

@@ -60,8 +60,8 @@ function generation(extra: Partial<Record<string, string>>): string {
   return `INSERT INTO "Generation" (${Object.keys(row).map((k) => `"${k}"`).join(", ")}) VALUES (${Object.values(row).join(", ")})`;
 }
 
-const fill = (status: string) =>
-  generation({ action: "'fill'", messageId: "NULL", sourceAssetId: `'${variation1}'`, status: `'${status}'` });
+const fill = (status: string, action: "fill" | "fill_tall" = "fill") =>
+  generation({ action: `'${action}'`, messageId: "NULL", sourceAssetId: `'${variation1}'`, status: `'${status}'` });
 
 const cases: Case[] = [
   {
@@ -132,7 +132,10 @@ const cases: Case[] = [
   { name: "a job's month starts on day 1", expect: "23514", sql: generation({ periodStart: "'2026-12-02'" }) },
   { name: "a prompt job needs a message", expect: "23514", sql: generation({ messageId: "NULL" }) },
   { name: "the idempotency key is unique", expect: "23505", sql: generation({ idempotencyKey: `'check:${job1}'` }) },
-  { name: "one live fill per image", expect: "23505", sql: `${fill("queued")}; ${fill("running")}` },
+  { name: "one live 16:9 fill per image", expect: "23505", sql: `${fill("queued")}; ${fill("running")}` },
+  { name: "one live 9:16 fill per image", expect: "23505", sql: `${fill("queued", "fill_tall")}; ${fill("running", "fill_tall")}` },
+  { name: "a 9:16 fill has no message", expect: "23514", sql: generation({ action: "'fill_tall'", sourceAssetId: `'${variation1}'` }) },
+  { name: "an action outside the enum is refused", expect: "23514", sql: generation({ action: "'fill_wide'" }) },
   {
     name: "a job is charged once",
     expect: "23505",
@@ -187,6 +190,12 @@ async function main() {
     await client.query("ROLLBACK TO SAVEPOINT retry_fill");
     console.log("PASS  a failed fill does not block a new one");
 
+    // The two sizes are separate pictures, so one image can have both at once.
+    await client.query("SAVEPOINT both_fills");
+    await client.query(`${fill("queued")}; ${fill("queued", "fill_tall")}`);
+    await client.query("ROLLBACK TO SAVEPOINT both_fills");
+    console.log("PASS  one image can have a live 16:9 and a live 9:16 fill");
+
     // Deleting a chat (with a selected image) cascades, and the ledger stays.
     await client.query(`UPDATE "Chat" SET "selectedAssetId" = '${variation1}' WHERE "id" = '${chat1}'`);
     await client.query(`DELETE FROM "Chat" WHERE "id" = '${chat1}'`);
@@ -206,7 +215,7 @@ async function main() {
     await client.end();
   }
 
-  console.log(failures === 0 ? `\nAll ${cases.length + 2} checks passed.` : `\n${failures} check(s) failed.`);
+  console.log(failures === 0 ? `\nAll ${cases.length + 3} checks passed.` : `\n${failures} check(s) failed.`);
   if (failures > 0) process.exitCode = 1;
 }
 

@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'3256fe1aa0548e74ce4fbb9c8f53053c4b0e64f4d9ffc0e89a909544343b1799'>;
+  StorageHashBase<'c3d881cfaea966f60a5f2dab32577ae6e4aacaa18f072ecf71269f659b50e8e5'>;
 export type ExecutionHash =
   ExecutionHashBase<'c3d05dda84d0e93692e5a1a7fabd42b1197cad30fa380c587fc8fc4a8b06d399'>;
 export type ProfileHash =
@@ -275,8 +275,8 @@ type FieldTypeOverrides = {
     readonly models: {
       readonly Asset: {
         readonly kind: {
-          readonly output: 'product' | 'variation' | 'fill' | 'upscale';
-          readonly input: 'product' | 'variation' | 'fill' | 'upscale';
+          readonly output: 'product' | 'variation' | 'fill' | 'fill_tall' | 'upscale';
+          readonly input: 'product' | 'variation' | 'fill' | 'fill_tall' | 'upscale';
         };
       };
       readonly CreditEntry: {
@@ -287,8 +287,10 @@ type FieldTypeOverrides = {
       };
       readonly Generation: {
         readonly action: {
-          readonly output: 'generate' | 'edit' | 'background' | 'remove' | 'fill' | 'upscale';
-          readonly input: 'generate' | 'edit' | 'background' | 'remove' | 'fill' | 'upscale';
+          readonly output:
+            'generate' | 'edit' | 'background' | 'remove' | 'fill' | 'fill_tall' | 'upscale';
+          readonly input:
+            'generate' | 'edit' | 'background' | 'remove' | 'fill' | 'fill_tall' | 'upscale';
         };
         readonly status: {
           readonly output: 'queued' | 'running' | 'succeeded' | 'failed';
@@ -328,8 +330,8 @@ type ColumnTypeOverrides = {
   readonly public: {
     readonly Asset: {
       readonly kind: {
-        readonly output: 'product' | 'variation' | 'fill' | 'upscale';
-        readonly input: 'product' | 'variation' | 'fill' | 'upscale';
+        readonly output: 'product' | 'variation' | 'fill' | 'fill_tall' | 'upscale';
+        readonly input: 'product' | 'variation' | 'fill' | 'fill_tall' | 'upscale';
       };
     };
     readonly CreditEntry: {
@@ -340,8 +342,10 @@ type ColumnTypeOverrides = {
     };
     readonly Generation: {
       readonly action: {
-        readonly output: 'generate' | 'edit' | 'background' | 'remove' | 'fill' | 'upscale';
-        readonly input: 'generate' | 'edit' | 'background' | 'remove' | 'fill' | 'upscale';
+        readonly output:
+          'generate' | 'edit' | 'background' | 'remove' | 'fill' | 'fill_tall' | 'upscale';
+        readonly input:
+          'generate' | 'edit' | 'background' | 'remove' | 'fill' | 'fill_tall' | 'upscale';
       };
       readonly status: {
         readonly output: 'queued' | 'running' | 'succeeded' | 'failed';
@@ -1075,10 +1079,10 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
-                  readonly name: 'generation_one_live_fill_or_upscale_7b048870';
+                  readonly name: 'generation_one_live_fill_or_upscale_96bab271';
                   readonly prefix: 'generation_one_live_fill_or_upscale';
                   readonly columns: readonly ['sourceAssetId', 'action'];
-                  readonly where: "\"action\" IN ('fill', 'upscale') AND \"status\" <> 'failed'";
+                  readonly where: "\"action\" IN ('fill', 'fill_tall', 'upscale') AND \"status\" <> 'failed'";
                   readonly unique: true;
                 },
               ];
@@ -1341,7 +1345,7 @@ type ContractBase = Omit<
           readonly valueSet: {
             readonly AssetKind: {
               readonly kind: 'valueSet';
-              readonly values: readonly ['product', 'variation', 'fill', 'upscale'];
+              readonly values: readonly ['product', 'variation', 'fill', 'fill_tall', 'upscale'];
             };
             readonly CreditKind: {
               readonly kind: 'valueSet';
@@ -1355,6 +1359,7 @@ type ContractBase = Omit<
                 'background',
                 'remove',
                 'fill',
+                'fill_tall',
                 'upscale',
               ];
             };
@@ -2190,6 +2195,7 @@ type ContractBase = Omit<
               { readonly name: 'product'; readonly value: 'product' },
               { readonly name: 'variation'; readonly value: 'variation' },
               { readonly name: 'fill'; readonly value: 'fill' },
+              { readonly name: 'fill_tall'; readonly value: 'fill_tall' },
               { readonly name: 'upscale'; readonly value: 'upscale' },
             ];
           };
@@ -2210,6 +2216,7 @@ type ContractBase = Omit<
               { readonly name: 'background'; readonly value: 'background' },
               { readonly name: 'remove'; readonly value: 'remove' },
               { readonly name: 'fill'; readonly value: 'fill' },
+              { readonly name: 'fill_tall'; readonly value: 'fill_tall' },
               { readonly name: 'upscale'; readonly value: 'upscale' },
             ];
           };
@@ -2244,6 +2251,7 @@ type ContractBase = Omit<
             { readonly name: 'product'; readonly value: 'product' },
             { readonly name: 'variation'; readonly value: 'variation' },
             { readonly name: 'fill'; readonly value: 'fill' },
+            { readonly name: 'fill_tall'; readonly value: 'fill_tall' },
             { readonly name: 'upscale'; readonly value: 'upscale' },
           ];
           readonly CreditKind: readonly [
@@ -2258,6 +2266,7 @@ type ContractBase = Omit<
             { readonly name: 'background'; readonly value: 'background' },
             { readonly name: 'remove'; readonly value: 'remove' },
             { readonly name: 'fill'; readonly value: 'fill' },
+            { readonly name: 'fill_tall'; readonly value: 'fill_tall' },
             { readonly name: 'upscale'; readonly value: 'upscale' },
           ];
           readonly GenerationStatus: readonly [
