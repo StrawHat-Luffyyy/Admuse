@@ -36,6 +36,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      # A fresh copy has no route types yet. Next only writes them when it runs.
+      - run: npx next typegen
       - run: npm run typecheck
       - run: npm run build
 
