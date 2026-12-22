@@ -18,18 +18,18 @@ export function PlanStrip() {
         <li key={plan.key}>
           <Panel
             aria-labelledby={`landing-plan-${plan.key}`}
-            className="flex h-full items-center justify-between gap-4 rounded-xl p-5 md:flex-col md:items-start md:p-6"
+            className="flex h-full flex-col gap-4 rounded-xl p-5 md:p-6"
           >
-            <div>
+            <div className="flex items-center justify-between gap-4 md:block">
               <h3 id={`landing-plan-${plan.key}`} className="flex">
                 <Pill tone={tone} className="font-bold">{plan.name}</Pill>
               </h3>
-              <p className="mt-3 flex items-baseline gap-2">
+              <p className="flex items-baseline gap-2 md:mt-3">
                 <span className="font-display text-h1">${plan.price}</span>
                 <span className="text-muted">/ month</span>
               </p>
             </div>
-            <p className="text-right md:text-left">
+            <p>
               <strong>{plan.generations}</strong> generations a month{plan.people > 1 && ", shared"}
               <br />
               <strong>{plan.variations}</strong> variations per prompt

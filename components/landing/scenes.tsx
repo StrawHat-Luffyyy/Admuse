@@ -43,7 +43,7 @@ export function Scenes() {
 
   return (
     <>
-      <CornerFrame className="w-full max-w-160 p-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:justify-self-end">
+      <CornerFrame className="w-full max-w-160 self-start p-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:justify-self-end">
         <div className="relative aspect-square overflow-hidden rounded-xl bg-subtle">
           {SCENES.map(({ src, alt }, i) => (
             <Image
@@ -79,7 +79,7 @@ export function Scenes() {
               className="sr-only"
             />
             <span className="block font-display text-label uppercase">{action}</span>
-            <span className="mt-2 block font-display text-body">{prompt}</span>
+            <span className="mt-2 block font-display text-body text-pretty">{prompt}</span>
           </label>
         ))}
       </fieldset>
