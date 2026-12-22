@@ -19,6 +19,19 @@ export type Target = { workspaceId: WorkspaceId; chatId?: string };
 /** What to delete from Cloudinary, and the rows it was read from. */
 export type Contents = { publicIds: string[]; rowIds: string[] };
 
+/** Every workspace there is. Only for the sweep. */
+export async function allWorkspaceIds(): Promise<WorkspaceId[]> {
+  const rows = await db.orm.public.Workspace.select("id").orderBy((w) => w.id.asc()).all();
+  return rows.map((row) => row.id as WorkspaceId);
+}
+
+/** Which of these images a chat uses, in any workspace. Only for the sweep. */
+export async function usedImages(publicIds: string[]): Promise<Set<string>> {
+  if (publicIds.length === 0) return new Set();
+  const rows = await db.orm.public.Asset.where((a) => a.publicId.in(publicIds)).select("publicId").all();
+  return new Set(rows.map((row) => row.publicId));
+}
+
 /** Who sent a chat's first prompt. Null when the chat isn't this workspace's. */
 export async function chatStarter(workspaceId: WorkspaceId, chatId: string): Promise<string | null> {
   const first = await db.orm.public.Message.where({ workspaceId, chatId, role: "user" })

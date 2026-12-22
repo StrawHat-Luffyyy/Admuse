@@ -16,6 +16,7 @@ import { allowanceOf } from "@/lib/entitlements";
 import { parseHeadline } from "@/lib/headline";
 import { noRoom, refusal } from "@/lib/limits";
 import { runJobs } from "@/lib/jobs/run";
+import { reasonOf } from "@/lib/log";
 import type { Workspace } from "@/lib/workspace";
 
 // Server actions are public endpoints: every one checks the user first, then
@@ -204,7 +205,7 @@ export async function deleteChatAction(chatId: string, isOpen: boolean): Promise
   try {
     deleted = await deleteChat(session, session.isAdmin, parsed.data.chatId);
   } catch (error) {
-    console.error(`A chat wasn't deleted: ${error instanceof Error ? error.message : "Cloudinary refused"}`);
+    console.error(`A chat wasn't deleted: ${reasonOf(error)}`);
     return { error: "That didn't go through. Try again." };
   }
   if (deleted === "busy") return { error: "An ad in this chat is still being made. Try again in a few minutes." };

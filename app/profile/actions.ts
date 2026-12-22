@@ -8,6 +8,7 @@ import { z } from "zod";
 import { deletionSteps, type Step, StillWorking, TeamsChanged } from "@/lib/account/delete";
 import { requireWorkspace } from "@/lib/auth";
 import { emptyWorkspace } from "@/lib/deletion";
+import { reasonOf } from "@/lib/log";
 import { openWorkspace } from "@/lib/workspace";
 
 /** A session token works for up to a minute after its user is gone. */
@@ -24,12 +25,6 @@ const STOPPED: Record<Step | "nothing", string> = {
   data: "Your images and chats are gone, but your account isn't closed yet. Try again to finish.",
   account: "Your account is gone.",
 };
-
-/** Cloudinary rejects with plain objects. A signed URL in a message opens a private image, so none is logged. */
-function messageOf(error: unknown): string {
-  const { message, error: inner } = (error ?? {}) as { message?: string; error?: { message?: string } };
-  return (message ?? inner?.message ?? "unknown error").replace(/https?:\S+/g, "(url)");
-}
 
 /**
  * Deletes the signed in person, whichever team they have open. teams: the ids of
@@ -49,7 +44,7 @@ export async function deleteAccountAction(typed: string, teams: string[]) {
   } catch (error) {
     if (error instanceof StillWorking) return { error: "An ad is still being made. Try again in a few minutes." };
     if (error instanceof TeamsChanged) return { error: "Your teams have changed. Reload the page to see what would be deleted." };
-    console.error(`An account deletion stopped after "${last}": ${messageOf(error)}`);
+    console.error(`An account deletion stopped after "${last}": ${reasonOf(error)}`);
     refresh();
     return { error: STOPPED[last] };
   }
@@ -57,9 +52,13 @@ export async function deleteAccountAction(typed: string, teams: string[]) {
   // Another tab could still have saved something with its old token.
   after(async () => {
     await sleep(TOKEN_OUTLIVES_USER_MS);
-    await emptyWorkspace(openWorkspace({ userId }).workspaceId).catch((error: unknown) =>
-      console.error(`The last cleanup of a deleted account failed: ${messageOf(error)}`),
-    );
+    // What this misses, the daily sweep finds, because the person is gone from Clerk.
+    try {
+      const last = await emptyWorkspace(openWorkspace({ userId }).workspaceId);
+      if (last === "busy") console.error("The last cleanup of a deleted account has to wait for an ad.");
+    } catch (error) {
+      console.error(`The last cleanup of a deleted account failed: ${reasonOf(error)}`);
+    }
   });
   return { deleted: true as const };
 }

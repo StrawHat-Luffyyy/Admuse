@@ -171,7 +171,7 @@ One row per real image in Cloudinary: the uploaded product photo, or an AI resul
 | `parentId` | uuid → Asset, nullable | The image this one was made from. |
 | `rootId` | uuid → Asset, nullable | The variation that started this chain. A variation from Generate is its own root. |
 | `generationId` | uuid → Generation, nullable, unique | The job that made it. On delete cascade (both go together when their chat is deleted). |
-| `publicId` | text, unique | `generations/<generationId>` for results, or the upload's public id, which the server chose. |
+| `publicId` | text, unique | `generations/<generationId>-<code>` for results, or the upload's public id, which the server chose. |
 | `providerAssetId` | text, nullable | Cloudinary's own id for the image, which never changes. The image model needs it, and saving it saves a lookup per ad. Images from before plan 14 have none and are looked up. |
 | `width`, `height` | int | |
 | `format` | text | |
@@ -192,7 +192,7 @@ Every paid AI job. It's the job queue. The credit ledger is CreditEntry.
 
 | Column | Type | Notes |
 |---|---|---|
-| `id` | uuid, PK | The result lives at `generations/<id>`. |
+| `id` | uuid, PK | The result lives at `generations/<id>-<code>`. The code is made from the id and `CLOUDINARY_API_SECRET`. |
 | `workspaceId` | text → Workspace | On delete cascade. |
 | `chatId` | uuid → Chat | On delete cascade. Fill and upscale jobs have a chat too. |
 | `messageId` | uuid → Message, nullable | Null for fill and upscale, which add no message. On delete cascade. |
@@ -304,6 +304,6 @@ Chats they made in a team with other members stay with the team, and their promp
 | 5 | No transaction across a network call | Charge, then start, then complete or fail. Cloudinary deletes run before the transaction that removes the rows. |
 | 6 | Asset pixels are immutable | Edits insert a new Asset with `parentId` and `rootId`. Only `headline` and `Chat.selectedAssetId` change in place. |
 | 7 | Derive cheap, store expensive | Crops, headlines and formats are signed URLs. Fill and upscale are Assets, limited by the partial unique index on Generation. |
-| 8 | Deterministic public IDs | `Asset.publicId = generations/<Generation.id>`. |
+| 8 | Deterministic public IDs | `Asset.publicId = generations/<Generation.id>-<code>`. |
 | 9 | Validate at every boundary | Check constraints (lengths, kinds, cost, used) back up the zod schemas. |
 | 10 | Every external call has a timeout | `Generation.deadlineAt` and the sweeper's index. |

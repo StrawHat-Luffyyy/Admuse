@@ -1,10 +1,14 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { sweep } from "@/lib/jobs/sweep";
+import { clerkClient } from "@clerk/nextjs/server";
+import { needsAttention, sweep } from "@/lib/jobs/sweep";
+import { reasonOf } from "@/lib/log";
 
 // The daily cleanup. Vercel calls it on the schedule in vercel.json and sends
 // CRON_SECRET as a bearer token. A timer has no user, so this is the one route
 // that checks the secret instead of requireWorkspace(), and proxy.ts lets it
-// through. It answers with counts only.
+// through. It answers with counts and the names of failed
+// parts only. 500 means somebody has to look: .github/workflows/daily-check.yml calls
+// it too, and GitHub emails when it isn't a 200.
 
 export const maxDuration = 300;
 
@@ -19,11 +23,10 @@ function isTimer(request: Request): boolean {
 export async function GET(request: Request) {
   if (!isTimer(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
   try {
-    return Response.json(await sweep(), { headers: { "cache-control": "no-store" } });
+    const swept = await sweep(await clerkClient());
+    return Response.json(swept, { status: needsAttention(swept) ? 500 : 200, headers: { "cache-control": "no-store" } });
   } catch (error) {
-    // Cloudinary's errors carry the request options, so log the message only.
-    const { message, error: inner } = (error ?? {}) as { message?: string; error?: { message?: string } };
-    console.error(`The sweep stopped: ${message ?? inner?.message ?? "unknown error"}`);
+    console.error(`The sweep stopped: ${reasonOf(error)}`);
     return Response.json({ error: "The sweep stopped early" }, { status: 500 });
   }
 }

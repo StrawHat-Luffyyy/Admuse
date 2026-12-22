@@ -4,6 +4,7 @@ import { cache } from "react";
 import { after, connection } from "next/server";
 import { overdueIn } from "@/lib/data/generations";
 import { settleDue } from "@/lib/jobs/run";
+import { reasonOf } from "@/lib/log";
 import type { WorkspaceId } from "@/lib/workspace";
 
 const MAX_JOBS = 10;
@@ -25,7 +26,7 @@ export async function settleWorkspace(workspaceId: WorkspaceId): Promise<void> {
 export const settleVisit = cache(async (workspaceId: WorkspaceId): Promise<void> => {
   await connection();
   const work = settleWorkspace(workspaceId).catch((error: unknown) => {
-    console.error(`A visit couldn't settle late jobs: ${error instanceof Error ? error.message : "unknown error"}`);
+    console.error(`A visit couldn't settle late jobs: ${reasonOf(error)}`);
   });
   const timer = new AbortController();
   const inTime = await Promise.race([

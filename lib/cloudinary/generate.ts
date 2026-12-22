@@ -1,12 +1,14 @@
 import "server-only";
+import { createHmac } from "node:crypto";
 import { z } from "zod";
 import { cloudinary, credentials, isNotFound, withTimeout } from "@/lib/cloudinary/client";
 import { imageModel } from "@/lib/cloudinary/image-models";
 import { ownerOf } from "@/lib/cloudinary/owner";
+import { reasonOf } from "@/lib/log";
 import type { WorkspaceId } from "@/lib/workspace";
 
 // One ad, made by Cloudinary Image Generation. Results live at
-// generations/<generationId>, so any process can find one without its task id.
+// generations/<generationId>-<code>, so any process can find one without its task id.
 // Cloudinary stores a result as public "upload" whatever the preset says, so
 // makePrivate() moves it to "authenticated" before anyone is shown it.
 
@@ -16,8 +18,24 @@ const CHECK_TIMEOUT_MS = 10_000;
 /** The upload preset for results. npm run setup:cloudinary creates it. */
 export const RESULTS_PRESET = "admuse_results";
 
+const RESULTS_FOLDER = "generations/";
+
+/**
+ * Where a generation's result lives. A result is public for a moment, and the browser
+ * knows the id, so the address ends in a code only the server can work out.
+ */
 export function resultPublicId(generationId: string): string {
-  return `generations/${generationId}`;
+  const code = createHmac("sha256", credentials().api_secret).update(generationId).digest("hex").slice(0, 32);
+  return `${RESULTS_FOLDER}${generationId}-${code}`;
+}
+
+/**
+ * The generation an address names, or null. Addresses from before plan 19 have no code.
+ * The code isn't compared, because it may have been made with an earlier secret.
+ */
+export function generationIdOf(publicId: string): string | null {
+  const id = /^generations\/([0-9a-f-]{36})(?:-[0-9a-f]{32})?$/.exec(publicId)?.[1];
+  return z.uuid().safeParse(id).data ?? null;
 }
 
 /** Cloudinary answered and said no, so nothing is being made. Any other error leaves the outcome unknown. */
@@ -77,13 +95,14 @@ export async function startGeneration(input: { generationId: string; references:
     async: true,
     target: { target_type: "managed_asset", public_id: resultPublicId(input.generationId), upload_preset: RESULTS_PRESET },
   });
-  if (status >= 400 && status < 500 && status !== 408) throw new GenerationRefused(status, JSON.stringify(json).slice(0, 500));
+  if (status >= 400 && status < 500 && status !== 408) throw new GenerationRefused(status, reasonOf(json));
   const parsed = started.safeParse(json);
   if (!parsed.success) throw new Error(`Cloudinary's answer to a start was not a task (${status}).`);
   return parsed.data.data.task_id;
 }
 
-const task = z.object({ data: z.object({ status: z.string() }) });
+/** The docs don't show a failed task, so its reason is looked for beside the status and on top. */
+const task = z.object({ data: z.object({ status: z.string(), error: z.unknown().optional() }) });
 
 export type TaskState = "running" | "completed" | "failed";
 
@@ -93,7 +112,7 @@ export async function checkGeneration(taskId: string): Promise<TaskState> {
   const parsed = task.safeParse(json);
   if (!parsed.success) throw new Error(`Cloudinary's answer about a task wasn't readable (${status}).`);
   const state = parsed.data.data.status;
-  if (state === "failed") console.error("Cloudinary failed a generation task:", JSON.stringify(json).slice(0, 500));
+  if (state === "failed") console.error(`Cloudinary failed a generation task (${status}): ${reasonOf(parsed.data.data.error ? parsed.data.data : json)}`);
   return state === "completed" || state === "failed" ? state : "running";
 }
 
@@ -156,7 +175,7 @@ const unclaimedPage = z.object({ resources: z.array(z.object({ public_id: z.stri
  */
 export async function unclaimedResults(cursor?: string): Promise<{ publicIds: string[]; next?: string }> {
   const page: unknown = await withTimeout(
-    cloudinary.api.resources({ ...credentials(), resource_type: "image", type: "upload", prefix: resultPublicId(""), max_results: 500, next_cursor: cursor }),
+    cloudinary.api.resources({ ...credentials(), resource_type: "image", type: "upload", prefix: RESULTS_FOLDER, max_results: 500, next_cursor: cursor }),
   );
   const { resources, next_cursor } = unclaimedPage.parse(page);
   return { publicIds: resources.map((resource) => resource.public_id), next: next_cursor };

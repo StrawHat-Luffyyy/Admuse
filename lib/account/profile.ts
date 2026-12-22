@@ -2,6 +2,7 @@ import "server-only";
 import { clerkClient } from "@clerk/nextjs/server";
 import { isGone, type TeamsLeft, teamsLeftBy } from "@/lib/account/delete";
 import { withTimeout } from "@/lib/cloudinary/client";
+import { reasonOf } from "@/lib/log";
 import { isTeam, type Workspace } from "@/lib/workspace";
 
 // What the profile page shows about a person. Clerk owns all of it, so it is read
@@ -61,7 +62,7 @@ export async function getBillingDate({ workspaceId, userId }: Workspace): Promis
     const next = paid.nextPayment?.date ?? subscription.nextPayment?.date ?? paid.periodEnd;
     return next ? { label: "Next billing date", date: day(next) } : null;
   } catch (error) {
-    console.error(`The billing date couldn't be read: ${error instanceof Error ? error.message : "unknown error"}`);
+    console.error(`The billing date couldn't be read: ${reasonOf(error)}`);
     return null;
   }
 }
@@ -73,7 +74,7 @@ export async function getTeamName({ workspaceId }: Workspace): Promise<string | 
     const clerk = await clerkClient();
     return (await withTimeout(clerk.organizations.getOrganization({ organizationId: workspaceId }), TIMEOUT_MS)).name;
   } catch (error) {
-    console.error(`The team's name couldn't be read: ${error instanceof Error ? error.message : "unknown error"}`);
+    console.error(`The team's name couldn't be read: ${reasonOf(error)}`);
     return "Your team";
   }
 }
@@ -83,7 +84,7 @@ export async function getTeamsLeft(userId: string): Promise<TeamsLeft | null> {
   try {
     return await teamsLeftBy(await clerkClient(), userId);
   } catch (error) {
-    console.error(`Teams couldn't be read: ${error instanceof Error ? error.message : "unknown error"}`);
+    console.error(`Teams couldn't be read: ${reasonOf(error)}`);
     return null;
   }
 }

@@ -2,6 +2,7 @@ import "server-only";
 import { createClerkClient } from "@clerk/nextjs/server";
 import { cacheLife } from "next/cache";
 import { withTimeout } from "@/lib/cloudinary/client";
+import { reasonOf } from "@/lib/log";
 
 // The names shown beside a team's prompts. Clerk owns names, so they are read
 // when shown and never saved.
@@ -32,7 +33,7 @@ export async function senderNames(senderIds: string[], you: string): Promise<Rec
     // Clerk no longer knows people who deleted their account.
     for (const id of others) names[id] = found[id] ?? "Former member";
   } catch (error) {
-    console.error(`Sender names couldn't be read: ${error instanceof Error ? error.message : "unknown error"}`);
+    console.error(`Sender names couldn't be read: ${reasonOf(error)}`);
     for (const id of others) names[id] = "Teammate";
   }
   return names;
