@@ -161,8 +161,8 @@ No user action changes its price. The tests make no real images. They use Cloudi
 Branch `feat/19-audit-fixes` from `main`. The repo is public and this plan describes open weaknesses, so commit it together with the fixes and push only after step 7.
 
 - [x] 1. `lib/log.ts`, used everywhere. (check: an error with a signed URL in each of Cloudinary's two shapes prints without it, and no `console.error` in `app/` or `lib/` prints an error any other way)
-- [ ] 2. The proxy's matcher. (check: signed out, `/studio/x.png` and `/profile/x.png` go to `/sign-in`, and the pictures in `public/` still load)
-- [ ] 3. The address with a code. (check: `check:sweep`, `check:jobs` and `check:delete` pass, a late picture at an old address is still deleted, and an old ad still opens)
+- [x] 2. The proxy's matcher. (check: signed out, `/studio/x.png` and `/profile/x.png` go to `/sign-in`, and the pictures in `public/` still load)
+- [x] 3. The address with a code. (check: `check:sweep`, `check:jobs` and `check:delete` pass, a late picture at an old address is still deleted, and an old ad still opens)
 - [ ] 4. Unused uploads, and account deletion for raw files and videos. (check: first upload a tiny text file and video with a photo's signature and note whether Cloudinary takes them. Then the cases under Verification)
 - [ ] 5. Owners who are gone, and the log line in `deleteAccountAction`. (check: the cases under Verification)
 - [ ] 6. The sweep in parts, the audit, the 500 and `--list`. (check: with Cloudinary refusing, the audit still runs and the route answers 500. With all well it answers 200)

@@ -10,7 +10,7 @@ import type { WorkspaceId } from "@/lib/workspace";
 
 // Background, Remove, the 16:9 fill and Upscale: Cloudinary's own AI effects. The source is uploaded
 // again through the effect, so the effect runs once and its result is stored as
-// a new private image at generations/<generationId>. It is never public.
+// a new private image at generations/<generationId>-<code>. It is never public.
 
 const EFFECT_TIMEOUT_MS = 100_000;
 

@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { cloudinary, credentials, isNotFound, withTimeout } from "@/lib/cloudinary/client";
 import { deleteImages } from "@/lib/cloudinary/delete";
-import { resultPublicId } from "@/lib/cloudinary/generate";
+import { generationIdOf, resultPublicId } from "@/lib/cloudinary/generate";
 import { claimJob, overdueEverywhere, overdueIn } from "@/lib/data/generations";
 import { createChat } from "@/lib/data/studio";
 import { forgetOldCounts } from "@/lib/data/rate-limits";
@@ -22,7 +22,7 @@ import { db } from "@/prisma/db";
 
 const run = randomUUID().slice(0, 8);
 const made: Workspace[] = [];
-/** Generation ids with a picture that may be left in Cloudinary. */
+/** Pictures that may be left in Cloudinary. */
 const pictures: string[] = [];
 let failures = 0;
 
@@ -54,10 +54,10 @@ const makeLate = (id: string, seconds: number) =>
   db.execute(db.raw.sql`UPDATE "Generation" SET "deadlineAt" = now() - ${seconds}::int * interval '1 second' WHERE "id" = ${id}::uuid`.affectedCount().build());
 
 /** A picture where Cloudinary's image model leaves its results: public, until a job claims it. */
-async function addPicture(id: string) {
-  pictures.push(id);
+async function addPicture(id: string, publicId = resultPublicId(id)) {
+  pictures.push(publicId);
   const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-  await withTimeout(cloudinary.uploader.upload(pixel, { ...credentials(), public_id: resultPublicId(id), type: "upload", overwrite: false }), 30_000);
+  await withTimeout(cloudinary.uploader.upload(pixel, { ...credentials(), public_id: publicId, type: "upload", overwrite: false }), 30_000);
 }
 
 /** Runs this while Cloudinary refuses every call, which says nothing about a picture. */
@@ -160,8 +160,8 @@ async function oneRefund() {
   check("20 settles at once from all three triggers refund it once", given.length === 1 && given[0]?.delta === -1 && (await used(id)) === before, { refunds: given.length, used: await used(id) });
 }
 
-const isPublic = (id: string) =>
-  withTimeout(cloudinary.api.resource(resultPublicId(id), { ...credentials(), resource_type: "image", type: "upload" })).then(
+const isPublic = (publicId: string) =>
+  withTimeout(cloudinary.api.resource(publicId, { ...credentials(), resource_type: "image", type: "upload" })).then(
     () => true,
     (error: unknown) => {
       if (isNotFound(error)) return false;
@@ -171,16 +171,26 @@ const isPublic = (id: string) =>
 
 async function latePictures() {
   const user = newUser();
-  const [late, running] = (await stuckJobs(user, 2, 60)) as [string, string];
-  await settleJobs(user.workspaceId, [late]);
+  const [late, running, before] = (await stuckJobs(user, 3, 60)) as [string, string, string];
+  await settleJobs(user.workspaceId, [late, before]);
   const stranger = randomUUID();
   const named = `check-${run}`;
-  await Promise.all([late, running, stranger, named].map(addPicture));
+  // As plan 19 found them: no code in the address.
+  const old = `generations/${before}`;
+  const all = [resultPublicId(late), old, resultPublicId(running), resultPublicId(stranger), `generations/${named}`];
+  check("an address gives its id back, with and without a code", generationIdOf(all[0]!) === late && generationIdOf(old) === before && generationIdOf(all[4]!) === null);
+  const secret = process.env.CLOUDINARY_API_SECRET;
+  // Changed and put back without waiting, because other parts are running.
+  process.env.CLOUDINARY_API_SECRET = "another";
+  const elsewhere = resultPublicId(late);
+  process.env.CLOUDINARY_API_SECRET = secret;
+  check("the code depends on the secret", elsewhere !== all[0]);
+  await Promise.all(all.map((publicId) => addPicture("", publicId)));
   const swept = await deleteLatePictures();
-  const left = await Promise.all([late, running, stranger, named].map(isPublic));
-  check("a picture that came after its job failed is deleted", !left[0] && swept.deleted >= 1, swept);
-  check("pictures of a running job, an unknown id and another name stay", left.slice(1).every(Boolean) && swept.unknown >= 2);
-  check("the late picture's job stays failed and refunded", (await job(late)).status === "failed" && (await refunds(user.workspaceId)).length === 1);
+  const left = await Promise.all(all.map(isPublic));
+  check("a picture that came after its job failed is deleted, also at an address from before the code", !left[0] && !left[1] && swept.deleted >= 2, swept);
+  check("pictures of a running job, an unknown id and another name stay", left.slice(2).every(Boolean) && swept.unknown >= 2);
+  check("the late picture's job stays failed and refunded", (await job(late)).status === "failed" && (await refunds(user.workspaceId)).length === 2);
 }
 
 async function cleanUp() {
@@ -192,7 +202,7 @@ async function cleanUp() {
   for (const { workspaceId } of made) {
     await db.execute(db.raw.sql`DELETE FROM "Workspace" WHERE "id" = ${workspaceId}`.affectedCount().build());
   }
-  await Promise.all((["upload", "authenticated"] as const).map((type) => deleteImages(pictures.map(resultPublicId), type)));
+  await Promise.all((["upload", "authenticated"] as const).map((type) => deleteImages(pictures, type)));
   const left = await Promise.all(made.map(({ workspaceId }) => db.orm.public.Generation.where({ workspaceId }).all()));
   check("the script's rows are gone", left.flat().length === 0);
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { createHmac } from "node:crypto";
 import { z } from "zod";
 import { cloudinary, credentials, isNotFound, withTimeout } from "@/lib/cloudinary/client";
 import { imageModel } from "@/lib/cloudinary/image-models";
@@ -7,7 +8,7 @@ import { reasonOf } from "@/lib/log";
 import type { WorkspaceId } from "@/lib/workspace";
 
 // One ad, made by Cloudinary Image Generation. Results live at
-// generations/<generationId>, so any process can find one without its task id.
+// generations/<generationId>-<code>, so any process can find one without its task id.
 // Cloudinary stores a result as public "upload" whatever the preset says, so
 // makePrivate() moves it to "authenticated" before anyone is shown it.
 
@@ -17,8 +18,24 @@ const CHECK_TIMEOUT_MS = 10_000;
 /** The upload preset for results. npm run setup:cloudinary creates it. */
 export const RESULTS_PRESET = "admuse_results";
 
+const RESULTS_FOLDER = "generations/";
+
+/**
+ * Where a generation's result lives. A result is public for a moment, and the browser
+ * knows the id, so the address ends in a code only the server can work out.
+ */
 export function resultPublicId(generationId: string): string {
-  return `generations/${generationId}`;
+  const code = createHmac("sha256", credentials().api_secret).update(generationId).digest("hex").slice(0, 32);
+  return `${RESULTS_FOLDER}${generationId}-${code}`;
+}
+
+/**
+ * The generation an address names, or null. Addresses from before plan 19 have no code.
+ * The code isn't compared, because it may have been made with an earlier secret.
+ */
+export function generationIdOf(publicId: string): string | null {
+  const id = /^generations\/([0-9a-f-]{36})(?:-[0-9a-f]{32})?$/.exec(publicId)?.[1];
+  return z.uuid().safeParse(id).data ?? null;
 }
 
 /** Cloudinary answered and said no, so nothing is being made. Any other error leaves the outcome unknown. */
@@ -158,7 +175,7 @@ const unclaimedPage = z.object({ resources: z.array(z.object({ public_id: z.stri
  */
 export async function unclaimedResults(cursor?: string): Promise<{ publicIds: string[]; next?: string }> {
   const page: unknown = await withTimeout(
-    cloudinary.api.resources({ ...credentials(), resource_type: "image", type: "upload", prefix: resultPublicId(""), max_results: 500, next_cursor: cursor }),
+    cloudinary.api.resources({ ...credentials(), resource_type: "image", type: "upload", prefix: RESULTS_FOLDER, max_results: 500, next_cursor: cursor }),
   );
   const { resources, next_cursor } = unclaimedPage.parse(page);
   return { publicIds: resources.map((resource) => resource.public_id), next: next_cursor };

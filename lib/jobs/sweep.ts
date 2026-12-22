@@ -1,7 +1,6 @@
 import "server-only";
-import { z } from "zod";
 import { deleteImages } from "@/lib/cloudinary/delete";
-import { resultPublicId, unclaimedResults } from "@/lib/cloudinary/generate";
+import { generationIdOf, unclaimedResults } from "@/lib/cloudinary/generate";
 import { overdueEverywhere, type OverdueJob, statusesOf } from "@/lib/data/generations";
 import { forgetOldCounts } from "@/lib/data/rate-limits";
 import { settleJobs } from "@/lib/jobs/run";
@@ -49,8 +48,6 @@ export async function settleEach(jobs: OverdueJob[]): Promise<Pick<Swept, "settl
   return { settled: jobs.length - left, left };
 }
 
-const uuid = z.uuid();
-
 /** Deletes a picture only when its name is the id of a failed job here. Failed is final, so no job can still claim it. */
 export async function deleteLatePictures(stopAt = Date.now() + STOP_AFTER_MS): Promise<Pick<Swept, "deleted" | "unknown">> {
   let deleted = 0;
@@ -58,11 +55,12 @@ export async function deleteLatePictures(stopAt = Date.now() + STOP_AFTER_MS): P
   let cursor: string | undefined;
   do {
     const page = await unclaimedResults(cursor);
-    const ids = page.publicIds.map((publicId) => publicId.slice(resultPublicId("").length)).filter((id) => uuid.safeParse(id).success);
-    const jobs = await statusesOf(ids);
-    const late = ids.filter((id) => jobs.get(id) === "failed");
-    deleted += await deleteImages(late.map(resultPublicId), "upload");
-    unknown += page.publicIds.length - jobs.size;
+    const results = page.publicIds.map((publicId) => ({ publicId, id: generationIdOf(publicId) }));
+    const jobs = await statusesOf(results.flatMap(({ id }) => id ?? []));
+    // The address that was found, not one made again: it may be from before the code, or from another secret.
+    const late = results.filter(({ id }) => id && jobs.get(id) === "failed").map(({ publicId }) => publicId);
+    deleted += await deleteImages(late, "upload");
+    unknown += results.filter(({ id }) => !id || !jobs.has(id)).length;
     cursor = page.next;
   } while (cursor && Date.now() < stopAt);
   return { deleted, unknown };
