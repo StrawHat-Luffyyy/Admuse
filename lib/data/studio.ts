@@ -259,7 +259,7 @@ export async function createChat(workspace: Workspace, input: NewChat): Promise<
   try {
     return await saveChat(workspace, input);
   } catch (error) {
-    if (error instanceof OverLimit) return tooMany(workspace.workspaceId, input.limit);
+    if (error instanceof OverLimit) return tooMany(error, workspace.workspaceId, input.allowance);
     if (!isUniqueViolation(error)) throw error;
     const existing = await db.orm.public.Asset.where({ workspaceId: workspace.workspaceId, publicId: input.photo.publicId }).select("chatId").first();
     if (!existing) throw error;
@@ -269,7 +269,7 @@ export async function createChat(workspace: Workspace, input: NewChat): Promise<
 
 type NewChat = { prompt: string; photo: UploadedPhoto; submitId: string } & Spend;
 
-async function saveChat({ workspaceId, userId }: Workspace, { prompt, photo, submitId, images, limit }: NewChat): Promise<Saved> {
+async function saveChat({ workspaceId, userId }: Workspace, { prompt, photo, submitId, images, allowance }: NewChat): Promise<Saved> {
   return db.transaction(async (tx) => {
     await tx.execute(tx.raw.sql`INSERT INTO "Workspace" ("id") VALUES (${workspaceId}) ON CONFLICT ("id") DO NOTHING`.affectedCount().build());
     const chat = await tx.orm.public.Chat.select("id").create({ workspaceId, title: titleFrom(prompt) });
@@ -285,7 +285,7 @@ async function saveChat({ workspaceId, userId }: Workspace, { prompt, photo, sub
       text: prompt,
       submitId,
       images,
-      limit,
+      allowance,
     });
     return { chatId: chat.id, jobIds };
   });
@@ -297,7 +297,7 @@ type SendInput = { prompt: string; submitId: string } & Spend & ({ action: "gene
 /**
  * "missing": not the caller's chat. "no-source": no finished ad of this chat to
  * edit. "no-photo": a sample chat, whose images Cloudinary doesn't hold.
- * TooMany: the month has no room for it.
+ * TooMany: the month has no room for it, or Free has none left today.
  */
 type SendResult = Saved | TooMany | "missing" | "no-source" | "no-photo";
 
@@ -332,7 +332,7 @@ async function saveTurn({ workspaceId, userId }: Workspace, chatId: string, inpu
       text: input.prompt,
       submitId: input.submitId,
       images,
-      limit: input.limit,
+      allowance: input.allowance,
     });
     // The database's clock, like the defaults on insert, so chats sort the same way however they changed.
     await tx.execute(
@@ -353,7 +353,7 @@ export async function sendMessage(workspace: Workspace, chatId: string, input: S
     try {
       return await saveTurn(workspace, chatId, input);
     } catch (error) {
-      if (error instanceof OverLimit) return tooMany(workspace.workspaceId, input.limit);
+      if (error instanceof OverLimit) return tooMany(error, workspace.workspaceId, input.allowance);
       if (isParentGone(error)) return "missing";
       if (!isUniqueViolation(error)) throw error;
       if (await wasSubmitted(workspace.workspaceId, chatId, input.submitId)) return { chatId, jobIds: [] };

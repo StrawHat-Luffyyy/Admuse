@@ -39,9 +39,11 @@ export function signUpload(workspaceId: WorkspaceId): SignedUpload {
   };
 }
 
-export type UploadedPhoto = { publicId: string; width: number; height: number; format: string };
+/** providerAssetId is Cloudinary's own id. Saving it saves a lookup for every ad made from the photo. */
+export type UploadedPhoto = { publicId: string; providerAssetId?: string; width: number; height: number; format: string };
 
 const resource = z.object({
+  asset_id: z.string().min(1),
   public_id: z.string(),
   resource_type: z.literal("image"),
   type: z.literal("authenticated"),
@@ -70,7 +72,7 @@ export async function findUpload(workspaceId: WorkspaceId, uploadId: string): Pr
   }
   const parsed = resource.safeParse(found);
   if (!parsed.success) return null;
-  const { public_id, width, height, format, tags } = parsed.data;
+  const { public_id, asset_id, width, height, format, tags } = parsed.data;
   if (public_id !== publicId || !tags.includes(ownerOf(workspaceId).tag)) return null;
-  return { publicId, width, height, format };
+  return { publicId, providerAssetId: asset_id, width, height, format };
 }

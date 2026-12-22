@@ -29,20 +29,20 @@ const teamB = openWorkspace({ userId: b, orgId: team });
 const otherTeamB = openWorkspace({ userId: b, orgId: `org_check_two_${run}` });
 let failures = 0;
 
-// The plan here always has room. scripts/check-credits.ts checks the limits.
-const LIMIT = 1_000;
-const spend = { images: 2, limit: LIMIT };
+// The plan here always has room. scripts/check-credits.ts and check-limits.ts check the limits.
+const allowance = { limit: 1_000, free: null };
+const spend = { images: 2, allowance };
 
 function fits<T>(result: T | TooMany): Exclude<T, TooMany> {
   if (typeof result === "object" && result !== null && "left" in result) throw new Error("The limit was reached in a check that isn't about limits.");
   return result as Exclude<T, TooMany>;
 }
-type NoSpend<T> = T extends unknown ? Omit<T, "images" | "limit"> : never;
+type NoSpend<T> = T extends unknown ? Omit<T, "images" | "allowance"> : never;
 const createChat = async (user: Workspace, input: NoSpend<Parameters<typeof studio.createChat>[1]>) => fits(await studio.createChat(user, { ...input, ...spend }));
 const sendMessage = async (user: Workspace, chatId: string, input: NoSpend<Parameters<typeof studio.sendMessage>[2]>) =>
   fits(await studio.sendMessage(user, chatId, { ...input, ...spend } as Parameters<typeof studio.sendMessage>[2]));
-const retryJob = async (id: WorkspaceId, chatId: string, failedId: string) => fits(await generations.retryJob(id, chatId, failedId, LIMIT));
-const queueFill = async (id: WorkspaceId, chatId: string, ad: string) => fits(await generations.queueFill(id, chatId, ad, LIMIT));
+const retryJob = async (id: WorkspaceId, chatId: string, failedId: string) => fits(await generations.retryJob(id, chatId, failedId, allowance));
+const queueFill = async (id: WorkspaceId, chatId: string, ad: string) => fits(await generations.queueFill(id, chatId, ad, allowance));
 
 function check(name: string, ok: boolean, detail: unknown = "") {
   if (!ok) failures += 1;

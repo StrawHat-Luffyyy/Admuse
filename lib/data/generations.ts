@@ -9,7 +9,9 @@ import { randomUUID } from "node:crypto";
 import { ACTIONS, FILL_COST, isPillAction, type JobAction, type PillAction } from "@/lib/actions";
 import { resultPublicId, type ResultImage } from "@/lib/cloudinary/generate";
 import { isCloudinaryPublicId } from "@/lib/cloudinary/delivery";
+import { take } from "@/lib/data/rate-limits";
 import type { VariationStatus } from "@/lib/data/types";
+import type { Allowance } from "@/lib/entitlements";
 import type { WorkspaceId } from "@/lib/workspace";
 import { db } from "@/prisma/db";
 
@@ -34,8 +36,11 @@ export function isParentGone(error: unknown): boolean {
 /** The month has no room for this. Thrown inside the transaction, so nothing of it is saved. */
 export class OverLimit extends Error {}
 
-/** Why a job wasn't queued: the plan allows this many more this month, fewer than it needs. */
-export type TooMany = { left: number };
+/** The month has room, but Free has made enough images today. */
+class FreeFull extends OverLimit {}
+
+/** Why a job wasn't queued: the plan allows this many more this month, fewer than it needs. freeFull: none today, on Free. */
+export type TooMany = { left: number; freeFull?: true };
 
 export async function usedThisMonth(workspaceId: WorkspaceId): Promise<number> {
   const periodStart = `${new Date().toISOString().slice(0, 7)}-01`;
@@ -43,7 +48,8 @@ export async function usedThisMonth(workspaceId: WorkspaceId): Promise<number> {
   return period?.used ?? 0;
 }
 
-export async function tooMany(workspaceId: WorkspaceId, limit: number): Promise<TooMany> {
+export async function tooMany(error: OverLimit, workspaceId: WorkspaceId, { limit }: Allowance): Promise<TooMany> {
+  if (error instanceof FreeFull) return { left: 0, freeFull: true };
   return { left: Math.max(0, limit - (await usedThisMonth(workspaceId))) };
 }
 
@@ -82,9 +88,10 @@ async function insertJob(tx: Tx, job: NewJob): Promise<string> {
  * Saves jobs of one workspace and charges them, all or none. The jobs go in first:
  * a repeat breaks their unique key before it can be charged. The update adds only
  * while the month has room, and locks the month's row, so two requests can't both
- * take the last generation.
+ * take the last generation. Free's daily caps come last, because all of Free waits
+ * for the shared one until this transaction ends.
  */
-async function queue(tx: Tx, workspaceId: WorkspaceId, jobs: Omit<NewJob, "workspaceId">[], limit: number): Promise<string[]> {
+async function queue(tx: Tx, workspaceId: WorkspaceId, jobs: Omit<NewJob, "workspaceId">[], { limit, free }: Allowance): Promise<string[]> {
   const ids: string[] = [];
   for (const job of jobs) ids.push(await insertJob(tx, { ...job, workspaceId }));
   const [first] = ids;
@@ -114,6 +121,10 @@ async function queue(tx: Tx, workspaceId: WorkspaceId, jobs: Omit<NewJob, "works
         .build(),
     );
   }
+  if (free) {
+    const fits = (await take("free-own", workspaceId, { cost, on: tx })) && (await take("free-all", free.pool, { cost, max: free.perDay, on: tx }));
+    if (!fits) throw new FreeFull();
+  }
   return ids;
 }
 
@@ -125,8 +136,7 @@ function submitKey(submitId: string, slot: number): string {
 export type Spend = {
   /** Ads to make. Edits always make 1. */
   images: number;
-  /** The workspace's generations per month. */
-  limit: number;
+  allowance: Allowance;
 };
 
 /** Saves and charges one queued job per image. Throws OverLimit, or the unique violation of a repeated submit. */
@@ -144,7 +154,7 @@ export async function queueJobs(
     prompt: ACTIONS[action].prompt(input.text, slot),
     key: submitKey(input.submitId, slot),
   }));
-  return queue(tx, input.workspaceId, jobs, input.limit);
+  return queue(tx, input.workspaceId, jobs, input.allowance);
 }
 
 /** Whether this submit was already saved to this chat. */
@@ -162,6 +172,9 @@ export type ClaimedJob = {
   sourcePublicId: string;
   sourceHeight: number;
   productPublicId: string;
+  /** Cloudinary's own ids for the two. Null on images from before plan 14. */
+  sourceProviderId: string | null;
+  productProviderId: string | null;
 };
 
 /** queued → running. Null when another process has the job, or it is too late to start. */
@@ -175,13 +188,22 @@ export async function claimJob(workspaceId: WorkspaceId, id: string): Promise<Cl
     );
     if (affectedRows !== 1) return null;
     const job = await tx.orm.public.Generation.where({ id, workspaceId }).select("chatId", "action", "prompt", "sourceAssetId").first();
-    const source = job && (await tx.orm.public.Asset.where({ id: job.sourceAssetId, workspaceId }).select("publicId", "height").first());
-    const product = job && (await tx.orm.public.Asset.where({ chatId: job.chatId, workspaceId, kind: "product" }).select("publicId").first());
+    const source = job && (await tx.orm.public.Asset.where({ id: job.sourceAssetId, workspaceId }).select("publicId", "height", "providerAssetId").first());
+    const product = job && (await tx.orm.public.Asset.where({ chatId: job.chatId, workspaceId, kind: "product" }).select("publicId", "providerAssetId").first());
     if (!job || !source || !product) throw new Error("A queued job has no source or product photo.");
     const { action } = job;
     if (action !== "fill" && !isPillAction(action)) throw new Error("Nothing runs this kind of job yet.");
     if (action !== "fill" && !job.prompt) throw new Error("A queued job has no prompt.");
-    return { id, action, prompt: job.prompt ?? "", sourcePublicId: source.publicId, sourceHeight: source.height, productPublicId: product.publicId };
+    return {
+      id,
+      action,
+      prompt: job.prompt ?? "",
+      sourcePublicId: source.publicId,
+      sourceHeight: source.height,
+      productPublicId: product.publicId,
+      sourceProviderId: source.providerAssetId,
+      productProviderId: product.providerAssetId,
+    };
   });
 }
 
@@ -286,7 +308,7 @@ export async function failJob(workspaceId: WorkspaceId, id: string, reason: stri
  * failure was refunded. The key comes from the failed job, so each failure can be
  * retried once: "already" is a repeat.
  */
-export async function retryJob(workspaceId: WorkspaceId, chatId: string, failedId: string, limit: number): Promise<{ queued: string } | TooMany | "already" | "missing"> {
+export async function retryJob(workspaceId: WorkspaceId, chatId: string, failedId: string, allowance: Allowance): Promise<{ queued: string } | TooMany | "already" | "missing"> {
   const failed = await db.orm.public.Generation.where({ id: failedId, chatId, workspaceId, status: "failed" })
     .select("messageId", "slot", "action", "sourceAssetId", "prompt")
     .first();
@@ -298,13 +320,13 @@ export async function retryJob(workspaceId: WorkspaceId, chatId: string, failedI
   const { messageId, slot, action, sourceAssetId, prompt } = failed;
   try {
     const [queued] = await db.transaction((tx) =>
-      queue(tx, workspaceId, [{ chatId, messageId, slot, action, sourceAssetId, prompt, key: `retry:${failedId}` }], limit),
+      queue(tx, workspaceId, [{ chatId, messageId, slot, action, sourceAssetId, prompt, key: `retry:${failedId}` }], allowance),
     );
     return { queued: queued! };
   } catch (error) {
     if (isUniqueViolation(error)) return "already";
     if (isParentGone(error)) return "missing";
-    if (error instanceof OverLimit) return tooMany(workspaceId, limit);
+    if (error instanceof OverLimit) return tooMany(error, workspaceId, allowance);
     throw error;
   }
 }
@@ -314,7 +336,7 @@ export async function retryJob(workspaceId: WorkspaceId, chatId: string, failedI
  * it runs or after it finished is "already". Only a failure can be tried again,
  * once each. "missing": no such ad of the caller's that Cloudinary holds.
  */
-export async function queueFill(workspaceId: WorkspaceId, chatId: string, variationId: string, limit: number): Promise<{ queued: string } | TooMany | "already" | "missing"> {
+export async function queueFill(workspaceId: WorkspaceId, chatId: string, variationId: string, allowance: Allowance): Promise<{ queued: string } | TooMany | "already" | "missing"> {
   try {
     return await db.transaction(async (tx) => {
       const ad = await tx.orm.public.Asset.where({ chatId, workspaceId, kind: "variation", generationId: variationId }).select("id", "publicId").first();
@@ -325,13 +347,13 @@ export async function queueFill(workspaceId: WorkspaceId, chatId: string, variat
         .first();
       if (last && last.status !== "failed") return "already";
       const key = last ? `retry:${last.id}` : `fill:${ad.id}`;
-      const [queued] = await queue(tx, workspaceId, [{ chatId, messageId: null, slot: 0, action: "fill", sourceAssetId: ad.id, prompt: null, key }], limit);
+      const [queued] = await queue(tx, workspaceId, [{ chatId, messageId: null, slot: 0, action: "fill", sourceAssetId: ad.id, prompt: null, key }], allowance);
       return { queued: queued! };
     });
   } catch (error) {
     if (isUniqueViolation(error)) return "already";
     if (isParentGone(error)) return "missing";
-    if (error instanceof OverLimit) return tooMany(workspaceId, limit);
+    if (error instanceof OverLimit) return tooMany(error, workspaceId, allowance);
     throw error;
   }
 }

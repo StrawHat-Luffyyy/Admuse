@@ -3,6 +3,7 @@ import { z } from "zod";
 import { deleteImages } from "@/lib/cloudinary/delete";
 import { resultPublicId, unclaimedResults } from "@/lib/cloudinary/generate";
 import { overdueEverywhere, type OverdueJob, statusesOf } from "@/lib/data/generations";
+import { forgetOldCounts } from "@/lib/data/rate-limits";
 import { settleJobs } from "@/lib/jobs/run";
 
 // The timer's work, for workspaces nobody visits. It is the one place that reads
@@ -23,6 +24,8 @@ export type Swept = {
   deleted: number;
   /** Public pictures that aren't a job here. They are never touched. */
   unknown: number;
+  /** Rate limit counters whose time is long over. */
+  forgotten: number;
 };
 
 export async function sweep(): Promise<Swept> {
@@ -30,9 +33,11 @@ export async function sweep(): Promise<Swept> {
   const jobs = await settleEach(await overdueEverywhere(MAX_JOBS));
   // Logged before the pictures, so it isn't lost if Cloudinary stops answering.
   console.log(`Sweep: ${jobs.settled} late jobs settled, ${jobs.left} left for later.`);
+  const forgotten = await forgetOldCounts();
+  console.log(`Sweep: ${forgotten} old rate limit counters deleted.`);
   const pictures = await deleteLatePictures(stopAt);
   console.log(`Sweep: ${pictures.deleted} late pictures deleted, ${pictures.unknown} unknown pictures left alone.`);
-  return { ...jobs, ...pictures };
+  return { ...jobs, ...pictures, forgotten };
 }
 
 export async function settleEach(jobs: OverdueJob[]): Promise<Pick<Swept, "settled" | "left">> {

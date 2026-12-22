@@ -45,7 +45,10 @@ async function call(path: string, timeoutMs: number, body?: object): Promise<{ s
   return { status: response.status, json: await response.json().catch(() => null) };
 }
 
-/** Runs before anything starts, so a failure here is a definite no. */
+/** An image to work from. Rows from before plan 14 have no providerAssetId, so theirs is looked up. */
+type Reference = { publicId: string; providerAssetId?: string | null };
+
+/** Runs before anything starts, so a failure here is a definite no. Spends one Admin API call. */
 async function assetIdOf(publicId: string): Promise<string> {
   const found: unknown = await withTimeout(
     cloudinary.api.resource(publicId, { ...credentials(), resource_type: "image", type: "authenticated" }),
@@ -62,8 +65,8 @@ const started = z.object({ data: z.object({ task_id: z.string().min(1) }) });
  * [2] and so on, by their order. Never call it twice for one
  * generation: a second start is a second bill.
  */
-export async function startGeneration(input: { generationId: string; references: string[]; prompt: string }): Promise<string> {
-  const assetIds = await Promise.all(input.references.map(assetIdOf));
+export async function startGeneration(input: { generationId: string; references: Reference[]; prompt: string }): Promise<string> {
+  const assetIds = await Promise.all(input.references.map(({ publicId, providerAssetId }) => providerAssetId ?? assetIdOf(publicId)));
 
   const { status, json } = await call("image_to_image", START_TIMEOUT_MS, {
     prompt: input.prompt,
@@ -94,9 +97,10 @@ export async function checkGeneration(taskId: string): Promise<TaskState> {
   return state === "completed" || state === "failed" ? state : "running";
 }
 
-export type ResultImage = { publicId: string; width: number; height: number; format: string };
+export type ResultImage = { publicId: string; providerAssetId?: string; width: number; height: number; format: string };
 
 const resource = z.object({
+  asset_id: z.string().min(1),
   public_id: z.string(),
   type: z.literal("authenticated"),
   resource_type: z.literal("image"),
@@ -138,9 +142,9 @@ export async function claimResult(workspaceId: WorkspaceId, generationId: string
     if (isNotFound(error)) return null;
     throw error;
   }
-  const { public_id, width, height, format, tags } = resource.parse(updated);
+  const { public_id, asset_id, width, height, format, tags } = resource.parse(updated);
   if (public_id !== publicId || !tags.includes(ownerOf(workspaceId).tag)) throw new Error("Cloudinary returned a different image than the one asked for.");
-  return { publicId, width, height, format };
+  return { publicId, providerAssetId: asset_id, width, height, format };
 }
 
 const unclaimedPage = z.object({ resources: z.array(z.object({ public_id: z.string() })), next_cursor: z.string().optional() });

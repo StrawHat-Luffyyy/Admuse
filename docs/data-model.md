@@ -1,6 +1,6 @@
 # AdMuse data model
 
-This is the agreed database design, settled in a design session on 2026-12-16, with teams added by plan 08 on 2026-12-20. The database plan builds `prisma/contract.prisma` from this file. Change it only with the user, and with a migration.
+This is the agreed database design, settled in a design session on 2026-12-16, with teams added by plan 08 on 2026-12-20 and rate limits by plan 14 on 2026-12-22. The database plan builds `prisma/contract.prisma` from this file. Change it only with the user, and with a migration.
 
 ## What is not stored
 
@@ -58,6 +58,7 @@ erDiagram
     uuid rootId FK "nullable"
     uuid generationId FK "nullable, unique"
     text publicId UK
+    text providerAssetId "nullable"
     int width
     int height
     text format
@@ -99,6 +100,11 @@ erDiagram
     text reason "nullable, why"
     timestamptz createdAt
   }
+  RateLimit {
+    text key PK "rule and subject"
+    timestamptz windowStart PK
+    int count
+  }
 ```
 
 ## Tables
@@ -114,7 +120,7 @@ Who owns a row: one person or one team. The only purpose of this row is to give 
 
 - The id comes only from the session: the open team, or the user when none is open. No request ever names a workspace.
 - The row is inserted with an upsert on the workspace's first write. No webhook is needed to create it.
-- Every other table cascades from Workspace, so deleting the row removes everything it owns.
+- Every table but RateLimit cascades from Workspace, so deleting the row removes everything it owns.
 
 ### Chat
 
@@ -166,6 +172,7 @@ One row per real image in Cloudinary: the uploaded product photo, or an AI resul
 | `rootId` | uuid → Asset, nullable | The variation that started this chain. A variation from Generate is its own root. |
 | `generationId` | uuid → Generation, nullable, unique | The job that made it. On delete cascade (both go together when their chat is deleted). |
 | `publicId` | text, unique | `generations/<generationId>` for results, or the upload's public id, which the server chose. |
+| `providerAssetId` | text, nullable | Cloudinary's own id for the image, which never changes. The image model needs it, and saving it saves a lookup per ad. Images from before plan 14 have none and are looked up. |
 | `width`, `height` | int | |
 | `format` | text | |
 | `headline` | text, nullable | 80 characters at most. This is the only column that changes in place. A new version starts with its source's headline, and a `fill` never has one: the headline is drawn over it from its parent. |
@@ -239,6 +246,19 @@ The credit ledger. It's append-only: every change to `UsagePeriod.used` is one r
 - Index `(workspaceId, periodStart)` for the audit and for a usage history.
 - Rows are never deleted, except by the cascade when an account is deleted. The only update is the database setting `generationId` to null when its chat is deleted.
 - `grant` and `adjustment` cover what no job does: support giving generations back, promos, top-up packs, rollover. A grant is a negative delta in the current month.
+
+### RateLimit
+
+How often something was asked for in one window of time. The rules are in `lib/rate-limits.ts`.
+
+| Column | Type | Notes |
+|---|---|---|
+| `key` | text | The rule and who it counts for, like `prompts:user_…`. Check: 1 to 200 characters. |
+| `windowStart` | timestamptz | When this window began, by the database's clock. |
+| `count` | int | Check: `count > 0`. |
+
+- PK `(key, windowStart)`. One conditional upsert counts and checks at once, so many requests together can't pass the limit.
+- No foreign key to Workspace, on purpose: deleting an account must not reset its counters. A key can hold a Clerk user id, so the sweep deletes rows older than 2 days.
 
 ## Credits
 

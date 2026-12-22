@@ -7,12 +7,14 @@
 
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import { cloudinary, credentials, isNotFound, withTimeout } from "@/lib/cloudinary/client";
 import { deleteImages } from "@/lib/cloudinary/delete";
 import { resultPublicId } from "@/lib/cloudinary/generate";
 import { claimJob, overdueEverywhere, overdueIn } from "@/lib/data/generations";
 import { createChat } from "@/lib/data/studio";
-import { settleJobs } from "@/lib/jobs/run";
+import { forgetOldCounts } from "@/lib/data/rate-limits";
+import { settleDue, settleJobs } from "@/lib/jobs/run";
 import { deleteLatePictures, settleEach } from "@/lib/jobs/sweep";
 import { settleWorkspace } from "@/lib/jobs/visit";
 import { openWorkspace, type Workspace, type WorkspaceId } from "@/lib/workspace";
@@ -39,7 +41,7 @@ function newUser(): Workspace {
 async function stuckJobs(user: Workspace, images: number, secondsLate: number): Promise<string[]> {
   const submitId = randomUUID();
   const photo = { publicId: `admuse/users/${user.userId}/products/${submitId}`, width: 10, height: 10, format: "png" };
-  const chat = await createChat(user, { prompt: "Check", submitId, photo, images, limit: 1_000 });
+  const chat = await createChat(user, { prompt: "Check", submitId, photo, images, allowance: { limit: 1_000, free: null } });
   if ("left" in chat) throw new Error("The made-up jobs didn't fit.");
   for (const id of chat.jobIds) {
     await claimJob(user.workspaceId, id);
@@ -89,6 +91,46 @@ async function oneJob() {
   check("no answer within the hour: the job waits, still charged", open === 1 && (await job(early)).status === "running");
   check("no answer after an hour: failed and refunded", (await job(hour)).status === "failed" && (await refunds(id)).length === 2 && (await used(id)) === 2);
   check("the waiting job is settled once Cloudinary answers", (await settleJobs(id, [early])) === 0 && (await job(early)).status === "failed" && (await used(id)) === 1);
+}
+
+/** Runs this and returns how often it asked Cloudinary about a late job and got no answer. */
+async function looksDuring(work: () => Promise<unknown>): Promise<number> {
+  const print = console.error;
+  let looks = 0;
+  console.error = (...args: unknown[]) => {
+    if (String(args[0]).includes("couldn't be looked up")) looks += 1;
+    else print(...args);
+  };
+  try {
+    await withoutCloudinary(work);
+  } finally {
+    console.error = print;
+  }
+  return looks;
+}
+
+async function polls() {
+  const user = newUser();
+  const id = user.workspaceId;
+  const [late] = (await stuckJobs(user, 1, 60)) as [string];
+  // Windows start every 30 s, so don't begin just before one.
+  const untilNext = 30_000 - (Date.now() % 30_000);
+  if (untilNext < 8_000) await sleep(untilNext + 500);
+  const looks = await looksDuring(() => Promise.all(Array.from({ length: 20 }, () => settleDue(id, [late]))));
+  check("20 polls at once while Cloudinary is down ask it once", looks === 1 && (await job(late)).status === "running", looks);
+  check("a visit in the same 30 s doesn't ask again", (await looksDuring(() => settleWorkspace(id))) === 0);
+  await db.execute(db.raw.sql`UPDATE "RateLimit" SET "windowStart" = "windowStart" - interval '30 seconds' WHERE "key" = ${`settle:${late}`}`.affectedCount().build());
+  await settleDue(id, [late]);
+  check("the next window's poll settles it", (await job(late)).status === "failed" && (await used(id)) === 0);
+}
+
+async function oldCounts() {
+  const add = (name: string, age: string) =>
+    db.execute(db.raw.sql`INSERT INTO "RateLimit" ("key", "windowStart", "count") VALUES (${`check:${name}_${run}`}, now() - ${age}::interval, 1)`.affectedCount().build());
+  await Promise.all([add("old", "49 hours"), add("new", "47 hours")]);
+  const forgotten = await forgetOldCounts();
+  const left = await Promise.all(["old", "new"].map((name) => db.orm.public.RateLimit.where({ key: `check:${name}_${run}` }).first()));
+  check("the sweep forgets counters after 2 days, not before", forgotten >= 1 && left[0] === null && left[1] !== null);
 }
 
 async function reading() {
@@ -142,6 +184,11 @@ async function latePictures() {
 }
 
 async function cleanUp() {
+  await db.execute(
+    db.raw.sql`DELETE FROM "RateLimit" WHERE "key" LIKE ${`%${run}`} OR "key" IN (SELECT 'settle:' || "id" FROM "Generation" WHERE "workspaceId" LIKE ${`%${run}`})`
+      .affectedCount()
+      .build(),
+  );
   for (const { workspaceId } of made) {
     await db.execute(db.raw.sql`DELETE FROM "Workspace" WHERE "id" = ${workspaceId}`.affectedCount().build());
   }
@@ -159,9 +206,10 @@ function messageOf(error: unknown): string {
 async function main() {
   try {
     const stopped = (error: unknown) => check("a part stopped early", false, messageOf(error));
-    await Promise.all([reading, oneRefund, latePictures].map((part) => part().catch(stopped)));
-    // Alone, because it makes Cloudinary refuse every call for a moment.
+    await Promise.all([reading, oneRefund, latePictures, oldCounts].map((part) => part().catch(stopped)));
+    // One at a time, because they make Cloudinary refuse every call for a moment.
     await oneJob().catch(stopped);
+    await polls().catch(stopped);
   } finally {
     await cleanUp();
     await db.close();

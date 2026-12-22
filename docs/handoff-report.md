@@ -1,22 +1,22 @@
 # AdMuse handoff report
 
-Updated 2026-12-20. It is for a chat that has not seen this project. A fresh session needs only the first block, then the active plan.
+Updated 2026-12-22. It is for a chat that has not seen this project. A fresh session needs only the first block, then the active plan.
 
 ## Next session
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `main`, up to date with GitHub. Pull requests #1 to #17 are merged, and their branches are deleted.
-- **Active plan:** none. Plans 01 to 13 are done.
+- **Branch:** `feat/14-abuse-limits`, pushed, with a pull request into `main` that waits for the user to merge it. Pull requests #1 to #17 are merged.
+- **Active plan:** none. Plans 01 to 14 are done. Plan 14 is [abuse limits and database connections](../prompts/14-abuse-limits.md), and its migration is already applied to the database. `main` still works with it.
 - **Uncommitted work:** none.
-- **Next step:** the user picks the next feature. There is no landing page yet, and production isn't set up.
+- **Next step:** the user reviews and merges plan 14's pull request. When image credits renew, make one new chat and one Edit (about 22 credits) and check that their `Asset` rows have a `providerAssetId`. Then the user picks the next feature: there is no landing page yet, and production isn't set up.
 - **Waiting on the user:** a random `CRON_SECRET` (16 characters or more) in `.env`, and in Vercel at deploy. Until then the sweep route refuses every call, and `npm run sweep` does the same work by hand.
 - **At deploy:** the timer in `vercel.json` runs daily, because Vercel's free plan allows no more. Change it to every 10 minutes on the paid plan, and look at the first run in Vercel's logs.
 - **Billing:** the user tried it and confirmed it works, on Clerk's dev instance with test payments. Production is not set up.
-- **Before launch:** turn off the option that lets users delete their own accounts in Clerk's production instance, because Clerk's own button skips our cleanup. It is off in development, and `npm run check:delete` checks it. Also check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys. Vercel's free plan is for non-commercial use, so selling plans needs its paid plan.
+- **Before launch:** turn off the option that lets users delete their own accounts in Clerk's production instance, because Clerk's own button skips our cleanup. It is off in development, and `npm run check:delete` checks it. Also check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys. Vercel's free plan is for non-commercial use, so selling plans needs its paid plan. From plan 14: in Clerk's production instance, turn on bot protection and block disposable addresses and subaddresses. Set `FREE_IMAGES_PER_DAY` to fit the Cloudinary plan, which needs its own paid account, because 500 Admin API calls an hour are shared. Decide on `DATABASE_URL_POOLED` (see plan 14's risks).
 - **Test accounts:** both test subscriptions were ended, so Ada is on Free and "Sole Studio" is unpaid. Buy again with "Pay with test card" in the checkout window.
 - **Failed approaches:** for headlines, built-in Montserrat for Cyrillic, Noto Sans SC, and a raw `@` in a font name. See plan 09's Result.
-- **Checks not yet run:** see "Not tested" in plans 08 to 13.
+- **Checks not yet run:** see "Not tested" in plans 08 to 14.
 - **If the account menu shows a huge picture and icons:** the dev server is serving an old `globals.css` without Clerk's styles (see "Stale dev CSS" in `AGENTS.md`). Production builds were never affected.
 - **Budget:** 4 Cloudinary image credits are left this month, too few for an Edit (8) or a prompt (14). Fills, Background and Remove use plan credits instead.
 
@@ -24,7 +24,7 @@ Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
 AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
 
-**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Plans 01 to 11 are merged, and plan 12 is built on its branch. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
+**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Plans 01 to 13 are merged. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
 
 **Not built yet:** upscaling and a landing page.
 
@@ -63,7 +63,7 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 | 01 Design system | Tokens in `app/globals.css`, components in `components/ui/`, and a `/design-system` page that returns 404 in production | #1 |
 | 02 Studio | `/studio` and `/studio/[chatId]`: chat list, conversation, preview, four image states, phone layout | #2, #3 |
 | 03 Sign-in | `/sign-in`, `/sign-up`, `proxy.ts`, account menu. Email and password, Google, Apple | #4 |
-| Data model | Design session that agreed seven tables | #5 |
+| Data model | Design session that agreed seven tables (plan 14 added an eighth, RateLimit) | #5 |
 | 04 Database | One `init` migration. The studio reads and writes Postgres | #6 |
 | 05 Uploads | Private product photos, uploaded straight from the browser | #7 |
 | 06 Real ads | Two ads per prompt, live status, retry | #8 |
@@ -134,7 +134,7 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 
 ## Checks
 
-Run on 2026-12-20 during plan 13: `check:delete` passes all 36 checks. Don't run `check:jobs` beside `check:sweep`. Also passing: `lint`, `typecheck`, `build`, `check:sweep` (16 checks), `check:credits` (49), `check:db` (28), `check:jobs` (64) and `audit:credits`. Last run in plan 11, also passing: `check:billing`, `check:uploads` (23) and `check:render`. Don't run the audit beside `check:credits`, which damages its own made-up rows.
+Run on 2026-12-22 during plan 14: every check in its Result passes, with the new `check:limits` (25 checks). Run on 2026-12-20 during plan 13: `check:delete` passes all 36 checks. Don't run `check:jobs` beside `check:sweep`. Also passing: `lint`, `typecheck`, `build`, `check:sweep` (16 checks), `check:credits` (49), `check:db` (28), `check:jobs` (64) and `audit:credits`. Last run in plan 11, also passing: `check:billing`, `check:uploads` (23) and `check:render`. Don't run the audit beside `check:credits`, which damages its own made-up rows.
 
 `check:provider -- --yes` makes one paid image. Add `--action=background` or `--action=remove` to test an effect. Both effects passed in plan 07. The Generate version last passed in plan 06, and the script has changed since.
 

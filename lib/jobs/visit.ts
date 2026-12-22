@@ -3,7 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { cache } from "react";
 import { after, connection } from "next/server";
 import { overdueIn } from "@/lib/data/generations";
-import { settleJobs } from "@/lib/jobs/run";
+import { settleDue } from "@/lib/jobs/run";
 import type { WorkspaceId } from "@/lib/workspace";
 
 const MAX_JOBS = 10;
@@ -12,7 +12,7 @@ const MAX_WAIT_MS = 5_000;
 /** Finishes or refunds a workspace's jobs whose server died. Almost always there are none, and this is one read. */
 export async function settleWorkspace(workspaceId: WorkspaceId): Promise<void> {
   const overdue = await overdueIn(workspaceId, MAX_JOBS);
-  if (overdue.length > 0) await settleJobs(workspaceId, overdue);
+  if (overdue.length > 0) await settleDue(workspaceId, overdue);
 }
 
 /**
