@@ -6,19 +6,19 @@ Updated 2026-12-22. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `main`. No feature branch is open. Pull requests #1 to #20 are merged, and their branches are deleted.
-- **Active plan:** none. Plans 01 to 16 are done. The last one is [upscaling](../prompts/16-upscaling.md).
+- **Branch:** `feat/17-launch`, cut from `main`. It is not pushed. Pull requests #1 to #20 are merged, and their branches are deleted.
+- **Active plan:** [launching as a free beta](../prompts/17-launch.md), approved. Steps 2 and 4 are done. Step 3 is built, and waits for the user's review.
 - **Uncommitted work:** none.
-- **Next step:** ask the user what to do next. Every planned feature is built, and "Before launch" below lists what is left. Separately, when image credits renew, make one new chat and one Edit (about 22 credits) and check that their `Asset` rows have a `providerAssetId`.
-- **Waiting on the user:** a random `CRON_SECRET` (16 characters or more) in `.env`, and in Vercel at deploy. Until then the sweep route refuses every call, and `npm run sweep` does the same work by hand.
-- **At deploy:** the timer in `vercel.json` runs daily, because Vercel's free plan allows no more. Change it to every 10 minutes on the paid plan, and look at the first run in Vercel's logs.
-- **Billing:** the user tried it and confirmed it works, on Clerk's dev instance with test payments. Production is not set up.
-- **Before launch:** turn off the option that lets users delete their own accounts in Clerk's production instance, because Clerk's own button skips our cleanup. It is off in development, and `npm run check:delete` checks it. Also check that Clerk Billing supports the country of the user's Stripe account. Clerk's docs list Brazil, India, Malaysia, Mexico, Singapore and Thailand as unsupported, 3D Secure cards as failing, and no tax handling. Create the plans in the production instance and run `npm run check:billing` with its keys. Vercel's free plan is for non-commercial use, so selling plans needs its paid plan. From plan 14: in Clerk's production instance, turn on bot protection and block disposable addresses and subaddresses. Set `FREE_IMAGES_PER_DAY` to fit the Cloudinary plan, which needs its own paid account, because 500 Admin API calls an hour are shared. Decide on `DATABASE_URL_POOLED` (see plan 14's risks). From plan 15: write privacy and terms pages and link them in the landing page's footer.
-- **Test accounts:** Ada is on Pro (test card, bought 2026-12-22), and "Sole Studio" is unpaid. Buy again with "Pay with test card" in the checkout window.
+- **Next step:** step 1 or 3, whichever the user has ready. Once `OPERATOR` in `lib/site.ts` is filled in and the texts are approved, go on to step 5. Creating Clerk's production instance can't be undone, so ask first.
+- **Waiting on the user:** a domain. The legal name, contact address and country. A review of `/privacy` and `/terms`. Later, Google credentials, a new Cloudinary account, `.env.launch` and a Vercel project, as steps 5 to 7 say.
+- **Don't merge early:** once Vercel is connected, merging to `main` deploys. Migrations run before the merge.
+- **Before launch:** plan 17 now holds this list. Selling Pro and Team is plan 18, and needs the country of the user's Stripe account first.
+- **Trying it closed:** start the app with `SALES_OPEN=false` to see the beta's "Coming soon". On Clerk's test keys selling is open by default. The landing page reads the setting when it is built, so changing it needs a new deploy.
+- **Test accounts:** Ada is on Pro (test card, bought 2026-12-22), Nia is on Free, and "Sole Studio" is unpaid. Buy again with "Pay with test card" in the checkout window.
 - **Failed approaches:** for headlines, built-in Montserrat for Cyrillic, Noto Sans SC, and a raw `@` in a font name. See plan 09's Result.
 - **Checks not yet run:** see "Not tested" in plans 08 to 16. Run the database checks at most two or three at a time, because five at once use up its connections.
 - **If the account menu shows a huge picture and icons:** the dev server is serving an old `globals.css` without Clerk's styles (see "Stale dev CSS" in `AGENTS.md`). Production builds were never affected.
-- **Budget:** 4 Cloudinary image credits are left this month, too few for an Edit (8) or a prompt (14). Fills, upscales, Background and Remove use plan credits instead.
+- **Budget:** 4 Cloudinary image credits are left this month on the development account, too few for an Edit (8) or a prompt (14). Plan 17's 5 real images are for the new production account.
 
 ## Summary
 
@@ -26,9 +26,9 @@ AdMuse is an AI product ad studio. A signed-in user uploads a product photo, des
 
 **Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Visitors get a landing page at `/`. On Pro and Team, an ad can also be upscaled to 4096×4096, or 3840×2160 at 16:9. Plans 01 to 16 are merged. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
 
-**Not built yet:** nothing that was planned. See "Not finished" for smaller gaps.
+**Not built yet:** the launch itself. Plan 17 is under way. See "Not finished" for smaller gaps.
 
-**Biggest risk:** Clerk Billing may not support the country the user sells from. See "Before launch" above.
+**Biggest risk:** Clerk Billing may not support the country the user sells from. See the risks in plan 17.
 
 ## Where things are
 

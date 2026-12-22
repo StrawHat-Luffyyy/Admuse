@@ -175,4 +175,25 @@ Branch `feat/17-launch` from `main`. Commit each step once its check passes. **Y
 
 ## Result
 
+**So far (2026-12-22): steps 2 to 4 are built, and nothing is deployed.** Step 3 waits for the user's review and the three facts in `OPERATOR` (`lib/site.ts`).
+
+Evidence:
+
+- Selling closed, in the browser: no page offered a way to buy, for a visitor, a Free user and a Pro user. Selling open, in a production build: "Upgrade to Pro", "Create a team" and "See plans" are back.
+- `salesOpen()` was tried with six pairs of key and setting. With a live key only `SALES_OPEN=true` opens it, not `yes` and not an empty value.
+- `authorizedParties`: one signed-in user reached the studio on the normal address, and was sent to sign in on a server told that it lives on another domain.
+- `check:launch` against `localhost`: 21 checks passed. 14 failed, each for something only production has.
+- Only `main` deploys, tested with `minimatch`. A branch name with a part that starts with a dot would also deploy, so don't use one.
+- Lint, types, build and all free checks pass. No real images were made.
+
+Choices made while building:
+
+- A Pro user keeps "Manage plan" while selling is closed, so nobody is stuck in a plan.
+- An unpaid team is told to switch to Personal, because the Team plan can't be bought.
+- Cloudinary's docs don't say which companies its AI models send photos and prompts to. The privacy policy therefore says other companies may process them.
+- The texts promise three things that people must keep, not the code: an email before important changes, an email before the beta ends, and an age limit of 18.
+- `/terms` says the other plans can't be bought yet. Plan 18 has to change that.
+
+Not tested yet: everything in steps 5 to 9, and the pages for hidden chats and a used-up month with selling closed, which were checked only by type and logic.
+
 ## What we learned
