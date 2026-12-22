@@ -26,7 +26,11 @@ import type { Workspace } from "@/lib/workspace";
 import type { ActionState } from "@/lib/action-state";
 import type { SignedUpload } from "@/lib/upload";
 
-const prompt = z.string().trim().min(1, "Describe the ad first.").max(500, "Keep it under 500 characters.");
+/** Browsers send a new line in a form as two characters, but the field counts it as one. */
+const prompt = z
+  .string()
+  .transform((text) => text.replace(/\r\n?/g, "\n").trim())
+  .pipe(z.string().min(1, "Describe the ad first.").max(500, "Keep it under 500 characters."));
 const id = z.string().min(1).max(100);
 /** Fewer ads than the plan makes, when it has no room for all of them. It can only lower the number. */
 const fewer = z.coerce.number().int().min(1).max(4).optional();
