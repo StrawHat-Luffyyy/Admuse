@@ -6,10 +6,10 @@ Updated 2026-12-22. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/14-abuse-limits`, cut from `main`, committed but not pushed. The GitHub repo is public, so ask before pushing. Pull requests #1 to #17 are merged.
+- **Branch:** `feat/14-abuse-limits`, pushed, with a pull request into `main` that waits for the user to merge it. Pull requests #1 to #17 are merged.
 - **Active plan:** none. Plans 01 to 14 are done. Plan 14 is [abuse limits and database connections](../prompts/14-abuse-limits.md), and its migration is already applied to the database. `main` still works with it.
 - **Uncommitted work:** none.
-- **Next step:** push plan 14 and open its pull request, once the user says so. When image credits renew, make one new chat and one Edit (about 22 credits) and check that their `Asset` rows have a `providerAssetId`. Then the user picks the next feature: there is no landing page yet, and production isn't set up.
+- **Next step:** the user reviews and merges plan 14's pull request. When image credits renew, make one new chat and one Edit (about 22 credits) and check that their `Asset` rows have a `providerAssetId`. Then the user picks the next feature: there is no landing page yet, and production isn't set up.
 - **Waiting on the user:** a random `CRON_SECRET` (16 characters or more) in `.env`, and in Vercel at deploy. Until then the sweep route refuses every call, and `npm run sweep` does the same work by hand.
 - **At deploy:** the timer in `vercel.json` runs daily, because Vercel's free plan allows no more. Change it to every 10 minutes on the paid plan, and look at the first run in Vercel's logs.
 - **Billing:** the user tried it and confirmed it works, on Clerk's dev instance with test payments. Production is not set up.
