@@ -1,5 +1,5 @@
 import { RATE_LIMITS, type RateRule } from "@/lib/rate-limits";
-import type { db } from "@/prisma/db";
+import { db } from "@/prisma/db";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -7,14 +7,13 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
  * Counts one request, or refuses it. False means the limit is reached, and then
  * nothing was counted. Checking and counting is one statement that locks the
  * counter's row, so many requests at once can't pass the limit together. Windows
- * are fixed and follow the database's clock. In a transaction, the count is undone
- * with everything else.
+ * are fixed and follow the database's clock. Given a transaction (on), the count
+ * is undone with it.
  */
 export async function take(
-  on: Pick<Tx, "execute" | "raw">,
   rule: RateRule,
   subject: string,
-  { cost = 1, max = RATE_LIMITS[rule].max }: { cost?: number; max?: number } = {},
+  { cost = 1, max = RATE_LIMITS[rule].max, on = db }: { cost?: number; max?: number; on?: Pick<Tx, "execute" | "raw"> } = {},
 ): Promise<boolean> {
   // The first insert of a window has no count to compare with.
   if (cost > max) return false;

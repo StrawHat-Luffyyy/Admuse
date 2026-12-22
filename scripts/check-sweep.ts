@@ -39,7 +39,7 @@ function newUser(): Workspace {
 async function stuckJobs(user: Workspace, images: number, secondsLate: number): Promise<string[]> {
   const submitId = randomUUID();
   const photo = { publicId: `admuse/users/${user.userId}/products/${submitId}`, width: 10, height: 10, format: "png" };
-  const chat = await createChat(user, { prompt: "Check", submitId, photo, images, limit: 1_000 });
+  const chat = await createChat(user, { prompt: "Check", submitId, photo, images, allowance: { limit: 1_000, free: null } });
   if ("left" in chat) throw new Error("The made-up jobs didn't fit.");
   for (const id of chat.jobIds) {
     await claimJob(user.workspaceId, id);

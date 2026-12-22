@@ -73,7 +73,7 @@ async function chatIn(workspace: Workspace, { finished = true } = {}) {
   const { workspaceId } = workspace;
   const submitId = randomUUID();
   const photo = { publicId: `${ownerOf(workspaceId).folder}/products/${submitId}`, width: 1, height: 1, format: "png" };
-  const chat = await createChat(workspace, { prompt: "A check prompt", submitId, photo, images: 2, limit: 1_000 });
+  const chat = await createChat(workspace, { prompt: "A check prompt", submitId, photo, images: 2, allowance: { limit: 1_000, free: null } });
   if ("left" in chat) throw new Error("The made-up chat didn't fit.");
   const [made, refused] = chat.jobIds as [string, string];
   const { tag } = ownerOf(workspaceId);
@@ -153,7 +153,7 @@ async function race() {
     Array.from({ length: 6 }, async (_, i) => {
       const user = open(`user_del_race${i}_${run}`);
       const made = await chatIn(user);
-      const send = sendMessage(user, made.id, { action: "generate", prompt: "Another", submitId: randomUUID(), images: 1, limit: 1_000 });
+      const send = sendMessage(user, made.id, { action: "generate", prompt: "Another", submitId: randomUUID(), images: 1, allowance: { limit: 1_000, free: null } });
       const wipe = i % 2 === 0 ? deleteChat(user, false, made.id) : emptyWorkspace(user.workspaceId);
       const [sent, deleted] = await Promise.all([send, wipe]);
       const left = await chats(user.workspaceId);
@@ -170,13 +170,13 @@ async function race() {
       const user = open(`user_del_direct${i}_${run}`);
       const { workspaceId } = user;
       const photo = { publicId: `admuse/users/${user.userId}/products/${randomUUID()}`, width: 1, height: 1, format: "png" };
-      const chat = await createChat(user, { prompt: "Check", submitId: randomUUID(), photo, images: 1, limit: 1_000 });
+      const chat = await createChat(user, { prompt: "Check", submitId: randomUUID(), photo, images: 1, allowance: { limit: 1_000, free: null } });
       if ("left" in chat) throw new Error("The made-up chat didn't fit.");
       await failJob(workspaceId, chat.jobIds[0]!, "Refused");
       const contents = await contentsOf({ workspaceId });
       const send = async () => {
         if (i < 6) await sleep(i * 25);
-        return sendMessage(user, chat.chatId, { action: "generate", prompt: "Another", submitId: randomUUID(), images: 1, limit: 1_000 });
+        return sendMessage(user, chat.chatId, { action: "generate", prompt: "Another", submitId: randomUUID(), images: 1, allowance: { limit: 1_000, free: null } });
       };
       const wipe = async () => {
         if (i >= 6) await sleep((i - 5) * 60);

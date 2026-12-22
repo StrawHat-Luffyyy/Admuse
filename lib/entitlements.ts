@@ -2,6 +2,7 @@
 // plan. Clerk says which plan, and lib/plans.ts says what it includes.
 
 import { PLANS, type PlanKey } from "@/lib/plans";
+import { freeImagesPerDay } from "@/lib/rate-limits";
 
 export type Entitlements = {
   plan: PlanKey | "unpaid-team";
@@ -13,6 +14,18 @@ export type Entitlements = {
   /** How far back chats go. null means every chat. */
   historyDays: number | null;
 };
+
+/** What a request may spend. Free also has daily caps, because a new account costs nothing to make. */
+export type Allowance = {
+  /** The workspace's generations per month. */
+  limit: number;
+  /** All workspaces with the same pool share perDay images. Null for a paid plan. */
+  free: { pool: string; perDay: number } | null;
+};
+
+export function allowanceOf({ plan, generations }: Entitlements): Allowance {
+  return { limit: generations, free: plan === "free" ? { pool: "all", perDay: freeImagesPerDay() } : null };
+}
 
 function includedIn(key: PlanKey): Entitlements {
   const { generations, variations, hdDownload, historyDays } = PLANS[key];

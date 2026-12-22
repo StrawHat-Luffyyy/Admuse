@@ -12,7 +12,7 @@ import { resultPublicId } from "@/lib/cloudinary/generate";
 import { auditCredits, type Finding } from "@/lib/data/audit";
 import { claimJob, completeJob, failJob, queueFill, retryJob } from "@/lib/data/generations";
 import { createChat, sendMessage } from "@/lib/data/studio";
-import { type Entitlements, entitlementsOf } from "@/lib/entitlements";
+import { type Allowance, type Entitlements, entitlementsOf } from "@/lib/entitlements";
 import { openWorkspace, type Workspace, type WorkspaceId } from "@/lib/workspace";
 import { db } from "@/prisma/db";
 
@@ -31,10 +31,13 @@ function newUser(): Workspace {
   return user;
 }
 
+/** Without Free's daily caps, which scripts/check-limits.ts checks. */
+const upTo = (limit: number): Allowance => ({ limit, free: null });
+
 /** A photo that isn't in Cloudinary, so nothing here could start even by mistake. */
-function newChat(user: Workspace, spend: { images: number; limit: number }, submitId: string = randomUUID()) {
+function newChat(user: Workspace, { images, limit }: { images: number; limit: number }, submitId: string = randomUUID()) {
   const photo = { publicId: `admuse/users/${user.userId}/products/${submitId}`, width: 10, height: 10, format: "png" };
-  return createChat(user, { prompt: "Check", submitId, photo, ...spend });
+  return createChat(user, { prompt: "Check", submitId, photo, images, allowance: upTo(limit) });
 }
 
 /** A chat that must fit. */
@@ -45,7 +48,7 @@ async function chatOf(user: Workspace, images: number, limit: number) {
 }
 
 const send = (user: Workspace, chatId: string, images: number, limit: number, submitId: string = randomUUID()) =>
-  sendMessage(user, chatId, { action: "generate", prompt: "Check", submitId, images, limit });
+  sendMessage(user, chatId, { action: "generate", prompt: "Check", submitId, images, allowance: upTo(limit) });
 
 const periods = (id: WorkspaceId) => db.orm.public.UsagePeriod.where({ workspaceId: id }).all();
 const entries = (id: WorkspaceId) => db.orm.public.CreditEntry.where({ workspaceId: id }).all();
@@ -130,7 +133,7 @@ async function refunds() {
   check("finishing and failing at once: charged only if it finished", ends.filter(Boolean).length === 1 && (await used(id)) === (ended === "succeeded" ? 1 : 0), ended);
 
   const before = await used(id);
-  const retries = await Promise.all([1, 2, 3].map(() => retryJob(id, chatId, bad, 10)));
+  const retries = await Promise.all([1, 2, 3].map(() => retryJob(id, chatId, bad, upTo(10))));
   check("a retry pressed three times is charged once", retries.filter((r) => typeof r === "object" && "queued" in r).length <= 1 && (await used(id)) === before + retries.filter((r) => typeof r === "object").length, retries);
 }
 
@@ -166,8 +169,8 @@ async function fills() {
   await claimJob(id, ad);
   // A public id only Cloudinary results have, so the ad can be extended.
   await completeJob(id, ad, { publicId: resultPublicId(ad), width: 10, height: 10, format: "jpg" });
-  check("a fill in a full month is refused", isLeft(await queueFill(id, chatId, ad, 1), 0) && (await used(id)) === 1);
-  const asks = await Promise.all([1, 2, 3].map(() => queueFill(id, chatId, ad, 2)));
+  check("a fill in a full month is refused", isLeft(await queueFill(id, chatId, ad, upTo(1)), 0) && (await used(id)) === 1);
+  const asks = await Promise.all([1, 2, 3].map(() => queueFill(id, chatId, ad, upTo(2))));
   check("a fill pressed three times is charged once", asks.filter((r) => typeof r === "object" && "queued" in r).length === 1 && (await used(id)) === 2, asks);
 }
 
