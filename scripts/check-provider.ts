@@ -4,7 +4,8 @@
 //   npm run check:provider -- --yes
 //   npm run check:provider -- --yes --action=remove --text="the cup"
 //   npm run check:provider -- --yes --action=background --text="a sunny beach"
-//   npm run check:provider -- --yes --action=fill
+//   npm run check:provider -- --yes --action=fill            (16:9)
+//   npm run check:provider -- --yes --action=fill_tall       (9:16)
 //   npm run check:provider -- --yes --action=upscale
 //
 // --photo=<file> picks the picture to start from, --out=<file> saves the result.
@@ -17,6 +18,7 @@ import { z } from "zod";
 import { cloudinary, credentials, withTimeout } from "@/lib/cloudinary/client";
 import { signedImageUrl } from "@/lib/cloudinary/delivery";
 import { checkGeneration, claimResult, GenerationRefused, resultPublicId, startGeneration } from "@/lib/cloudinary/generate";
+import { fillRatioOf } from "@/lib/aspect";
 import { imageModel } from "@/lib/cloudinary/image-models";
 import { runEffect, runFill, runUpscale, type EffectName } from "@/lib/cloudinary/effects";
 import { signUpload } from "@/lib/cloudinary/uploads";
@@ -37,7 +39,8 @@ function argument(name: string): string | undefined {
   return process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 }
 
-const action = (argument("action") ?? "generate") as "generate" | "fill" | "upscale" | EffectName;
+const action = (argument("action") ?? "generate") as "generate" | "fill" | "fill_tall" | "upscale" | EffectName;
+const fillRatio = fillRatioOf(action);
 
 /** Effects bill as transformations, models as Image Generation credits. */
 async function creditsUsed(): Promise<string> {
@@ -73,8 +76,8 @@ async function effect(name: EffectName, sourcePublicId: string): Promise<string>
 async function make(sourcePublicId: string, size: { width: number; height: number }): Promise<string> {
   if (action === "generate") return generate(sourcePublicId);
   if (action === "upscale") await runUpscale({ workspaceId, generationId, sourcePublicId, ...size });
-  else if (action === "fill") await runFill({ workspaceId, generationId, sourcePublicId, height: size.height });
-  else return effect(action, sourcePublicId);
+  else if (action === "background" || action === "remove") return effect(action, sourcePublicId);
+  else await runFill({ workspaceId, generationId, sourcePublicId, ratio: fillRatio!, ...size });
   return "completed";
 }
 
@@ -85,7 +88,7 @@ async function statusOf(url: string): Promise<number> {
 }
 
 async function main() {
-  if (!["generate", "background", "remove", "fill", "upscale"].includes(action)) throw new Error("--action must be generate, background, remove, fill or upscale.");
+  if (!["generate", "background", "remove", "fill", "fill_tall", "upscale"].includes(action)) throw new Error("--action must be generate, background, remove, fill, fill_tall or upscale.");
   const engine = action === "generate" ? imageModel() : `the ${action} effect`;
   if (!process.argv.includes("--yes")) {
     console.log(`This makes one real image with ${engine} and spends Cloudinary credits.\nRun it with: npm run check:provider -- --yes`);
@@ -112,7 +115,11 @@ async function main() {
     const { cloud_name } = credentials();
     const image = await claimResult(workspaceId, generationId);
     check("the result is private, with a size and format", image !== null, image ? `${image.width}x${image.height} ${image.format}` : "none");
-    if (action === "fill") check("the fill is 16:9", image !== null && Math.abs(image.width / image.height - 16 / 9) < 0.01);
+    if (fillRatio) {
+      const [across, down] = fillRatio.split(":").map(Number) as [number, number];
+      check(`the fill is ${fillRatio}`, image !== null && Math.abs(image.width / image.height - across / down) < 0.01);
+      check("the fill keeps the ad's own pixels", image !== null && (fillRatio === "16:9" ? image.height === size.height : image.width === size.width));
+    }
     if (action === "upscale") {
       const wanted = upscaledSize(size);
       check("the upscale has the promised size", image?.width === wanted.width && image.height === wanted.height, `${size.width}x${size.height} to ${wanted.width}x${wanted.height}`);

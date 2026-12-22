@@ -6,6 +6,7 @@ import { unstable_rethrow } from "next/navigation";
 import { useActionState, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { Composer } from "@/components/studio/composer";
 import { FewerOrUpgrade, LimitNotice } from "@/components/studio/limit-notice";
+import { isDesktop } from "@/components/studio/is-desktop";
 import { MessageBubble } from "@/components/studio/message-bubble";
 import { EDIT_MODES, MODES, versionName } from "@/components/studio/modes";
 import { PreviewPanel } from "@/components/studio/preview-panel";
@@ -17,6 +18,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { ImageTile } from "@/components/ui/image-tile";
 import { Sheet } from "@/components/ui/sheet";
 import type { ActionState } from "@/lib/action-state";
+import type { FillRatio } from "@/lib/aspect";
 import { cn } from "@/lib/cn";
 import type { AspectRatio, Chat, Message, PillAction, StudioLimits } from "@/lib/data/types";
 
@@ -28,8 +30,8 @@ type ChatWorkspaceProps = {
   send: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   retry: (variationId: string) => Promise<ActionState>;
   select: (variationId: string) => Promise<ActionState>;
-  /** Makes an ad's 16:9 version. */
-  extend: (variationId: string) => Promise<ActionState>;
+  /** Makes an ad's 16:9 or 9:16 version. */
+  extend: (variationId: string, ratio: FillRatio) => Promise<ActionState>;
   /** Makes the picture behind one size of an ad larger. */
   upscale: (variationId: string, ratio: AspectRatio) => Promise<ActionState>;
   saveHeadline: (variationId: string, text: string) => Promise<ActionState>;
@@ -37,10 +39,6 @@ type ChatWorkspaceProps = {
 
 // Tiles keep one size: up to 3 across, 4 across when a reply has 4. Phones show 2, except for a reply with 3.
 const STRIP_COLS = ["grid-cols-3", "grid-cols-2 sm:grid-cols-3", "grid-cols-2 sm:grid-cols-3", "grid-cols-3", "grid-cols-2 sm:grid-cols-4"];
-
-function isDesktop() {
-  return window.matchMedia("(min-width: 64rem)").matches;
-}
 
 /** The conversation and the preview of one chat. */
 export function ChatWorkspace({ chat, senders, limits, send, retry, select, extend, upscale, saveHeadline }: ChatWorkspaceProps) {
@@ -57,7 +55,7 @@ export function ChatWorkspace({ chat, senders, limits, send, retry, select, exte
   const [resizeOpen, setResizeOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
-  const promptRef = useRef<HTMLInputElement>(null);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
 
   const replies = chat.messages.filter((m) => m.variations.length > 0);
   const variations = replies.flatMap((m) => m.variations);
@@ -168,7 +166,7 @@ export function ChatWorkspace({ chat, senders, limits, send, retry, select, exte
             }
           : undefined
       }
-      onExtend={ownAd ? () => extend(selected.id) : undefined}
+      onExtend={ownAd ? (fill) => extend(selected.id, fill) : undefined}
       onUpscale={ownAd && limits.canUpscale ? () => upscale(selected.id, ratio) : undefined}
       canUpgrade={limits.canUpgrade}
       onHeadline={ownAd ? (text) => saveHeadline(selected.id, text) : undefined}

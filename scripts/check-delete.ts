@@ -18,7 +18,7 @@ import { deleteImagesOf, deleteSavedImages } from "@/lib/cloudinary/delete";
 import { resultPublicId } from "@/lib/cloudinary/generate";
 import { ownerOf } from "@/lib/cloudinary/owner";
 import { contentsOf, removeChat, removeWorkspace } from "@/lib/data/deletion";
-import { completeJob, claimJob, failJob } from "@/lib/data/generations";
+import { completeJob, claimJob, failJob, queueFill } from "@/lib/data/generations";
 import { createChat, sendMessage } from "@/lib/data/studio";
 import { deleteChat, emptyWorkspace } from "@/lib/deletion";
 import { emptyEach } from "@/lib/jobs/sweep";
@@ -88,6 +88,17 @@ async function chatIn(workspace: Workspace, { finished = true } = {}) {
   return { id: chat.chatId, made, refused, images: [photo.publicId, resultPublicId(made)] };
 }
 
+/** Gives a finished ad its 9:16 picture. Returns the image. */
+async function extend({ workspaceId }: Workspace, chat: { id: string; made: string }): Promise<string> {
+  const fill = await queueFill(workspaceId, chat.id, chat.made, "9:16", { limit: 1_000, free: null });
+  if (typeof fill !== "object" || "left" in fill) throw new Error("The made-up 9:16 wasn't queued.");
+  const publicId = resultPublicId(fill.queued);
+  await picture(publicId, "authenticated", ownerOf(workspaceId).tag);
+  await claimJob(workspaceId, fill.queued);
+  await completeJob(workspaceId, fill.queued, { publicId, width: 1, height: 1, format: "png" });
+  return publicId;
+}
+
 const chats = async (workspaceId: WorkspaceId) => (await db.orm.public.Chat.where({ workspaceId }).select("id").all()).length;
 const ledger = async (workspaceId: WorkspaceId) => {
   const rows = await db.orm.public.CreditEntry.where({ workspaceId }).select("delta").all();
@@ -121,14 +132,15 @@ async function chat() {
   const member = open(`user_del_b_${run}`, team);
   const { workspaceId } = starter;
   const [one, two, kept] = [await chatIn(starter), await chatIn(starter), await chatIn(starter)];
+  one.images.push(await extend(starter, one));
   check("chat: a member who didn't start it can't delete it", (await deleteChat(member, false, one.id)) === "not-allowed");
   check("chat: someone else's is missing", (await deleteChat(open(`user_del_c_${run}`), false, one.id)) === "missing");
-  check("chat: nothing was deleted by those", (await chats(workspaceId)) === 3 && (await countOf(one.images)) === 2);
+  check("chat: nothing was deleted by those", (await chats(workspaceId)) === 3 && (await countOf(one.images)) === 3);
 
   const before = await ledger(workspaceId);
   check("chat: its starter can", (await deleteChat(starter, false, one.id)) === "done");
   check("chat: an admin can", (await deleteChat(member, true, two.id)) === "done");
-  check("chat: their images are gone, the other chat's stay", (await countOf([...one.images, ...two.images])) === 0 && (await countOf(kept.images)) === 2);
+  check("chat: their images are gone, the 9:16 too, and the other chat's stay", (await countOf([...one.images, ...two.images])) === 0 && (await countOf(kept.images)) === 2);
   const after = await ledger(workspaceId);
   check("chat: the ledger didn't change, so no credit came back", before.rows === after.rows && before.sum === after.sum, after);
   check("chat: deleting it again says missing", (await deleteChat(starter, false, one.id)) === "missing");

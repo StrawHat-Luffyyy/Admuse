@@ -2,7 +2,9 @@
 
 import { Crop, Plus, Sparkles } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { AdIdeas } from "@/components/studio/ad-ideas";
 import { Composer } from "@/components/studio/composer";
+import { isDesktop } from "@/components/studio/is-desktop";
 import { FewerOrUpgrade, LimitNotice } from "@/components/studio/limit-notice";
 import { MessageBubble } from "@/components/studio/message-bubble";
 import { EDIT_MODES, MODES } from "@/components/studio/modes";
@@ -29,6 +31,7 @@ export function NewChatForm({ create, signUpload, limits }: NewChatFormProps) {
   const [photoError, setPhotoError] = useState<string>();
   const [prompt, setPrompt] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
 
   // Free the previous preview when it is replaced or the page closes.
   useEffect(() => () => {
@@ -65,6 +68,12 @@ export function NewChatForm({ create, signUpload, limits }: NewChatFormProps) {
     void send(file);
   }
 
+  function pickIdea(brief: string) {
+    setPrompt(brief);
+    // Not on phones, where the keyboard would cover the page.
+    if (isDesktop()) promptRef.current?.focus();
+  }
+
   const uploaded = upload?.status === "ready";
   const ready = uploaded && prompt.trim().length > 0;
 
@@ -97,6 +106,9 @@ export function NewChatForm({ create, signUpload, limits }: NewChatFormProps) {
             onChoose={() => fileRef.current?.click()}
             className="max-w-lg"
           />
+          <div className="mt-5">
+            <AdIdeas prompt={prompt} onPick={pickIdea} disabled={pending} />
+          </div>
         </MessageBubble>
       </ol>
 
@@ -109,6 +121,7 @@ export function NewChatForm({ create, signUpload, limits }: NewChatFormProps) {
           mode="generate"
           placeholder="Describe your ad…"
           onAttach={() => fileRef.current?.click()}
+          inputRef={promptRef}
           prompt={prompt}
           onPromptChange={setPrompt}
           disabled={pending}

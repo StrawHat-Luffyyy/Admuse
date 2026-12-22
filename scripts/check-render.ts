@@ -11,12 +11,13 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ASPECT_RATIOS } from "@/lib/aspect";
+import { ASPECT_RATIOS, type AspectRatio } from "@/lib/aspect";
 import { cloudinary, credentials, withTimeout } from "@/lib/cloudinary/client";
 import { fileNameOf, frameOf, renderAd } from "@/lib/cloudinary/render";
 import { findUpload, signUpload } from "@/lib/cloudinary/uploads";
 import { parseHeadline } from "@/lib/headline";
-import { STANDARD_SIZE } from "@/lib/plans";
+import { standardSize } from "@/lib/plans";
+import { upscaledSize } from "@/lib/upscale";
 import { openWorkspace } from "@/lib/workspace";
 
 const { workspaceId } = openWorkspace({ userId: `user_check_${randomUUID().slice(0, 8)}` });
@@ -41,6 +42,14 @@ async function open(url: string) {
   const response = await fetch(url, { signal: AbortSignal.timeout(40_000) });
   return { status: response.status, error: response.headers.get("x-cld-error") ?? "", name: response.headers.get("content-disposition") ?? "", bytes: Buffer.from(await response.arrayBuffer()) };
 }
+
+/** The picture each size is cut from: the ad itself, or its fill. */
+const MADE: Record<AspectRatio, { width: number; height: number }> = {
+  "1:1": { width: 1024, height: 1024 },
+  "4:5": { width: 1024, height: 1024 },
+  "16:9": { width: 1820, height: 1024 },
+  "9:16": { width: 1024, height: 1820 },
+};
 
 const HEADLINES: Record<string, string> = {
   short: "Morning in a cup",
@@ -78,27 +87,27 @@ async function renders(source: { publicId: string; width: number; height: number
       await save(name, saved.bytes);
     }),
     ...ASPECT_RATIOS.map(async (ratio) => {
-      const ad = renderAd(source, ratio, HEADLINES.short!, "check", STANDARD_SIZE);
+      const ad = renderAd(source, ratio, HEADLINES.short!, "check", standardSize(ratio));
       const saved = await open(ad.download);
       const size = jpegSize(saved.bytes);
       const longest = Math.max(...size.split("x").map(Number));
       // The preview asks for the same size, or it could be saved instead of the download.
       const shown = ad.src.includes(`h_${ad.height},w_${ad.width}/`);
-      check(`${ratio} without HD stops at ${STANDARD_SIZE} px, on screen too`, size === `${ad.width}x${ad.height}` && longest <= STANDARD_SIZE && shown, `${size} ${saved.error}`);
+      check(`${ratio} without HD stops at ${standardSize(ratio)} px, on screen too`, size === `${ad.width}x${ad.height}` && longest <= standardSize(ratio) && shown, `${size} ${saved.error}`);
       await save(`standard-${ratio.replace(":", "x")}`, saved.bytes);
     }),
     // The size of a stored upscale. Cloudinary enlarges the test photo first, without AI.
     ...ASPECT_RATIOS.map(async (ratio) => {
-      const big = renderAd(ratio === "16:9" ? { ...source, width: 3840, height: 2160 } : { ...source, width: 4096, height: 4096 }, ratio, HEADLINES.short!, "check");
+      const big = renderAd({ ...source, ...upscaledSize(MADE[ratio]) }, ratio, HEADLINES.short!, "check");
       const [shown, saved] = await Promise.all([open(big.src), open(big.download)]);
       const size = jpegSize(saved.bytes);
-      const wanted = { "1:1": "4096x4096", "4:5": "3277x4096", "16:9": "3840x2160" }[ratio];
+      const wanted = { "1:1": "4096x4096", "4:5": "3277x4096", "16:9": "3840x2160", "9:16": "2160x3840" }[ratio];
       check(`${ratio} downloads at ${wanted} with a headline once upscaled`, saved.status === 200 && size === wanted, `${size} ${saved.error}`);
       check(`${ratio} is shrunk for the screen after its headline is drawn`, shown.status === 200 && /fl_layer_apply[^/]*\/c_limit,h_1600,w_1600\//.test(big.src) && !big.download.includes("c_limit"), `${shown.status} ${shown.error}`);
       await save(`upscaled-${ratio.replace(":", "x")}`, saved.bytes);
     }),
     ...Object.entries(HEADLINES).flatMap(([name, text]) =>
-      (["4:5", "16:9"] as const).map(async (ratio) => {
+      (["4:5", "16:9", "9:16"] as const).map(async (ratio) => {
         const [plain, drawn] = await Promise.all([open(renderAd(source, ratio, null, "check").download), open(renderAd(source, ratio, text, "check").download)]);
         check(`headline "${name}" is drawn at ${ratio}`, drawn.status === 200 && !drawn.bytes.equals(plain.bytes), `${drawn.status} ${drawn.error}`);
         await save(`${name}-${ratio.replace(":", "x")}`, drawn.bytes);
@@ -117,6 +126,14 @@ async function renders(source: { publicId: string; width: number; height: number
 async function main() {
   rules();
   check("a paid 16:9 download keeps every pixel of its picture", renderAd({ publicId: "x", width: 1820, height: 1024 }, "16:9", null, "x").download.includes("h_1024,w_1820/"));
+  check("a paid 9:16 download does too", renderAd({ publicId: "x", ...MADE["9:16"] }, "9:16", null, "x").download.includes("h_1820,w_1024/"));
+  const free = renderAd({ publicId: "x", ...MADE["9:16"] }, "9:16", null, "x", standardSize("9:16"));
+  check("a Free 9:16 is 540x960", free.width === 540 && free.height === 960, `${free.width}x${free.height}`);
+  const tops = [standardSize("9:16"), Infinity].map((longest) => {
+    const ad = renderAd({ publicId: "x", ...MADE["9:16"] }, "9:16", HEADLINES.long!, "x", longest);
+    return Number(/fl_layer_apply,g_north,y_(\d+)/.exec(ad.download)?.[1]) / ad.height;
+  });
+  check("a 9:16 headline starts at least 14% from the top", tops.every((top) => top >= 0.14), tops.map((top) => top.toFixed(3)).join());
   check("a wide image is cut, never enlarged", JSON.stringify(frameOf({ width: 1820, height: 1024 }, "4:5")) === '{"width":819,"height":1024}');
   const photo = signUpload(workspaceId);
   try {

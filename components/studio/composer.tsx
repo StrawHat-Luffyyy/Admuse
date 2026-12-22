@@ -2,8 +2,8 @@
 
 import { Plus, SendHorizontal } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
-import type { Ref } from "react";
-import { Input } from "@/components/ui/input";
+import { useRef, type KeyboardEvent, type Ref } from "react";
+import { Textarea } from "@/components/ui/textarea";
 
 type ComposerProps = {
   placeholder: string;
@@ -18,29 +18,40 @@ type ComposerProps = {
   /** False keeps the field usable but blocks sending (and Enter). */
   canSend?: boolean;
   error?: string;
-  inputRef?: Ref<HTMLInputElement>;
+  inputRef?: Ref<HTMLTextAreaElement>;
 };
 
 /**
- * The prompt field with + and send. Lives inside the caller's <form>, so the
+ * The prompt field with + and send. Enter sends, and Shift+Enter adds a line. Lives inside the caller's <form>, so the
  * action row's buttons below submit the same form.
  */
 export function Composer({ placeholder, mode, onAttach, prompt, onPromptChange, disabled, canSend = true, error, inputRef }: ComposerProps) {
+  const sendRef = useRef<HTMLButtonElement>(null);
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== "Enter" || event.shiftKey) return;
+    // This Enter picks a word in an input method, such as Japanese. Safari ends the word first and only tells by 229.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    if (canSend && !disabled) sendRef.current?.form?.requestSubmit(sendRef.current);
+  }
+
   return (
     <div className="grid gap-2">
-      <Input
+      <Textarea
         ref={inputRef}
         name="prompt"
         value={prompt}
-        shape="pill"
         placeholder={placeholder}
         aria-label="Prompt"
         maxLength={500}
         autoComplete="off"
+        enterKeyHint="send"
         disabled={disabled}
         error={error}
         onChange={(event) => onPromptChange?.(event.target.value)}
-        className="border-line/70 font-display text-body"
+        onKeyDown={onKeyDown}
+        className="border-line/70 font-display"
         leading={
           onAttach ? (
             <IconButton icon={Plus} label="Add a product photo" onClick={onAttach} className="size-9 rounded-full border-0 bg-transparent" />
@@ -52,6 +63,7 @@ export function Composer({ placeholder, mode, onAttach, prompt, onPromptChange, 
         }
         trailing={
           <IconButton
+            ref={sendRef}
             type="submit"
             name="mode"
             value={mode}

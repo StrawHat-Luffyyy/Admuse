@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import { AdIdeas } from "@/components/studio/ad-ideas";
 import { ExtendFrame } from "@/components/studio/extend-frame";
 import { HeadlineForm } from "@/components/studio/headline-form";
 import { UpscaleRow } from "@/components/studio/upscale-row";
 import { VariationTile } from "@/components/studio/variation-tile";
 import { VersionStrip } from "@/components/studio/version-strip";
+import { Textarea } from "@/components/ui/textarea";
 import type { Variation } from "@/lib/data/types";
 
 const DONE = { src: "/sample/perfume-ad.webp", alt: "Perfume ad", width: 1122, height: 1402 };
@@ -33,6 +35,8 @@ export function VersionDemo() {
 
 const nothing = async () => ({});
 
+const FRAME_LIMIT = { "16:9": undefined, "9:16": "max-w-48" };
+
 const NOW = { width: 1024, height: 1024 };
 const LARGE = { width: 4096, height: 4096 };
 
@@ -49,16 +53,31 @@ export function UpscaleDemo() {
   );
 }
 
-/** The headline field, and the 16:9 size before its picture exists. */
+/** The headline field, and 16:9 and 9:16 before their pictures exist. */
 export function PreviewDemo() {
   return (
     <div className="grid w-full gap-6">
       <Labeled label="Headline"><HeadlineForm saved="Morning in a cup" onSave={nothing} /></Labeled>
       <div className="grid gap-6 sm:grid-cols-3">
-        <ExtendFrame image={DONE} view={{ status: "missing" }} onExtend={nothing} />
-        <ExtendFrame image={DONE} view={{ status: "running", jobId: "r" }} />
-        <ExtendFrame image={DONE} view={{ status: "failed", error: "This one took too long." }} onExtend={nothing} />
+        {(["16:9", "9:16"] as const).map((ratio) => (
+          <Fragment key={ratio}>
+            <ExtendFrame ratio={ratio} image={DONE} view={{ status: "missing" }} onExtend={nothing} className={FRAME_LIMIT[ratio]} />
+            <ExtendFrame ratio={ratio} image={DONE} view={{ status: "running", jobId: "r" }} className={FRAME_LIMIT[ratio]} />
+            <ExtendFrame ratio={ratio} image={DONE} view={{ status: "failed", error: "This one took too long." }} onExtend={nothing} className={FRAME_LIMIT[ratio]} />
+          </Fragment>
+        ))}
       </div>
+    </div>
+  );
+}
+
+/** The new chat's ideas, with the field they fill. */
+export function IdeasDemo() {
+  const [prompt, setPrompt] = useState("");
+  return (
+    <div className="grid w-full grid-cols-[minmax(0,1fr)] gap-3">
+      <AdIdeas prompt={prompt} onPick={setPrompt} />
+      <Textarea aria-label="Prompt for the ideas" placeholder="Describe your ad…" value={prompt} onChange={(event) => setPrompt(event.target.value)} />
     </div>
   );
 }

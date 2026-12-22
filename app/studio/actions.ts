@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { ACTIONS } from "@/lib/actions";
-import { ASPECT_RATIOS, type AspectRatio } from "@/lib/aspect";
+import { ASPECT_RATIOS, type AspectRatio, type FillRatio, FILLS } from "@/lib/aspect";
 import { requireWorkspace } from "@/lib/auth";
 import { findUpload, signUpload } from "@/lib/cloudinary/uploads";
 import { queueFill, queueUpscale, retryJob } from "@/lib/data/generations";
@@ -26,7 +26,11 @@ import type { Workspace } from "@/lib/workspace";
 import type { ActionState } from "@/lib/action-state";
 import type { SignedUpload } from "@/lib/upload";
 
-const prompt = z.string().trim().min(1, "Describe the ad first.").max(500, "Keep it under 500 characters.");
+/** Browsers send a new line in a form as two characters, but the field counts it as one. */
+const prompt = z
+  .string()
+  .transform((text) => text.replace(/\r\n?/g, "\n").trim())
+  .pipe(z.string().min(1, "Describe the ad first.").max(500, "Keep it under 500 characters."));
 const id = z.string().min(1).max(100);
 /** Fewer ads than the plan makes, when it has no room for all of them. It can only lower the number. */
 const fewer = z.coerce.number().int().min(1).max(4).optional();
@@ -135,16 +139,16 @@ export async function retryAction(chatId: string, variationId: string): Promise<
 
 const adInput = z.object({ chatId: z.uuid(), variationId: z.uuid() });
 
-/** Makes the 16:9 version of one ad with AI. Each ad gets one, so pressing it twice starts one job. */
-export async function fillAction(chatId: string, variationId: string): Promise<ActionState> {
+/** Makes the 16:9 or 9:16 version of one ad with AI. Each ad gets one of each, so pressing it twice starts one job. */
+export async function fillAction(chatId: string, variationId: string, ratio: FillRatio): Promise<ActionState> {
   const session = await requireWorkspace();
   const { workspaceId, entitlements } = session;
-  const parsed = adInput.safeParse({ chatId, variationId });
+  const parsed = adInput.extend({ ratio: z.enum(Object.keys(FILLS) as FillRatio[]) }).safeParse({ chatId, variationId, ratio });
   if (!parsed.success) return { error: "That ad can't be extended." };
   const refused = await tooFast(session);
   if (refused) return refused;
 
-  const fill = await queueFill(workspaceId, parsed.data.chatId, parsed.data.variationId, allowanceOf(entitlements));
+  const fill = await queueFill(workspaceId, parsed.data.chatId, parsed.data.variationId, parsed.data.ratio, allowanceOf(entitlements));
   if (fill === "missing") return { error: "That ad can't be extended." };
   if (typeof fill === "object" && "left" in fill) return refusal(session, fill, 1);
   if (fill !== "already") after(() => runJobs(workspaceId, [fill.queued]));

@@ -11,7 +11,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # AdMuse
 
-AI product ad studio. A signed in user uploads a product photo, describes the ad, gets 2 to 4 variations from Cloudinary, refines one by chatting, adds a headline, resizes it to square, 4 by 5 or 16 by 9, and downloads it. Every chat is saved. Free, Pro and Team plans have monthly generation limits.
+AI product ad studio. A signed in user uploads a product photo, describes the ad, gets 2 to 4 variations from Cloudinary, refines one by chatting, adds a headline, resizes it to square, 4 by 5, 16 by 9 or 9 by 16, and downloads it. Every chat is saved. Free, Pro and Team plans have monthly generation limits.
 
 This file is the project's memory and holds every decision that is still true. Each lasting choice is one line here with its reason, and the full trade off stays in the plan that made it. Plans in `prompts/` are history, and `prompts/README.md` indexes them.
 
@@ -76,7 +76,7 @@ Each kind of data has one source of truth. Ask before moving a responsibility.
 - **Limits.** The rules are in `lib/rate-limits.ts`, and `take()` in `lib/data/rate-limits.ts` counts them in one statement. Every action that can start an ad asks first. Free's daily caps run inside the charging transaction, so a refusal leaves nothing behind. `RateLimit` has no foreign key, so deleting an account doesn't reset them (plan 14).
 - **Actions.** `lib/actions/` maps each pill to its cost, its number of images and what Cloudinary is sent, and `lib/jobs/run.ts` picks the engine. Edit uses the image model with the product photo as a second reference, so the product doesn't drift over many edits. Background and Remove use Cloudinary effects, which change only their part of the ad and bill as transformations (plan 07).
 - **Versions.** An edit is a new `variation` Asset under the version it was made from, so going back only moves `Chat.selectedAssetId`. A finished job selects its result only while its source is still selected, so it never overrides the user (plan 07).
-- **Sizes and headlines.** 1:1, 4:5 and headlines are signed URLs from `lib/cloudinary/render.ts`. 16:9 is one stored `fill` per ad, made only on a button press, because each run bills again (plan 09). An upscale is one stored picture per ad or fill, on Pro and Team only, and every size is cut from it (plan 16).
+- **Sizes and headlines.** 1:1, 4:5 and headlines are signed URLs from `lib/cloudinary/render.ts`. 16:9 (`fill`) and 9:16 (`fill_tall`) are one stored picture each per ad, made only on a button press, because each run bills again. They are separate actions, so the one-job rule covers each (plans 09 and 20). An upscale is one stored picture per ad or fill, on Pro and Team only, and every size is cut from it (plan 16).
 - **UI.** Primitives are in `components/ui/` and tokens are in `app/globals.css` (`@theme`). No raw colors, fonts or radii anywhere else. Variants use cva, classes merge with `cn()` from `lib/cn.ts` (add every new token name to its merge list, or tailwind-merge drops classes like `text-h1`), and icons come from lucide-react. Studio components take typed props and get server actions from pages as props, and import only `lib/data/types` from `lib/data/`, so the data source can change without touching them (plan 02).
 - **Derived values.** Shadows, glows and gradients reference color tokens through `color-mix()` on `var(--color-…)`, never raw `rgb()`, so changing one token changes every place it appears.
 - **Design system page.** `/design-system` is dev only (`notFound()` in production). Update it whenever a component or state changes, and never let `proxy.ts` allow it in production.
@@ -99,7 +99,7 @@ Correctness rests on these. Never break one without asking. Every plan says whic
 
 ## Cost safety
 
-- A **generation** is one image made by AI. Generate costs 1 per variation. Edit, Background and Remove cost 1 each. The 16 by 9 fill costs 1, once per asset. An upscale costs 1, once per picture. Headline, crop and download cost 0. The limits are counted per UTC calendar month, and they are 10 generations and 2 variations on Free, 200 and 4 on Pro, and 600 and 4 on Team, shared by its people.
+- A **generation** is one image made by AI. Generate costs 1 per variation. Edit, Background and Remove cost 1 each. A 16 by 9 or 9 by 16 fill costs 1 each, once per asset. An upscale costs 1, once per picture. Headline, crop and download cost 0. The limits are counted per UTC calendar month, and they are 10 generations and 2 variations on Free, 200 and 4 on Pro, and 600 and 4 on Team, shared by its people.
 - Save every AI result as its own Cloudinary asset before doing anything else to it. Chained AI effects in one URL run again and bill again for every step.
 - Every image is `authenticated`, so the original and every size need a URL the server signed. Don't rely on the account's strict transformations setting, because other projects share the account (plan 05). A setting is only a claim until `npm run check:uploads` proves it.
 - There is no fake image provider. Test credits, ownership and status changes straight against the database, and test failures with requests Cloudinary refuses, because those start nothing. Each plan states a small real budget, usually 2 to 4 generations, for one end to end check, and the agent asks before going over.
@@ -132,6 +132,7 @@ Designs arrive as images attached to the prompt. Pages match them in layout, spa
 - **Check constraints and partial indexes.** Write them in the contract (`@@check`, and `where` on `@@index`), then read the planned migration SQL to confirm they are there.
 - **No increment.** Prisma 8 has no `{ increment: n }`, so the conditional charge (`used + cost <= limit`) is one raw SQL statement through `db.raw.sql`, inside the transaction.
 - **Prisma errors.** There are no P2002 style codes. A unique violation has `error.sqlState` 23505. Foreign key (23503) and check (23514) are Postgres's own codes, so confirm they arrive the same way.
+- **Reads in a transaction.** Two reads in one transaction can see different data, because a delete can commit between them. Treat a missing second row as deleted (plan 20).
 - **Seed and Studio.** Prisma 8 has no seed command and no Studio. Seed with a plain script that imports `db`, and browse data with Prisma 7's Studio from outside the project.
 - **Query limit.** `prisma/db.ts` puts `statement_timeout` in the URL, because Prisma's proxy overrides a limit set on the database. The pooler (`DATABASE_URL_POOLED`) refuses connections that ask for one (plan 14).
 - **Prisma Postgres URLs.** Use `postgres://…`. The `prisma+postgres://accelerate…` URLs are retired on 1 Dec 2026. A database from `npx create-db` is deleted after 24 hours unless you claim it. End `DATABASE_URL` with `sslmode=verify-full`, because `pg` is changing what `require` means.

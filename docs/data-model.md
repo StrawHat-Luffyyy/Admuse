@@ -53,7 +53,7 @@ erDiagram
     uuid id PK
     uuid chatId FK
     text workspaceId FK
-    text kind "product | variation | fill | upscale"
+    text kind "product | variation | fill | fill_tall | upscale"
     uuid parentId FK "nullable"
     uuid rootId FK "nullable"
     uuid generationId FK "nullable, unique"
@@ -156,7 +156,7 @@ A chat's conversation. Each turn is two rows: the user's prompt and the assistan
 | `sourceAssetId` | uuid → Asset, nullable | The image an edit starts from. Required when the action is `edit`, `background` or `remove`, and empty otherwise (check). |
 | `createdAt` | timestamptz | |
 
-- Only the prompt pills create messages. Headline, crop, the 16 by 9 fill and upscale act on the preview without adding a turn.
+- Only the prompt pills create messages. Headline, crop, the 16 by 9 and 9 by 16 fills and upscale act on the preview without adding a turn.
 - Generations attach to the assistant row, which is the row the studio polls.
 
 ### Asset
@@ -167,7 +167,7 @@ One row per real image in Cloudinary: the uploaded product photo, or an AI resul
 |---|---|---|
 | `id` | uuid, PK | |
 | `chatId`, `workspaceId` | → Chat(id, workspaceId) | On delete cascade. |
-| `kind` | text | `product`, `variation`, `fill` or `upscale`. |
+| `kind` | text | `product`, `variation`, `fill` (16:9), `fill_tall` (9:16) or `upscale`. |
 | `parentId` | uuid → Asset, nullable | The image this one was made from. |
 | `rootId` | uuid → Asset, nullable | The variation that started this chain. A variation from Generate is its own root. |
 | `generationId` | uuid → Generation, nullable, unique | The job that made it. On delete cascade (both go together when their chat is deleted). |
@@ -175,14 +175,14 @@ One row per real image in Cloudinary: the uploaded product photo, or an AI resul
 | `providerAssetId` | text, nullable | Cloudinary's own id for the image, which never changes. The image model needs it, and saving it saves a lookup per ad. Images from before plan 14 have none and are looked up. |
 | `width`, `height` | int | |
 | `format` | text | |
-| `headline` | text, nullable | 80 characters at most. This is the only column that changes in place. A new version starts with its source's headline, and a `fill` or `upscale` never has one: the headline is drawn over it from its parent. |
+| `headline` | text, nullable | 80 characters at most. This is the only column that changes in place. A new version starts with its source's headline, and a `fill`, `fill_tall` or `upscale` never has one: the headline is drawn over it from its parent. |
 | `createdAt` | timestamptz | |
 
 - Unique `(chatId, id)`, which `Chat.selectedAssetId` points at.
 - Checks: a `product` has no parent, root or generation, and every other kind has all three.
 - Partial unique `(chatId) where kind = 'product'`, so a chat has exactly one product.
 - Index `(rootId)` lists an image's versions. Going back to a version only sets `Chat.selectedAssetId`, which is free and copies nothing.
-- `fill` and `upscale` assets stay hidden under their parent, which is the ad, or for the upscale of a 16:9 picture its `fill`. The gallery shows the ad, and downloads use the stored version (an `upscale` only on plans with HD).
+- `fill`, `fill_tall` and `upscale` assets stay hidden under their parent, which is the ad, or for the upscale of a 16:9 or 9:16 picture its fill. The gallery shows the ad, and downloads use the stored version (an `upscale` only on plans with HD).
 - Only images that succeeded become Assets. A failed variation exists only as its Generation row.
 - Every Cloudinary image carries its owner's tag, `user:<id>` or `team:<id>`, so a workspace's images can be deleted by tag.
 
@@ -194,10 +194,10 @@ Every paid AI job. It's the job queue. The credit ledger is CreditEntry.
 |---|---|---|
 | `id` | uuid, PK | The result lives at `generations/<id>-<code>`. The code is made from the id and `CLOUDINARY_API_SECRET`. |
 | `workspaceId` | text → Workspace | On delete cascade. |
-| `chatId` | uuid → Chat | On delete cascade. Fill and upscale jobs have a chat too. |
+| `chatId` | uuid → Chat | On delete cascade. Fill (16:9 and 9:16) and upscale jobs have a chat too. |
 | `messageId` | uuid → Message, nullable | Null for fill and upscale, which add no message. On delete cascade. |
 | `slot` | int | The variation's position in its message, starting at 0. |
-| `action` | text | `generate`, `edit`, `background`, `remove`, `fill` or `upscale`. |
+| `action` | text | `generate`, `edit`, `background`, `remove`, `fill`, `fill_tall` or `upscale`. |
 | `sourceAssetId` | uuid → Asset | The input image: the product for Generate, otherwise the image being changed. On delete cascade. |
 | `prompt` | text, nullable | A copy of what was sent to the provider. Null for fill and upscale. |
 | `cost` | int | Check: `cost > 0`. |
@@ -209,7 +209,7 @@ Every paid AI job. It's the job queue. The credit ledger is CreditEntry.
 | `deadlineAt` | timestamptz | 10 s after this, a studio visit, an open chat's poll or the daily sweep finishes or refunds the job. If Cloudinary can't answer, it is refunded 1 hour after this. |
 | `createdAt`, `startedAt`, `finishedAt` | timestamptz | `startedAt` and `finishedAt` are nullable. |
 
-- Partial unique `(sourceAssetId, action) where action in ('fill','upscale') and status <> 'failed'` allows at most one live or finished fill or upscale per image.
+- Partial unique `(sourceAssetId, action) where action in ('fill','fill_tall','upscale') and status <> 'failed'` allows at most one live or finished job of each kind per image, so an ad can have both a 16:9 and a 9:16.
 - Index `(status, deadlineAt)` for the sweeper, and `(messageId, slot)` for the studio's poll.
 - **Retry.** A failed slot can be retried with a new row that has the same `(messageId, slot)` and a new key. The failed row stays failed, and the UI shows the newest attempt in each slot.
 
@@ -303,7 +303,7 @@ Chats they made in a team with other members stay with the team, and their promp
 | 4 | Status moves forward only | The `status` changes with `updateMany` filtered on the expected status. A failure refunds in the same transaction. |
 | 5 | No transaction across a network call | Charge, then start, then complete or fail. Cloudinary deletes run before the transaction that removes the rows. |
 | 6 | Asset pixels are immutable | Edits insert a new Asset with `parentId` and `rootId`. Only `headline` and `Chat.selectedAssetId` change in place. |
-| 7 | Derive cheap, store expensive | Crops, headlines and formats are signed URLs. Fill and upscale are Assets, limited by the partial unique index on Generation. |
+| 7 | Derive cheap, store expensive | Crops, headlines and formats are signed URLs. Fills and upscales are Assets, limited by the partial unique index on Generation. |
 | 8 | Deterministic public IDs | `Asset.publicId = generations/<Generation.id>-<code>`. |
 | 9 | Validate at every boundary | Check constraints (lengths, kinds, cost, used) back up the zod schemas. |
 | 10 | Every external call has a timeout | `Generation.deadlineAt` and the sweeper's index. |

@@ -13,15 +13,18 @@ import { PREVIEW_ACTIONS } from "@/components/studio/modes";
 import { UpscaleRow } from "@/components/studio/upscale-row";
 import { VersionStrip } from "@/components/studio/version-strip";
 import type { ActionState } from "@/lib/action-state";
+import { type FillRatio, isFillRatio } from "@/lib/aspect";
 import { cn } from "@/lib/cn";
 import type { AspectRatio, ImageRef, Variation } from "@/lib/data/types";
 
-// On desktop a tall picture also shrinks to what the controls (--controls) and the
-// upscale row (--upscale) leave of the window, so the headline at its top stays in view while it is being typed.
+// On desktop a tall picture also shrinks to what the controls (--controls) and the row
+// about AI under the picture (--row) leave of the window, so the headline at its top stays in view while it is being typed.
 const ASPECT_CLASS: Record<AspectRatio, string> = {
-  "1:1": "aspect-square lg:max-w-[max(16rem,calc(100dvh-var(--controls)-var(--upscale)))]",
-  "4:5": "aspect-[4/5] lg:max-w-[max(16rem,calc((100dvh-var(--controls)-var(--upscale))*0.8))]",
+  "1:1": "aspect-square lg:max-w-[max(16rem,calc(100dvh-var(--controls)-var(--row)))]",
+  "4:5": "aspect-[4/5] lg:max-w-[max(16rem,calc((100dvh-var(--controls)-var(--row))*0.8))]",
   "16:9": "aspect-video",
+  // On phones it is narrower than the screen, so Download stays close.
+  "9:16": "aspect-[9/16] max-w-56 lg:max-w-[max(10rem,calc((100dvh-var(--controls)-var(--row))*0.5625))]",
 };
 
 type PreviewPanelProps = {
@@ -37,8 +40,8 @@ type PreviewPanelProps = {
   onRetry?: () => void;
   /** Starts an edit of the ad shown large. */
   onEdit?: () => void;
-  /** Makes the 16:9 version of the ad shown large. */
-  onExtend?: () => Promise<ActionState>;
+  /** Makes the 16:9 or 9:16 version of the ad shown large. */
+  onExtend?: (ratio: FillRatio) => Promise<ActionState>;
   /** Upscales the picture shown large. Left out when the plan doesn't include it. */
   onUpscale?: () => Promise<ActionState>;
   /** Whether the reader may buy a plan that does. */
@@ -80,15 +83,23 @@ export function PreviewPanel({
       className={cn(
         "flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto",
         headlineOpen && resizeOpen ? "[--controls:36rem]" : headlineOpen || resizeOpen ? "[--controls:32.5rem]" : "[--controls:28rem]",
-        upscale ? "[--upscale:4.25rem]" : "[--upscale:0rem]",
+        upscale || (view && view.status !== "ready") ? "[--row:4.25rem]" : "[--row:0rem]",
       )}
     >
       <div className="flex items-start gap-3">
         <div className="flex min-h-0 min-w-0 flex-1 justify-center">
           {view?.status === "ready" ? (
             <AdImage image={view.image} className={ASPECT_CLASS[ratio]} />
-          ) : view && current?.image ? (
-            <ExtendFrame key={current.id} image={current.image} view={view} onExtend={onExtend} />
+          ) : view && current?.image && isFillRatio(ratio) ? (
+            // The key has the size too, so an error from one size doesn't show on the other.
+            <ExtendFrame
+              key={`${current.id}:${ratio}`}
+              ratio={ratio}
+              image={current.image}
+              className={ASPECT_CLASS[ratio]}
+              view={view}
+              onExtend={onExtend && (() => onExtend(ratio))}
+            />
           ) : current ? (
             <VariationTile
               variation={current}
