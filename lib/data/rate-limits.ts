@@ -28,3 +28,9 @@ export async function take(
   );
   return affectedRows === 1;
 }
+
+/** Deletes counters whose window ended at least a day ago: the longest window is a day. Returns how many. */
+export async function forgetOldCounts(): Promise<number> {
+  const { affectedRows } = await db.execute(db.raw.sql`DELETE FROM "RateLimit" WHERE "windowStart" < now() - interval '2 days'`.affectedCount().build());
+  return affectedRows;
+}

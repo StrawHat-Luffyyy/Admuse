@@ -7,7 +7,8 @@
 
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
-import { resultPublicId } from "@/lib/cloudinary/generate";
+import { cloudinary } from "@/lib/cloudinary/client";
+import { resultPublicId, startGeneration } from "@/lib/cloudinary/generate";
 import { claimJob, completeJob, failJob, queueFill, retryJob } from "@/lib/data/generations";
 import { take } from "@/lib/data/rate-limits";
 import { createChat, sendMessage } from "@/lib/data/studio";
@@ -142,6 +143,44 @@ async function repeatsAndFills() {
   check("and counts when it isn't", typeof (await queueFill(id, one.chatId, ad, allowance)) === "object" && (await pool(allowance)) === 2);
 }
 
+/** Cloudinary's own ids are saved and used. The two calls to Cloudinary are stand-ins, so nothing is asked or started. */
+async function savedIds() {
+  const user = newUser();
+  const id = user.workspaceId;
+  const submitId = randomUUID();
+  const photo = { publicId: `admuse/users/${user.userId}/products/${submitId}`, providerAssetId: "photo-id", width: 10, height: 10, format: "png" };
+  const allowance = { limit: 1_000, free: null };
+  const chat = await createChat(user, { prompt: "Check", submitId, photo, images: 1, allowance });
+  if ("left" in chat) throw new Error("The first chat didn't fit.");
+  const ad = chat.jobIds[0]!;
+  const first = await claimJob(id, ad);
+  await completeJob(id, ad, { publicId: resultPublicId(ad), providerAssetId: "ad-id", width: 10, height: 10, format: "jpg" });
+  const sent = await sendMessage(user, chat.chatId, { action: "edit", prompt: "Check", submitId: randomUUID(), sourceId: ad, images: 1, allowance });
+  const edit = typeof sent === "object" && "jobIds" in sent ? await claimJob(id, sent.jobIds[0]!) : null;
+  check("a job gets the saved ids of its photo and its ad", first?.sourceProviderId === "photo-id" && edit?.sourceProviderId === "ad-id" && edit.productProviderId === "photo-id");
+
+  const real = { resource: cloudinary.api.resource, fetch: globalThis.fetch };
+  let lookups = 0;
+  let asked = "";
+  cloudinary.api.resource = (async () => {
+    lookups += 1;
+    return { asset_id: "looked-up" };
+  }) as unknown as typeof cloudinary.api.resource;
+  globalThis.fetch = async (_url, init) => {
+    asked = (JSON.parse(String(init?.body)) as { reference_images: { asset_id: string }[] }).reference_images.map((image) => image.asset_id).join();
+    return Response.json({ data: { task_id: "pretend" } });
+  };
+  try {
+    await startGeneration({ generationId: ad, references: [{ publicId: "a", providerAssetId: "ad-id" }, { publicId: "b", providerAssetId: "photo-id" }], prompt: "x" });
+    check("an ad from images with saved ids looks nothing up", lookups === 0 && asked === "ad-id,photo-id", { lookups, asked });
+    await startGeneration({ generationId: ad, references: [{ publicId: "a", providerAssetId: null }], prompt: "x" });
+    check("an older image without one is still looked up", lookups === 1 && asked === "looked-up", { lookups, asked });
+  } finally {
+    cloudinary.api.resource = real.resource;
+    globalThis.fetch = real.fetch;
+  }
+}
+
 function plans() {
   const of = (plan: Entitlements["plan"], generations: number) => allowanceOf({ plan, generations, variations: 2, hdDownload: false, historyDays: 30 });
   check("only Free has daily caps", of("free", 10).free?.pool === "all" && of("pro", 200).free === null && of("team", 600).free === null && of("unpaid-team", 0).limit === 0);
@@ -158,7 +197,7 @@ function plans() {
 async function main() {
   plans();
   try {
-    const parts = await Promise.allSettled([counting(), sharedCap(), ownCap(), repeatsAndFills()]);
+    const parts = await Promise.allSettled([counting(), sharedCap(), ownCap(), repeatsAndFills(), savedIds()]);
     for (const part of parts) if (part.status === "rejected") check("a part stopped early", false, String(part.reason));
   } finally {
     for (const { workspaceId } of made) {

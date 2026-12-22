@@ -172,6 +172,9 @@ export type ClaimedJob = {
   sourcePublicId: string;
   sourceHeight: number;
   productPublicId: string;
+  /** Cloudinary's own ids for the two. Null on images from before plan 14. */
+  sourceProviderId: string | null;
+  productProviderId: string | null;
 };
 
 /** queued → running. Null when another process has the job, or it is too late to start. */
@@ -185,13 +188,22 @@ export async function claimJob(workspaceId: WorkspaceId, id: string): Promise<Cl
     );
     if (affectedRows !== 1) return null;
     const job = await tx.orm.public.Generation.where({ id, workspaceId }).select("chatId", "action", "prompt", "sourceAssetId").first();
-    const source = job && (await tx.orm.public.Asset.where({ id: job.sourceAssetId, workspaceId }).select("publicId", "height").first());
-    const product = job && (await tx.orm.public.Asset.where({ chatId: job.chatId, workspaceId, kind: "product" }).select("publicId").first());
+    const source = job && (await tx.orm.public.Asset.where({ id: job.sourceAssetId, workspaceId }).select("publicId", "height", "providerAssetId").first());
+    const product = job && (await tx.orm.public.Asset.where({ chatId: job.chatId, workspaceId, kind: "product" }).select("publicId", "providerAssetId").first());
     if (!job || !source || !product) throw new Error("A queued job has no source or product photo.");
     const { action } = job;
     if (action !== "fill" && !isPillAction(action)) throw new Error("Nothing runs this kind of job yet.");
     if (action !== "fill" && !job.prompt) throw new Error("A queued job has no prompt.");
-    return { id, action, prompt: job.prompt ?? "", sourcePublicId: source.publicId, sourceHeight: source.height, productPublicId: product.publicId };
+    return {
+      id,
+      action,
+      prompt: job.prompt ?? "",
+      sourcePublicId: source.publicId,
+      sourceHeight: source.height,
+      productPublicId: product.publicId,
+      sourceProviderId: source.providerAssetId,
+      productProviderId: product.providerAssetId,
+    };
   });
 }
 

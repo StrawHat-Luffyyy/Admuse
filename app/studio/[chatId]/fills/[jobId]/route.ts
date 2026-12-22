@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { fillStatus } from "@/lib/data/generations";
-import { settleJobs } from "@/lib/jobs/run";
+import { settleDue } from "@/lib/jobs/run";
 
 // What the studio polls while an ad is being extended to 16:9. It answers like
 // the route for a reply's ads, and settles a fill whose worker died.
@@ -18,6 +18,6 @@ export async function GET(_request: Request, { params }: RouteContext<"/studio/[
   // Not yours and not found look the same.
   if (!fill) return Response.json({ error: "Not found" }, { status: 404 });
 
-  if (fill.overdue.length > 0) after(() => settleJobs(workspaceId, fill.overdue));
+  if (fill.overdue.length > 0) after(() => settleDue(workspaceId, fill.overdue));
   return Response.json({ jobs: fill.jobs }, { headers: { "cache-control": "no-store" } });
 }

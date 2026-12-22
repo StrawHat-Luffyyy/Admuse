@@ -190,10 +190,10 @@ Branch `feat/14-abuse-limits`, cut from `main`.
 - [x] 3. `docs/data-model.md` and the contract, `contract emit`, plan the migration, read its SQL, then apply it. Ask before applying. (check: `migration status` is clean, and `check:db` refuses a count of 0 and an empty key)
 - [x] 4. `lib/rate-limits.ts` (rules), `lib/data/rate-limits.ts` (`take()`), and `scripts/check-limits.ts`. (check: 50 at once on a limit of 10 lets exactly 10 through, a new window starts at 0, and a cost above the limit is refused)
 - [ ] 5. The four prompt actions and uploads. (check: in the browser as Ada, with her counter filled by hand, each gives its message, and a new chat is refused before Cloudinary is asked. Remove the row afterwards.)
-- [ ] 6. `Allowance`, the Free limits in `queue()`, and the messages. Update the check scripts to the new parameter. (check: `check:limits` covers the cases under Verification, and `check:credits` and `check:jobs` pass)
-- [ ] 7. `settleDue()` in both routes and the visit. (check: 20 polls at once of a late job, with Cloudinary refusing, look once. `check:sweep` passes.)
-- [ ] 8. `providerAssetId` from upload and result to the start. (check: a job with a saved id makes no lookup, and one without still does, using a stand-in for the call)
-- [ ] 9. The sweep deletes counters older than 2 days and logs how many. (check: `check:sweep` sees an old row go and a new one stay)
+- [x] 6. `Allowance`, the Free limits in `queue()`, and the messages. Update the check scripts to the new parameter. (check: `check:limits` covers the cases under Verification, and `check:credits` and `check:jobs` pass)
+- [x] 7. `settleDue()` in both routes and the visit. (check: 20 polls at once of a late job, with Cloudinary refusing, look once. `check:sweep` passes.)
+- [x] 8. `providerAssetId` from upload and result to the start. (check: a job with a saved id makes no lookup, and one without still does, using a stand-in for the call)
+- [x] 9. The sweep deletes counters older than 2 days and logs how many. (check: `check:sweep` sees an old row go and a new one stay)
 - [ ] 10. Full verification, the launch notes in the handoff, `AGENTS.md` and close out.
 
 ## Files

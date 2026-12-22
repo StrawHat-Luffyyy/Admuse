@@ -3,6 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { checkGeneration, claimResult, GenerationRefused, startGeneration } from "@/lib/cloudinary/generate";
 import { runEffect, runFill } from "@/lib/cloudinary/effects";
 import { claimJob, type ClaimedJob, completeJob, DEADLINE_SECONDS, failJob, NO_ANSWER_SECONDS, saveTask } from "@/lib/data/generations";
+import { take } from "@/lib/data/rate-limits";
 import type { WorkspaceId } from "@/lib/workspace";
 
 // Runs queued ads. The database row is the job: this process may die at any
@@ -36,7 +37,7 @@ export async function runJobs(workspaceId: WorkspaceId, ids: string[]): Promise<
 
 /** Starts a job once. Returns the task to follow, or null when an effect has already finished. */
 async function start(workspaceId: WorkspaceId, job: ClaimedJob): Promise<string | null> {
-  const { id: generationId, action, prompt, sourcePublicId, sourceHeight, productPublicId } = job;
+  const { id: generationId, action, prompt, sourcePublicId, sourceHeight } = job;
   if (action === "fill") {
     await runFill({ workspaceId, generationId, sourcePublicId, height: sourceHeight });
     return null;
@@ -45,7 +46,9 @@ async function start(workspaceId: WorkspaceId, job: ClaimedJob): Promise<string 
     await runEffect({ workspaceId, generationId, sourcePublicId, effect: action, text: prompt });
     return null;
   }
-  const references = action === "edit" ? [sourcePublicId, productPublicId] : [sourcePublicId];
+  const source = { publicId: sourcePublicId, providerAssetId: job.sourceProviderId };
+  const product = { publicId: job.productPublicId, providerAssetId: job.productProviderId };
+  const references = action === "edit" ? [source, product] : [source];
   return startGeneration({ generationId, references, prompt });
 }
 
@@ -111,6 +114,23 @@ export async function settleJobs(workspaceId: WorkspaceId, ids: string[]): Promi
     ),
   );
   return settled.filter((done) => !done).length;
+}
+
+/**
+ * settleJobs() for what people trigger: visits and polls. Each job gets one look
+ * every 30 s, however many tabs are open, so an outage at Cloudinary can't use up
+ * its hourly calls. Never throws.
+ */
+export async function settleDue(workspaceId: WorkspaceId, ids: string[]): Promise<void> {
+  const due = await Promise.all(
+    ids.map((id) =>
+      take("settle", id).catch((error: unknown) => {
+        log("A late job's turn couldn't be checked", id, error);
+        return false;
+      }),
+    ),
+  );
+  await settleJobs(workspaceId, ids.filter((_, index) => due[index]));
 }
 
 /** False when the job has to wait for another look. */

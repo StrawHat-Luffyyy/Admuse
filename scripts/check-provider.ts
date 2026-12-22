@@ -48,10 +48,10 @@ async function creditsUsed(): Promise<string> {
 
 /** Makes one ad with the image model. Returns how it ended. */
 async function generate(productPublicId: string): Promise<string> {
-  const refused = await startGeneration({ generationId: randomUUID(), references: [`${productPublicId}-missing`], prompt: "x" }).catch((e: unknown) => e);
+  const refused = await startGeneration({ generationId: randomUUID(), references: [{ publicId: `${productPublicId}-missing` }], prompt: "x" }).catch((e: unknown) => e);
   check("a missing photo is refused before anything starts", refused instanceof GenerationRefused);
   const began = Date.now();
-  const taskId = await startGeneration({ generationId, references: [productPublicId], prompt: adPrompt("Morning light on a wooden table, warm and calm.", 0) });
+  const taskId = await startGeneration({ generationId, references: [{ publicId: productPublicId }], prompt: adPrompt("Morning light on a wooden table, warm and calm.", 0) });
   let state = await checkGeneration(taskId);
   while (state === "running" && Date.now() - began < 180_000) {
     await sleep(2_000);
