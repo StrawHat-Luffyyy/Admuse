@@ -6,7 +6,7 @@ Updated 2026-12-22. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/17-launch`, cut from `main`. It is not pushed. Pull requests #1 to #20 are merged, and their branches are deleted.
+- **Branch:** `feat/17-launch`, cut from `main` and pushed, with no pull request yet. Pull requests #1 to #20 are merged, and their branches are deleted.
 - **Active plan:** [launching as a free beta](../prompts/17-launch.md), approved. Steps 2 and 4 are done. Step 3 is built, and waits for the user's review.
 - **Uncommitted work:** none.
 - **Next step:** step 1 or 3, whichever the user has ready. Once `OPERATOR` in `lib/site.ts` is filled in and the texts are approved, go on to step 5. Creating Clerk's production instance can't be undone, so ask first.
