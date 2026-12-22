@@ -175,7 +175,7 @@ Checked:
 - 1440, 1024 and 390 px: no sideways scrolling. Changing a scene by mouse and arrow keys moved nothing (layout shift 0), and the focus ring shows with the Tab key.
 - Contrast: 5.9 to 1 at the lowest (muted on cream), 15.5 on the mint card.
 - Free's generations changed to 13 in `lib/plans.ts` reached both places on the page, then changed back.
-- "Start free" opens `/sign-up`. The preview tags are in the built HTML.
+- "Start free" opens `/sign-up` and Clerk's form loads, in a new signed-out browser profile, on the dev server and the production build. The first check looked only at the address and heading, and missed that the form never loads on `127.0.0.1` in dev. The preview tags are in the built HTML.
 - The database: one new `fill`, succeeded, with one charge. Ada went from 7 left to 6.
 
 Not tested: reduced motion and JavaScript off in a real browser. The reduced motion rule is in the built CSS, and the HTML holds the first scene and all the text. Touch was tried with a click at 390 px, not on a phone.
