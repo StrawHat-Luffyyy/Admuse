@@ -186,9 +186,9 @@ Tests: 3 real generations, one new chat on Free (2 ads) and one Edit, about 22 i
 Branch `feat/14-abuse-limits`, cut from `main`.
 
 - [x] 1. `prisma/db.ts` with the optional pooled URL and `max: 5`, and `DATABASE_URL_POOLED` in `.env.example`. Nothing changes in `.env`. (check: `check:credits` and `check:jobs` pass on the direct URL, and again with the pooled one set for that run only)
-- [ ] 2. `npm run setup:db`. Ask before running it, because it changes a database setting. (check: a new connection reports 15 s, direct and pooled, a 20 s sleep is cancelled at 15 s, and the next query works)
+- [x] 2. The 15 s limit in the app's own connection. Changed during the build with the user's approval: set on the database, as first planned, it did nothing, because Prisma's proxy sends `statement_timeout=0` with every connection. (check: the app's client cancels a 20 s sleep at 15 s, and its next query works)
 - [x] 3. `docs/data-model.md` and the contract, `contract emit`, plan the migration, read its SQL, then apply it. Ask before applying. (check: `migration status` is clean, and `check:db` refuses a count of 0 and an empty key)
-- [ ] 4. `lib/rate-limits.ts` (rules), `lib/data/rate-limits.ts` (`take()`), and `scripts/check-limits.ts`. (check: 50 at once on a limit of 10 lets exactly 10 through, a new window starts at 0, and a cost above the limit is refused)
+- [x] 4. `lib/rate-limits.ts` (rules), `lib/data/rate-limits.ts` (`take()`), and `scripts/check-limits.ts`. (check: 50 at once on a limit of 10 lets exactly 10 through, a new window starts at 0, and a cost above the limit is refused)
 - [ ] 5. The four prompt actions and uploads. (check: in the browser as Ada, with her counter filled by hand, each gives its message, and a new chat is refused before Cloudinary is asked. Remove the row afterwards.)
 - [ ] 6. `Allowance`, the Free limits in `queue()`, and the messages. Update the check scripts to the new parameter. (check: `check:limits` covers the cases under Verification, and `check:credits` and `check:jobs` pass)
 - [ ] 7. `settleDue()` in both routes and the visit. (check: 20 polls at once of a late job, with Cloudinary refusing, look once. `check:sweep` passes.)
