@@ -34,7 +34,7 @@ export function useGenerationStatus(chat: Chat) {
     .map((message) => ({ path: `messages/${message.id}`, shown: fingerprint(message.variations) }));
   const fills = chat.messages
     .flatMap((message) => message.variations.map((variation) => variation.sizes?.["16:9"]))
-    .flatMap((size) => (size && "jobId" in size ? [{ path: `fills/${size.jobId}`, shown: fingerprint([{ id: size.jobId, status: size.status }]) }] : []));
+    .flatMap((size) => (size && "jobId" in size ? [{ path: `jobs/${size.jobId}`, shown: fingerprint([{ id: size.jobId, status: size.status }]) }] : []));
   const live = JSON.stringify([...replies, ...fills]);
 
   useEffect(() => {

@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { createCheckAuthorization } from "@clerk/shared/authorization";
 import { resultPublicId } from "@/lib/cloudinary/generate";
 import { auditCredits, type Finding } from "@/lib/data/audit";
-import { claimJob, completeJob, failJob, queueFill, retryJob } from "@/lib/data/generations";
+import { claimJob, completeJob, failJob, queueFill, queueUpscale, retryJob } from "@/lib/data/generations";
 import { createChat, sendMessage } from "@/lib/data/studio";
 import { type Allowance, type Entitlements, entitlementsOf } from "@/lib/entitlements";
 import { openWorkspace, type Workspace, type WorkspaceId } from "@/lib/workspace";
@@ -172,6 +172,14 @@ async function fills() {
   check("a fill in a full month is refused", isLeft(await queueFill(id, chatId, ad, upTo(1)), 0) && (await used(id)) === 1);
   const asks = await Promise.all([1, 2, 3].map(() => queueFill(id, chatId, ad, upTo(2))));
   check("a fill pressed three times is charged once", asks.filter((r) => typeof r === "object" && "queued" in r).length === 1 && (await used(id)) === 2, asks);
+
+  const upscale = (limit: number, hdDownload = true) => queueUpscale(id, chatId, ad, "1:1", { ...upTo(limit), hdDownload });
+  check("an upscale in a full month is refused", isLeft(await upscale(2), 0) && (await used(id)) === 2);
+  check("without HD it is refused and not charged", (await upscale(9, false)) === "not included" && (await used(id)) === 2);
+  const ups = await Promise.all([1, 2, 3].map(() => upscale(9)));
+  const [job] = ups.flatMap((r) => (typeof r === "object" && "queued" in r ? [r.queued] : []));
+  check("an upscale pressed three times is charged once", ups.filter((r) => r === "already").length === 2 && (await used(id)) === 3, ups);
+  check("a failed upscale is refunded once", (await failJob(id, job!, "x")) && !(await failJob(id, job!, "x")) && (await used(id)) === 2);
 }
 
 /** The ledger explains every number, and no job was charged or refunded out of turn. */

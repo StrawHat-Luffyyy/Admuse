@@ -7,10 +7,11 @@
 
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
+import type { AspectRatio } from "@/lib/aspect";
 import { plainWords, thingToRemove } from "@/lib/actions/effect-text";
 import { resultPublicId } from "@/lib/cloudinary/generate";
 import * as generations from "@/lib/data/generations";
-import { claimJob, completeJob, failJob, fillStatus, replyStatus, type TooMany } from "@/lib/data/generations";
+import { claimJob, completeJob, extraStatus, failJob, replyStatus, type TooMany } from "@/lib/data/generations";
 import * as studio from "@/lib/data/studio";
 import { saveHeadline, selectVariation } from "@/lib/data/studio";
 import { runJobs, settleJobs } from "@/lib/jobs/run";
@@ -43,6 +44,8 @@ const sendMessage = async (user: Workspace, chatId: string, input: NoSpend<Param
   fits(await studio.sendMessage(user, chatId, { ...input, ...spend } as Parameters<typeof studio.sendMessage>[2]));
 const retryJob = async (id: WorkspaceId, chatId: string, failedId: string) => fits(await generations.retryJob(id, chatId, failedId, allowance));
 const queueFill = async (id: WorkspaceId, chatId: string, ad: string) => fits(await generations.queueFill(id, chatId, ad, allowance));
+const queueUpscale = async (id: WorkspaceId, chatId: string, ad: string, ratio: AspectRatio) =>
+  fits(await generations.queueUpscale(id, chatId, ad, ratio, { ...allowance, hdDownload: true }));
 
 function check(name: string, ok: boolean, detail: unknown = "") {
   if (!ok) failures += 1;
@@ -230,8 +233,8 @@ async function fills() {
 
   const first = queuedOf(await Promise.all([ask(), ask(), ask()]));
   check("three fills asked for at once make one job", first.length === 1 && (await fillsOfAd()).length === 1);
-  check("the owner can read a fill's status, another user can't", (await fillStatus(userA.workspaceId, chatId, first[0]!))?.jobs[0]?.status === "queued" && (await fillStatus(userB.workspaceId, chatId, first[0]!)) === null);
-  check("only fills have this status route", (await fillStatus(userA.workspaceId, chatId, ad)) === null);
+  check("the owner can read a fill's status, another user can't", (await extraStatus(userA.workspaceId, chatId, first[0]!))?.jobs[0]?.status === "queued" && (await extraStatus(userB.workspaceId, chatId, first[0]!)) === null);
+  check("an ad has no status here", (await extraStatus(userA.workspaceId, chatId, ad)) === null);
 
   // The ad isn't in Cloudinary, so the fill is refused before it costs anything.
   await runJobs(userA.workspaceId, first);
@@ -241,7 +244,7 @@ async function fills() {
   check("a failed fill is tried again once", second.length === 1 && (await fillsOfAd()).length === 2);
 
   await makeOverdue(second[0]!);
-  const overdue = (await fillStatus(userA.workspaceId, chatId, second[0]!))!.overdue;
+  const overdue = (await extraStatus(userA.workspaceId, chatId, second[0]!))!.overdue;
   await settleJobs(userA.workspaceId, overdue);
   check("a fill whose server died is settled", overdue.length === 1 && (await job(second[0]!))?.status === "failed");
 
@@ -252,6 +255,40 @@ async function fills() {
   check("it can't be selected, edited or given a headline", !(await selectVariation(userA.workspaceId, chatId, third)) && (await edit(chatId, third)) === "no-source" && !(await saveHeadline(userA.workspaceId, chatId, third, "x")));
   const again = await Promise.all([ask(), ask()]);
   check("asking again after it finished makes nothing", again.join() === "already,already" && (await fillsOfAd()).length === 3, again);
+}
+
+/** An upscale is paid too: one for each picture, so one for the ad and one for its fill. */
+async function upscales() {
+  const { chatId, original } = await chatWithAd();
+  const ad = original.generationId!;
+  const ask = (ratio: AspectRatio, id = userA.workspaceId, of = ad) => queueUpscale(id, chatId, of, ratio);
+  const queuedOf = (results: Awaited<ReturnType<typeof ask>>[]) => results.flatMap((r) => (typeof r === "object" ? [r.queued] : []));
+  const upscalesOf = (assetId: string) => db.orm.public.Generation.where({ sourceAssetId: assetId, action: "upscale" }).all();
+
+  const outside = await Promise.all([ask("1:1", userB.workspaceId), ask("1:1", userA.workspaceId, randomUUID()), ask("16:9")]);
+  check("an upscale of someone else's ad, an unknown ad or a 16:9 that isn't made is refused", outside.join() === "missing,missing,missing" && (await upscalesOf(original.id)).length === 0, outside);
+  check("a plan without HD can't upscale", (await generations.queueUpscale(userA.workspaceId, chatId, ad, "1:1", { ...allowance, hdDownload: false })) === "not included" && (await upscalesOf(original.id)).length === 0);
+
+  const first = queuedOf(await Promise.all([ask("1:1"), ask("4:5"), ask("1:1")]));
+  check("1:1 and 4:5 asked for at once share one upscale", first.length === 1 && (await upscalesOf(original.id)).length === 1);
+  check("the owner can read its status, another user can't", (await extraStatus(userA.workspaceId, chatId, first[0]!))?.jobs[0]?.status === "queued" && (await extraStatus(userB.workspaceId, chatId, first[0]!)) === null);
+
+  // The ad isn't in Cloudinary, so the upscale is refused before it costs anything.
+  await runJobs(userA.workspaceId, first);
+  const failed = await job(first[0]!);
+  check("an upscale Cloudinary can't read fails with a reason", failed?.status === "failed" && failed.error !== null, failed?.error);
+  const second = queuedOf(await Promise.all([ask("1:1"), ask("1:1"), ask("4:5")]));
+  check("a failed upscale is tried again once", second.length === 1 && (await upscalesOf(original.id)).length === 2);
+  const big = await finish(second[0]!);
+  check("a finished upscale is stored under its ad", big.kind === "upscale" && big.parentId === original.id && big.rootId === original.id && big.headline === null);
+  check("it isn't selected and can't be edited", (await selected(chatId)) === original.id && !(await selectVariation(userA.workspaceId, chatId, second[0]!)) && (await edit(chatId, second[0]!)) === "no-source");
+  const again = await Promise.all([ask("1:1"), ask("4:5")]);
+  check("asking again after it finished makes nothing", again.join() === "already,already" && (await upscalesOf(original.id)).length === 2, again);
+
+  const fill = await finish(((await queueFill(userA.workspaceId, chatId, ad)) as { queued: string }).queued);
+  const wide = queuedOf(await Promise.all([ask("16:9"), ask("16:9")]));
+  const wideBig = await finish(wide[0]!);
+  check("the 16:9 picture gets its own, once", wide.length === 1 && wideBig.kind === "upscale" && wideBig.parentId === fill.id && wideBig.rootId === original.id && (await ask("16:9")) === "already");
 }
 
 async function headlines() {
@@ -322,7 +359,7 @@ async function main() {
   try {
     await db.execute(db.raw.sql`INSERT INTO "Workspace" ("id") VALUES (${userB.workspaceId}), (${otherTeamB.workspaceId})`.affectedCount().build());
     // Independent chats, so the parts run side by side.
-    const parts = await Promise.allSettled([submits(), races(), crashes(), refusals(), versions(), editGuards(), fills(), headlines(), teams()]);
+    const parts = await Promise.allSettled([submits(), races(), crashes(), refusals(), versions(), editGuards(), fills(), upscales(), headlines(), teams()]);
     for (const part of parts) if (part.status === "rejected") check("a part stopped early", false, String(part.reason));
   } finally {
     for (const { workspaceId } of [userA, userB, teamA, otherTeamB]) {
