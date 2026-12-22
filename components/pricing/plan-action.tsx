@@ -6,6 +6,7 @@ import { getWorkspace } from "@/lib/auth";
 import { planIds } from "@/lib/billing";
 import { cn } from "@/lib/cn";
 import { PLANS, type PlanKey } from "@/lib/plans";
+import { salesOpen } from "@/lib/sales";
 import { isTeam } from "@/lib/workspace";
 
 const SIZE = "h-13 w-full text-body";
@@ -38,6 +39,8 @@ export function PlanActionFallback({ plan }: { plan: PlanKey }) {
 export async function PlanAction({ plan }: { plan: PlanKey }) {
   const look = { variant: VARIANT[plan], className: SIZE };
   const session = await getWorkspace();
+  // Whoever already pays keeps the button to change or cancel it.
+  if (plan !== "free" && !salesOpen() && session?.entitlements.plan !== plan) return <Off plan={plan}>Coming soon</Off>;
   if (!session) {
     return (
       <Link href="/sign-up" className={cn(buttonVariants({ variant: look.variant }), SIZE)}>

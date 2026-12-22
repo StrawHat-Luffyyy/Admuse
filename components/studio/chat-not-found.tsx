@@ -41,15 +41,15 @@ export function ChatNotFound() {
 }
 
 /** A chat of the caller's that is older than their plan shows. */
-export function ChatTooOld({ days }: { days: number }) {
+export function ChatTooOld({ days, canUpgrade }: { days: number; canUpgrade: boolean }) {
   return (
     <NoChat
       icon={History}
       title="This chat is hidden"
-      text={`This plan shows chats from the last ${days} days. Nothing was deleted, so a plan with full history brings it back.`}
+      text={`This plan shows chats from the last ${days} days. Nothing was deleted${canUpgrade ? ", so a plan with full history brings it back" : ""}.`}
       action={
-        <Link href="/pricing" className={buttonVariants({ variant: "action" })}>
-          See plans
+        <Link href={canUpgrade ? "/pricing" : "/studio"} className={buttonVariants({ variant: "action" })}>
+          {canUpgrade ? "See plans" : "New chat"}
         </Link>
       }
     />

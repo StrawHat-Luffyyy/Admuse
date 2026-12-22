@@ -122,7 +122,7 @@ So a busy beta costs about $160 a month, and nothing monthly before step 9. Cler
 Branch `feat/17-launch` from `main`. Commit each step once its check passes. **You** marks what only the user can do.
 
 - [ ] 1. **You:** buy the domain. **Claude:** copy this plan to `prompts/17-launch.md`, index it and commit. (check: the domain is yours, and you can edit its DNS)
-- [ ] 2. **Selling switch.** `lib/sales.ts`, and every place listed in Design. (check: with it off, no page offers a way to buy, at 1440 and 390 px. With it on, everything is as today)
+- [x] 2. **Selling switch.** `lib/sales.ts`, and every place listed in Design. (check: with it off, no page offers a way to buy, at 1440 and 390 px. With it on, everything is as today)
 - [ ] 3. **Legal pages, footer and headers.** Draft both texts, checked against the code and `docs/data-model.md`. (check: both pages open signed out, at 1440 and 390 px) **You:** review the text, and give the name, contact address and country. They become public, on the site and in the repo.
 - [ ] 4. **`check:launch`, `authorizedParties` and `vercel.json`** (`sin1`, only `main` deploys, still the daily timer). (check: the script fails in the right places against `localhost`)
 - [ ] 5. **Clerk production.** Creating it can't be undone, so Claude asks first. **You:** add the DNS records, and make Google's credentials and enter them in Clerk. **Claude,** with a dry run first: invite only, bot protection on, disposable addresses and subaddresses blocked, billing off, Apple off, consent to the two legal pages required. **You,** in the dashboard: turn off "Delete account" and creating organizations. (check: Clerk reports the domain as complete)

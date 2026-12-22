@@ -12,12 +12,14 @@ type ChatSidebarProps = {
   chats: ListedChat[];
   /** Older chats the plan doesn't show. */
   hidden: number;
+  /** Whether a plan that shows them can be bought. */
+  canUpgrade: boolean;
   remove: RemoveChat;
   onNavigate?: () => void;
 };
 
 /** New chat, then the recent chats. Used in the desktop column and the phone drawer. */
-export function ChatSidebar({ chats, hidden, remove, onNavigate }: ChatSidebarProps) {
+export function ChatSidebar({ chats, hidden, canUpgrade, remove, onNavigate }: ChatSidebarProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Link
@@ -36,9 +38,11 @@ export function ChatSidebar({ chats, hidden, remove, onNavigate }: ChatSidebarPr
         {hidden > 0 && (
           <p className="px-2 py-4 text-caption text-muted">
             {hidden === 1 ? "1 older chat is" : `${hidden} older chats are`} hidden on this plan.{" "}
-            <Link href="/pricing" onClick={onNavigate} className="text-ink underline underline-offset-4">
-              See plans
-            </Link>
+            {canUpgrade && (
+              <Link href="/pricing" onClick={onNavigate} className="text-ink underline underline-offset-4">
+                See plans
+              </Link>
+            )}
           </p>
         )}
       </nav>

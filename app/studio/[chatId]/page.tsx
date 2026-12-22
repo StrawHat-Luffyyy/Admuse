@@ -7,6 +7,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { getChat } from "@/lib/data/studio";
 import { settleVisit } from "@/lib/jobs/visit";
 import { studioLimits } from "@/lib/limits";
+import { salesOpen } from "@/lib/sales";
 import { senderNames } from "@/lib/senders";
 import { isTeam } from "@/lib/workspace";
 
@@ -27,7 +28,7 @@ async function ChatContent({ params }: { params: PageProps<"/studio/[chatId]">["
   const chat = await getChat(workspaceId, chatId, entitlements);
   // Not yours and not found look the same.
   if (!chat) return <ChatNotFound />;
-  if (chat === "hidden") return <ChatTooOld days={entitlements.historyDays ?? 0} />;
+  if (chat === "hidden") return <ChatTooOld days={entitlements.historyDays ?? 0} canUpgrade={salesOpen()} />;
   const senderIds = chat.messages.flatMap((message) => message.senderId ?? []);
   const [senders, limits] = await Promise.all([isTeam(workspaceId) ? senderNames(senderIds, userId) : undefined, studioLimits(session)]);
 
