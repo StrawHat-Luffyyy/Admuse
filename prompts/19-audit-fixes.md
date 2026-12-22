@@ -1,6 +1,6 @@
 # 19 · The rest of the security audit
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -167,9 +167,9 @@ Branch `feat/19-audit-fixes` from `main`. The repo is public and this plan descr
 - [x] 5. Owners who are gone, and the log line in `deleteAccountAction`. (check: the cases under Verification)
 - [x] 6. The sweep in parts, the audit, the 500 and `--list`. (check: with Cloudinary refusing, the audit still runs and the route answers 500. With all well it answers 200)
 - [x] 7. Run `npm run sweep -- --list` on development and show the user the result. **Ask before the first real run,** because it deletes the 2 unused photos. (check: afterwards the list is empty, and `check:uploads` passes)
-- [ ] 8. Both workflows, then ask to push and open the pull request. (check: `check` is green on it, a throwaway commit with a type error turns it red, and `daily-check` is skipped)
-- [ ] 9. **Ask, then change GitHub's settings:** the rule on `main` and Dependabot. (check: `gh` shows the rule active without exceptions, and a direct push to `main` of an empty commit is refused)
-- [ ] 10. One sentence in `/privacy`: a photo you upload but never use is deleted within a few days. Add to plan 17, step 7: set `SITE_URL` and `CRON_SECRET` in GitHub, run `daily-check` once with a wrong secret, and see the email arrive. Full verification, then close out.
+- [x] 8. Both workflows, then ask to push and open the pull request. (check: `check` is green on it, a throwaway commit with a type error turns it red, and `daily-check` is skipped)
+- [x] 9. **Ask, then change GitHub's settings:** the rule on `main` and Dependabot. (check: `gh` shows the rule active without exceptions, and a direct push to `main` of an empty commit is refused)
+- [x] 10. One sentence in `/privacy`: a photo you upload but never use is deleted within a few days. Add to plan 17, step 7: set `SITE_URL` and `CRON_SECRET` in GitHub, run `daily-check` once with a wrong secret, and see the email arrive. Full verification, then close out.
 
 ## Files
 
@@ -213,4 +213,32 @@ Branch `feat/19-audit-fixes` from `main`. The repo is public and this plan descr
 
 ## Result
 
+Built on `feat/19-audit-fixes`, pull request #22. No migration and no new dependency.
+
+- **The first real sweep** on development deleted the 2 unused photos and nothing else, and answered 200. The list is empty since.
+- **Cloudinary refusing:** the audit and the other parts still ran, and the route answered 500 with `"failed":["late pictures","unused uploads"]`.
+- **Real Clerk:** a person deleted straight in Clerk was found, and their chat, images and unused photo went. The other person kept everything.
+- **Old ads:** all 21 results at addresses without a code still open.
+- **Raw files and videos:** Cloudinary refuses them with a photo's signature ("Raw file format png not allowed"), because `allowed_formats` is signed. Deleting them is only a safety net.
+- **GitHub:** a direct push to `main` was refused, for the owner too. Dependabot alerts and security updates are on.
+- **Checks:** `check:sweep` (34), `check:delete` (40), `check:jobs` (74), `check:uploads` (23), `check:credits` (53), `check:limits` (25), lint, types, build and `audit:credits` (38 jobs, 0 mismatches) pass.
+- **Spent:** no real images.
+
+Differences from the plan:
+
+- **A 404 from Clerk also needs its code `resource_not_found`** to count as gone. A wrong address can be a 404 too.
+- **A raw file or video is unused even when a chat uses a photo of the same name,** because a chat only ever uses the image.
+- **No throwaway commit.** The first CI run turned `check` red by itself: a fresh copy has no route types. `next typegen` now runs before the types check.
+- **`lib/data/audit.ts` didn't change.** The sweep counts its findings.
+
+Not tested:
+
+- `daily-check` being skipped, because GitHub only runs a workflow like it from `main`. Look at it after the merge.
+- An old ad in the studio itself. The browser was signed in as Nia, who has none, so the signed links were opened directly.
+- The image model saving to the longer address, and the email. Both wait for the launch (plan 17, steps 6 and 7).
+
 ## What we learned
+
+- Deleting on "not found" needs a second question: is the one answering the right one? Wrong keys and the wrong database both look like everybody left. So each rule first checks that the other side knows something we know.
+- One error handler per part is what made the alert useful. Before, Cloudinary being down would have hidden a wrong credit total.
+- A build that passes on a computer with an old `.next` folder proves little about a fresh copy. The first CI run found that in a minute.

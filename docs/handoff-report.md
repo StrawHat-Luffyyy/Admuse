@@ -6,10 +6,10 @@ Updated 2026-12-22. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `main`. No feature branch is open. Pull requests #1 to #21 are merged, and their branches are deleted. Plan 19 starts `feat/19-audit-fixes`.
-- **Active plan:** [The rest of the security audit](../prompts/19-audit-fixes.md), approved on 2026-12-22 and not started. It closes M2, M3, M5, M6, L1, L3 and L4, and has to land before anything is deployed.
-- **Uncommitted work:** `prompts/19-audit-fixes.md`, its line in `prompts/README.md`, and this block. **Don't push them alone:** the repo is public and the plan describes open weaknesses. Commit them on the feature branch with the fixes, and push only after step 7.
-- **Next step:** "build plan 19", from step 1. Ask before the first real sweep (step 7), before pushing (step 8) and before changing GitHub's settings (step 9).
+- **Branch:** `feat/19-audit-fixes`, pull request #22, waiting for the user to merge. Pull requests #1 to #21 are merged.
+- **Active plan:** none. [The rest of the security audit](../prompts/19-audit-fixes.md) is done.
+- **`main` is protected.** Every change needs a pull request with a green `check`, for the owner too. Put handoff notes in the feature's pull request.
+- **Next step:** after the merge, run "Daily check" by hand in GitHub's Actions tab and see that its job is skipped. Then ask the user what to do next.
 - **Paused:** [Launching as a free beta](../prompts/17-launch.md), because the user will buy the domain later. Don't press for it. Steps 2 and 4 are done, and step 3 is built and waits for the user's review. To go on, use a new branch: fill in `OPERATOR` in `lib/site.ts`, get the texts approved, then step 5. Creating Clerk's production instance can't be undone, so ask first.
 - **Waiting on the user, for the launch only:** a domain. The legal name, contact address and country. A review of `/privacy` and `/terms`. Later, Google credentials, a new Cloudinary account, `.env.launch` and a Vercel project, as steps 5 to 7 say.
 - **Merging deploys, once Vercel is connected.** It isn't yet. From then on, run migrations before each merge to `main`.
@@ -25,7 +25,7 @@ Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
 AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
 
-**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Visitors get a landing page at `/`. On Pro and Team, an ad can also be upscaled to 4096×4096, or 3840×2160 at 16:9. Plans 01 to 16 are merged. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
+**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5 or 16:9, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Visitors get a landing page at `/`. On Pro and Team, an ad can also be upscaled to 4096×4096, or 3840×2160 at 16:9. Plans 01 to 16 are merged, and plan 19 is in pull request #22. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
 
 **Not built yet:** the launch itself. Plan 17 is under way. See "Not finished" for smaller gaps.
 
@@ -78,6 +78,7 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 | 14 Abuse limits | Hourly and daily limits, daily caps on Free, and a query time limit | #18 |
 | 15 Landing page | `/` for visitors, with `robots.txt` and `sitemap.xml` | #19 |
 | 16 Upscaling | One stored 4096 px picture per ad (3840×2160 at 16:9) on Pro and Team, for 1 generation | #20 |
+| 19 Audit fixes | The sweep deletes what gone people and unused uploads leave, and audits the credits. CI on every pull request, and a daily check | #22 |
 
 ## How it works
 
@@ -91,7 +92,7 @@ Use Node 24. Prisma 8 differs a lot from Prisma 7: there is no `PrismaClient`, a
 
 1. One transaction saves both messages and the `queued` Generation rows (2 on Free, 4 on Pro and Team), and charges them if the month has room.
 2. After the response is sent, `lib/jobs/run.ts` claims each job and starts it in Cloudinary once. It never sends a start twice, because that could pay twice.
-3. It checks every 2 seconds. A finished image is made private and saved as an Asset at `generations/<generationId>`.
+3. It checks every 2 seconds. A finished image is made private and saved as an Asset at `generations/<generationId>-<code>`. The code comes from the id and `CLOUDINARY_API_SECRET`, so knowing the id isn't enough. Ads from before plan 19 have no code.
 4. The open chat polls a status route every 2 seconds and refreshes when something changes.
 5. If the server dies, the job is settled after its 120-second deadline by whoever comes first: any studio page of that workspace (`lib/jobs/visit.ts`), the open chat's status route, or the daily sweep (`lib/jobs/sweep.ts`). It is finished if its picture exists and refunded if not, or an hour later if Cloudinary can't say.
 
@@ -121,18 +122,19 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 |---|---|
 | Home page `/` | The landing page. `proxy.ts` sends signed-in people to `/studio` |
 | Renaming chats | Not built |
-| A user or team deleted in Clerk's dashboard | Our rows and images stay, because no webhook listens for it |
-| Alerts for a failed sweep or audit | Nobody is told. Look at Vercel's logs, or run `npm run audit:credits` |
+| A user or team deleted in Clerk's dashboard | The daily sweep finds it by asking Clerk, and deletes the rows and images, 5 workspaces a run at most |
+| Alerts for a failed sweep or audit | `.github/workflows/daily-check.yml` fails and GitHub emails the owner. It is skipped until `SITE_URL` and `CRON_SECRET` are set in GitHub (plan 17, step 7) |
 
 ## Risks
 
+- **The sweep deletes people's data by itself.** It asks Clerk first and stops when an answer isn't clear. Run `npm run sweep -- --list` before the first one on production.
 - **The timer has never run on Vercel.** Only its route and `npm run sweep` are proven. A studio visit settles that workspace's jobs either way.
 - **Little Cloudinary quota left.** 46 of 50 free monthly image credits are used. The remaining 4 cover neither an Edit (8) nor a new prompt (14 on Free, 28 on Pro and Team). Fills, upscales, Background and Remove use the plan quota instead (about 2.5 of 25 credits used).
 - **Uncharged jobs already exist.** Ads and edits made before plan 11 have no charge and get no refund. The audit skips them by date (`BILLING_SINCE`).
 - **Remove can't tell when it finds nothing.** Cloudinary returns the same picture and reports success, so the user gets an identical version. Detecting it needs an image library.
 - **Background can keep small props.** One coffee bean stayed in a test.
 - **Signed image links do not expire.** Anyone given one can open that image until it is deleted.
-- **Brief public window.** Cloudinary stores each result of the image model (Generate and Edit) as public at an unguessable address until the app makes it private. One that arrives after its deadline stays public until the next sweep deletes it.
+- **Brief public window.** Cloudinary stores each result of the image model (Generate and Edit) as public at an address only the server can work out until the app makes it private. One that arrives after its deadline stays public until the next sweep deletes it.
 - **Shared Cloudinary account.** Other projects use it, so do not rely on or change account-wide settings.
 - **Cloudinary allows 500 admin calls an hour, for every project on the account.** Deleting a chat uses 2 and an account about 5. Past the limit, deletions fail and ask the user to try again. Four runs of `npm run check:delete` in an hour can reach it.
 - **Prisma 8 is a release candidate.** Keep the versions pinned.
