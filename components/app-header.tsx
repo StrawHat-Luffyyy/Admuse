@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { CreditsPill } from "@/components/credits-pill";
 import { Logo } from "@/components/logo";
+import { buttonVariants } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/cn";
 
@@ -19,6 +20,8 @@ type AppHeaderProps = {
   credits?: number;
   /** The account menu. Left out when signed out. */
   account?: ReactNode;
+  /** On the landing page, a sign in link instead of the bell, because a visitor has no notifications. */
+  visitor?: boolean;
   className?: string;
 };
 
@@ -26,7 +29,7 @@ type AppHeaderProps = {
  * The app header. Signed out it shows only the links and the bell. On phones
  * the Studio and Pricing links move to a second row and the bell is hidden.
  */
-export function AppHeader({ active, credits, account, className }: AppHeaderProps) {
+export function AppHeader({ active, credits, account, visitor = false, className }: AppHeaderProps) {
   return (
     <header
       className={cn(
@@ -62,7 +65,13 @@ export function AppHeader({ active, credits, account, className }: AppHeaderProp
         {credits !== undefined && (
           <CreditsPill credits={credits} className="max-sm:h-9 max-sm:px-3 max-sm:text-label" />
         )}
-        <IconButton icon={Bell} label="Notifications" shape="round" className="max-sm:hidden" />
+        {visitor ? (
+          <Link href="/sign-in" className={cn(buttonVariants({ variant: "secondary" }), "h-11")}>
+            Sign in
+          </Link>
+        ) : (
+          <IconButton icon={Bell} label="Notifications" shape="round" className="max-sm:hidden" />
+        )}
         {account}
       </div>
     </header>
