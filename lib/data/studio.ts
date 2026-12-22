@@ -12,17 +12,18 @@
 import { connection } from "next/server";
 import { z } from "zod";
 import { db } from "@/prisma/db";
-import type { PillAction } from "@/lib/actions";
+import type { ExtraAction, PillAction } from "@/lib/actions";
 import { ASPECT_RATIOS, type AspectRatio } from "@/lib/aspect";
 import { isCloudinaryPublicId, signedImageUrl } from "@/lib/cloudinary/delivery";
-import { fileNameOf, renderAd } from "@/lib/cloudinary/render";
+import { fileNameOf, type Frame, frameOf, renderAd } from "@/lib/cloudinary/render";
 import type { UploadedPhoto } from "@/lib/cloudinary/uploads";
 import { isParentGone, isUniqueViolation, OverLimit, queueJobs, type Spend, tooMany, type TooMany, usedThisMonth, wasSubmitted } from "@/lib/data/generations";
 import { isSamplePublicId, SAMPLE_PRODUCT, sampleSrc } from "@/lib/data/sample-images";
 import type { Entitlements } from "@/lib/entitlements";
 import { STANDARD_SIZE } from "@/lib/plans";
+import { upscaledSize } from "@/lib/upscale";
 import type { Workspace, WorkspaceId } from "@/lib/workspace";
-import type { Chat, ChatHistory, ImageRef, Message, SizeView, Usage, Variation, Version } from "@/lib/data/types";
+import type { Chat, ChatHistory, ImageRef, Message, SizeView, UpscaleView, Usage, Variation, Version } from "@/lib/data/types";
 
 type AssetRow = { id: string; kind: string; publicId: string; format: string; width: number; height: number; generationId: string | null };
 
@@ -46,16 +47,24 @@ function imageOf(asset: AssetRow, alt: string, maxSize: number): ImageRef {
   return { src: sampleSrc(asset.publicId, asset.format), alt, width: asset.width, height: asset.height, sample: true };
 }
 
-type FillJob = { id: string; status: Variation["status"]; error: string | null };
+const NO_REASON = "This one didn't come through.";
 
-/** One ad at every size. The fill is the ad's newest 16:9 job, with its picture once it has one. */
+/** The newest fill or upscale made from one picture, with its result once it has one. */
+type Extra = { job?: { id: string; status: Variation["status"]; error: string | null }; picture?: AssetRow };
+
+/**
+ * One ad at every size. With HD each size is cut from the upscaled picture once there
+ * is one. Without it that picture waits unused, in case the plan comes back.
+ */
 function sizesOf(
   ad: AssetRow & { headline: string | null },
   image: ImageRef,
-  fill: { job?: FillJob; picture?: AssetRow },
+  extraOf: (action: ExtraAction, sourceId: string) => Extra,
   nameFor: (ratio: AspectRatio) => string,
-  longest: number,
+  hd: boolean,
 ): Record<AspectRatio, SizeView> {
+  const fill = extraOf("fill", ad.id);
+
   function sizeOf(ratio: AspectRatio): SizeView {
     const name = nameFor(ratio);
     // Cloudinary doesn't hold the samples, so the page crops them and every size saves the same file.
@@ -64,13 +73,27 @@ function sizesOf(
     if (!source) {
       if (!fill.job) return { status: "missing" };
       const { id, status, error } = fill.job;
-      return status === "queued" || status === "running" ? { status, jobId: id } : { status: "failed", error: error ?? "This one didn't come through." };
+      return status === "queued" || status === "running" ? { status, jobId: id } : { status: "failed", error: error ?? NO_REASON };
     }
-    const { src, download, width, height } = renderAd(source, ratio, ad.headline, name, longest);
+    const upscale = extraOf("upscale", source.id);
+    const { src, download, width, height } = renderAd((hd && upscale.picture) || source, ratio, ad.headline, name, hd ? Infinity : STANDARD_SIZE);
     const alt = ad.headline ? `${image.alt}, with the headline "${ad.headline}"` : image.alt;
-    return { status: "ready", image: { src, alt, width, height }, download, fileName: `${name}.jpg` };
+    return {
+      status: "ready",
+      image: { src, alt, width, height },
+      download,
+      fileName: `${name}.jpg`,
+      upscale: upscaleOf(upscale, { width, height }, frameOf(upscaledSize(source), ratio)),
+    };
   }
   return Object.fromEntries(ASPECT_RATIOS.map((ratio) => [ratio, sizeOf(ratio)])) as Record<AspectRatio, SizeView>;
+}
+
+function upscaleOf({ job }: Extra, now: Frame, to: Frame): UpscaleView {
+  if (!job) return { status: "missing", now, to };
+  if (job.status === "succeeded") return { status: "ready", now };
+  if (job.status === "failed") return { status: "failed", now, to, error: job.error ?? NO_REASON };
+  return { status: job.status, now, jobId: job.id };
 }
 
 function productImage(product: AssetRow | undefined, title: string, maxSize: number): ImageRef {
@@ -164,8 +187,12 @@ export async function getChat(
     .filter((g) => g.action === "generate" && resultByGeneration.has(g.id))
     .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.slot - b.slot);
   const adNumber = new Map(originals.map((g, i) => [g.id, i + 1]));
-  // Generations are oldest first, so the newest fill of each ad wins.
-  const fillByAd = new Map(generations.filter((g) => g.action === "fill").map((g) => [g.sourceAssetId, g]));
+  // Generations are oldest first, so the newest of each kind wins.
+  const newest = new Map(generations.map((g) => [`${g.action}:${g.sourceAssetId}`, g]));
+  function extraOf(action: ExtraAction, sourceId: string): Extra {
+    const job = newest.get(`${action}:${sourceId}`);
+    return { job, picture: job && resultByGeneration.get(job.id) };
+  }
 
   function variationsFor(messageId: string): Variation[] {
     // The newest attempt in each slot wins, so a retry replaces a failed one.
@@ -184,16 +211,15 @@ export async function getChat(
           variation.image = imageOf(result, `${name} for ${title}`, longest);
           variation.headline = result.headline ?? undefined;
           const { rootId, number } = variation.version ?? { rootId: generation.id, number: 1 };
-          const job = fillByAd.get(result.id);
           variation.sizes = sizesOf(
             result,
             variation.image,
-            { job, picture: job && resultByGeneration.get(job.id) },
+            extraOf,
             (ratio) => fileNameOf(title, adNumber.get(rootId) ?? 1, number, ratio),
-            longest,
+            hdDownload,
           );
         }
-        if (generation.status === "failed") variation.error = generation.error ?? "This one didn't come through.";
+        if (generation.status === "failed") variation.error = generation.error ?? NO_REASON;
         return variation;
       });
   }

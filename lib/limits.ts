@@ -13,7 +13,7 @@ export function resetsOn(now: Date): string {
 /** What the studio shows about the plan. The server actions check it again. */
 export async function studioLimits({ workspaceId, entitlements, isAdmin }: Session): Promise<StudioLimits> {
   const { left } = await getUsage(workspaceId, entitlements.generations);
-  return { left, variations: entitlements.variations, ...noRoom({ entitlements, isAdmin }) };
+  return { left, variations: entitlements.variations, canUpscale: entitlements.hdDownload, ...noRoom({ entitlements, isAdmin }) };
 }
 
 /** What to say when nothing more can be made, and whether a bigger plan would help. */
