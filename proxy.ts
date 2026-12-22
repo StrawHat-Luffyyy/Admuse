@@ -1,12 +1,13 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
+import { SESSION_ORIGINS } from "@/lib/site";
 
 // The optimistic gate: signed out visitors go to /sign-in from every page
 // except these. requireWorkspace() in lib/auth.ts is still the real check, in
 // every page, layout and server action. A plain prefix check, because Clerk
 // deprecated createRouteMatcher in favor of those per-resource checks.
 const AUTH_PAGES = ["/sign-in", "/sign-up"];
-const PUBLIC_PAGES = [...AUTH_PAGES, "/pricing"];
+const PUBLIC_PAGES = [...AUTH_PAGES, "/pricing", "/privacy", "/terms"];
 /** The landing page. Compared exactly, because every path starts with "/". */
 const HOME = "/";
 /** Search engines read these without a session. Only these exact paths. */
@@ -31,7 +32,7 @@ export default clerkMiddleware(async (auth, request) => {
   // redirects in a way the client follows.
   if (request.headers.has("next-action")) return;
   if (!isUnder(pathname, PUBLIC_PAGES)) await auth.protect();
-});
+}, { authorizedParties: SESSION_ORIGINS });
 
 export const config = {
   matcher: [

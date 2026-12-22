@@ -4,6 +4,7 @@ import { AccountButton } from "@/components/account-button";
 import { FewerOrUpgrade, LimitNotice } from "@/components/studio/limit-notice";
 import { MessageBubble } from "@/components/studio/message-bubble";
 import { AppHeader } from "@/components/app-header";
+import { SiteFooter } from "@/components/site-footer";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Avatar } from "@/components/avatar";
 import { Logo } from "@/components/logo";
@@ -186,6 +187,9 @@ export function States() {
           <Labeled label="Nothing left, can't buy">
             <LimitNotice text="This team needs the Team plan to make ads. Ask an admin to upgrade." canUpgrade={false} className="w-full" />
           </Labeled>
+          <Labeled label="Nothing left, while plans aren't sold">
+            <LimitNotice text="You've used all 10 generations this month. They reset on 1 January." canUpgrade={false} className="w-full" />
+          </Labeled>
           <Labeled label="Fewer left than the prompt needs">
             <FewerOrUpgrade left={1} canUpgrade />
           </Labeled>
@@ -202,6 +206,9 @@ export function States() {
           </Labeled>
           <Labeled label="Visitor, on the landing page">
             <AppHeader visitor className="w-full" />
+          </Labeled>
+          <Labeled label="Footer of the public pages">
+            <div className="w-full"><SiteFooter page="Design system" /></div>
           </Labeled>
           <Labeled label="Account menu, sidebar row (Clerk, your own account)">
             <div className="w-72">

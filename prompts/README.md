@@ -20,3 +20,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 14 | [Abuse limits and database connections](14-abuse-limits.md) | done |
 | 15 | [Landing page](15-landing-page.md) | done |
 | 16 | [Upscaling](16-upscaling.md) | done |
+| 17 | [Launch as a free beta](17-launch.md) | approved |

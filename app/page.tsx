@@ -4,7 +4,7 @@ import { AppHeader } from "@/components/app-header";
 import { PlanStrip } from "@/components/landing/plan-strip";
 import { Scenes } from "@/components/landing/scenes";
 import { Sizes } from "@/components/landing/sizes";
-import { Barcode } from "@/components/ui/barcode";
+import { SiteFooter } from "@/components/site-footer";
 import { buttonVariants } from "@/components/ui/button";
 import { CornerFrame } from "@/components/ui/corner-frame";
 import { ImageTile } from "@/components/ui/image-tile";
@@ -22,7 +22,6 @@ const BUTTON = "h-12 px-8 text-body max-sm:w-full";
 const HEADING = "font-display text-section uppercase lg:text-h1";
 /** Lines unframed sections up with the inside of the framed ones. */
 const SECTION = "px-1 sm:px-6 lg:px-8";
-const FOOTER_LINK = "flex h-11 items-center rounded-full px-2 underline-offset-4 hover:underline focus-visible:shadow-glow-teal focus-visible:outline-none";
 
 function StartFree() {
   return (
@@ -131,21 +130,7 @@ export default function Home() {
         </CornerFrame>
       </main>
 
-      <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 rounded-b-xl border-hairline border-t-0 border-line/60 px-4 py-5 sm:px-8">
-        <Barcode className="h-5" />
-        <nav aria-label="Footer" className="flex gap-4 font-display text-label uppercase">
-          <Link href="/pricing" className={FOOTER_LINK}>Pricing</Link>
-          <Link href="/sign-in" className={FOOTER_LINK}>Sign in</Link>
-        </nav>
-        <p className="flex items-center gap-4 font-display text-label text-muted uppercase">
-          AdMuse / Home
-          <span aria-hidden className="flex gap-1.5">
-            <span className="size-2.5 bg-muted" />
-            <span className="size-2.5 bg-muted" />
-            <span className="size-2.5 bg-muted" />
-          </span>
-        </p>
-      </footer>
+      <SiteFooter page="Home" />
     </div>
   );
 }

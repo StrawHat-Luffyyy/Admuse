@@ -72,7 +72,8 @@ export function PreviewPanel({
   const ready = current?.status === "succeeded";
   const [headlineOpen, setHeadlineOpen] = useState(false);
   const view = ready ? current.sizes?.[ratio] : undefined;
-  const upscale = view?.status === "ready" ? view.upscale : undefined;
+  // Without the plan for it, and with no plan to buy, there is nothing to offer.
+  const upscale = view?.status === "ready" && (onUpscale || canUpgrade) ? view.upscale : undefined;
 
   return (
     <div

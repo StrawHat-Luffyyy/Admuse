@@ -23,6 +23,7 @@ import { cn } from "@/lib/cn";
 import { getUsage } from "@/lib/data/studio";
 import { settleVisit } from "@/lib/jobs/visit";
 import { resetsOn } from "@/lib/limits";
+import { salesOpen } from "@/lib/sales";
 import { isTeam } from "@/lib/workspace";
 
 export const metadata: Metadata = { title: "Profile · AdMuse" };
@@ -173,6 +174,8 @@ async function ProfileContent() {
                 Manage Plan
                 <ArrowRight aria-hidden />
               </ManageButton>
+            ) : !salesOpen() ? (
+              <p className="text-body-sm text-muted">Bigger plans are coming soon.</p>
             ) : (
               <Link href="/pricing" className={cn(buttonVariants({ variant: "action" }), "h-12 px-8 text-body normal-case max-sm:w-full")}>
                 See plans
