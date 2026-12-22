@@ -75,7 +75,7 @@ export function PreviewDemo() {
 export function IdeasDemo() {
   const [prompt, setPrompt] = useState("");
   return (
-    <div className="grid w-full min-w-0 gap-3">
+    <div className="grid w-full grid-cols-[minmax(0,1fr)] gap-3">
       <AdIdeas prompt={prompt} onPick={setPrompt} />
       <Textarea aria-label="Prompt for the ideas" placeholder="Describe your ad…" value={prompt} onChange={(event) => setPrompt(event.target.value)} />
     </div>

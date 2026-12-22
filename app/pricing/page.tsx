@@ -96,7 +96,7 @@ export default function PricingPage() {
               features={[
                 { id: "generations", label: <><strong>{free.generations}</strong> generations / month</> },
                 { id: "variations", label: <><strong>{free.variations}</strong> variations per prompt</> },
-                { id: "sizes", label: "1:1, 4:5 and 16:9 sizes" },
+                { id: "sizes", label: "1:1, 4:5, 16:9 and 9:16 sizes" },
                 { id: "history", label: history(free) },
               ]}
               action={action("free")}

@@ -146,7 +146,7 @@ Branch `feat/20-ideas-and-9x16` from `main`. Commit each step once its check pas
 - [x] 5. **Studio.** `fillAction`, `sizesOf()`, the toggle, `ExtendFrame`, the preview and `/design-system`. Import `AspectRatio` in the toggle from `lib/aspect.ts` instead of defining it twice. (check: screenshots at 1440 and 390 px)
 - [x] 6. **Prompt box.** `Textarea`, `Composer`, new lines on the server and in the title, `/design-system`. (check: Enter, Shift+Enter, a 500-character prompt with new lines, a disabled send, both widths)
 - [x] 7. **Ideas.** `lib/ad-ideas.ts` and the pills. (check: mouse, keyboard and touch; own words are never replaced; both widths)
-- [ ] 8. **End to end** in the studio on the headphones ad, with 1 real fill and 1 real upscale. Save its 9:16 with the headline "Hear every detail" as `public/landing/size-9x16.webp`, then update the landing and pricing pages. (check: see Verification)
+- [x] 8. **End to end** in the studio on the headphones ad, with 1 real fill and 1 real upscale. Save its 9:16 with the headline "Hear every detail" as `public/landing/size-9x16.webp`, then update the landing and pricing pages. (check: see Verification)
 - [ ] 9. **Close out.** Result, `docs/data-model.md`, `CLAUDE.md`, the handoff (its lines on pull request #22 are out of date too) and proposed `AGENTS.md` lines. Ask before saving those.
 
 ## Files

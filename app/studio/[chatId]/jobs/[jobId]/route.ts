@@ -4,7 +4,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { extraStatus } from "@/lib/data/generations";
 import { settleDue } from "@/lib/jobs/run";
 
-// What the studio polls while an ad is being extended to 16:9 or upscaled. It answers
+// What the studio polls while an ad is being extended to 16:9 or 9:16, or upscaled. It answers
 // like the route for a reply's ads, and settles a job whose worker died.
 
 export const maxDuration = 60;

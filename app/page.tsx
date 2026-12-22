@@ -108,8 +108,8 @@ export default function Home() {
         <section aria-labelledby="sizes-heading" className={SECTION}>
           <h2 id="sizes-heading" className={HEADING}>Ready to post</h2>
           <p className="mt-4 mb-8 max-w-xl">
-            Add a headline and pick a size. 1:1 and 4:5 are free. For 16:9, AI paints more of the scene on both sides,
-            which uses 1 generation.
+            Add a headline and pick a size. 1:1 and 4:5 are free. For 16:9 and 9:16, AI paints more of the scene, which
+            uses 1 generation each.
           </p>
           <Sizes />
         </section>
