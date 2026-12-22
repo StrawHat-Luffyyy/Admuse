@@ -18,3 +18,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 12 | [Failure handling](12-failure-handling.md) | done |
 | 13 | [Profile and deletion](13-profile-and-deletion.md) | done |
 | 14 | [Abuse limits and database connections](14-abuse-limits.md) | done |
+| 15 | [Landing page](15-landing-page.md) | done |

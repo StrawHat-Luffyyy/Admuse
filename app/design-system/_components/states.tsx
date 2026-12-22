@@ -199,6 +199,9 @@ export function States() {
           <Labeled label="Signed out">
             <AppHeader className="w-full" />
           </Labeled>
+          <Labeled label="Visitor, on the landing page">
+            <AppHeader visitor className="w-full" />
+          </Labeled>
           <Labeled label="Account menu, sidebar row (Clerk, your own account)">
             <div className="w-72">
               <AccountButton variant="row" />
