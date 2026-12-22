@@ -36,10 +36,20 @@ export type Variation = {
 
 /** One ad at one size. Only 16:9 can be anything but ready: it is made by AI, once, when asked for. */
 export type SizeView =
-  | { status: "ready"; image: ImageRef; download: string; fileName: string }
+  | { status: "ready"; image: ImageRef; download: string; fileName: string; upscale?: UpscaleView }
   | { status: "missing" }
   | { status: "queued" | "running"; jobId: string }
   | { status: "failed"; error: string };
+
+type Pixels = { width: number; height: number };
+
+/** Whether AI made the picture under one size larger. Not set on sample ads. `now` is what Download saves, `to` what it would save. */
+export type UpscaleView = { now: Pixels } & (
+  | { status: "missing"; to: Pixels }
+  | { status: "queued" | "running"; jobId: string }
+  | { status: "failed"; to: Pixels; error: string }
+  | { status: "ready" }
+);
 
 /** The original ad is number 1. Every edit adds the next number, whichever version it was made from. */
 export type Version = {
@@ -103,6 +113,8 @@ export type StudioLimits = {
   full: string;
   /** Whether a bigger plan helps, and the reader may buy it. */
   canUpgrade: boolean;
+  /** Whether the plan includes upscaling. */
+  canUpscale: boolean;
 };
 
 /** The chats a plan shows, newest first, and how many older ones it hides. */

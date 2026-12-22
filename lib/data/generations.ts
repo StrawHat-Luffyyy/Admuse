@@ -6,7 +6,8 @@
 // that fails it. Nothing else changes UsagePeriod.used.
 
 import { randomUUID } from "node:crypto";
-import { ACTIONS, FILL_COST, isPillAction, type JobAction, type PillAction } from "@/lib/actions";
+import { ACTIONS, type ExtraAction, EXTRAS, isExtraAction, isPillAction, type JobAction, type PillAction } from "@/lib/actions";
+import type { AspectRatio } from "@/lib/aspect";
 import { resultPublicId, type ResultImage } from "@/lib/cloudinary/generate";
 import { isCloudinaryPublicId } from "@/lib/cloudinary/delivery";
 import { take } from "@/lib/data/rate-limits";
@@ -56,18 +57,18 @@ export async function tooMany(error: OverLimit, workspaceId: WorkspaceId, { limi
 type NewJob = {
   workspaceId: WorkspaceId;
   chatId: string;
-  /** Null for a fill, which adds no message. */
+  /** Null for a fill or an upscale, which add no message. */
   messageId: string | null;
   slot: number;
   action: JobAction;
   sourceAssetId: string;
-  /** Null for a fill, which has no words. */
+  /** Null for a fill or an upscale, which have no words. */
   prompt: string | null;
   key: string;
 };
 
 function costOf(action: JobAction): number {
-  return action === "fill" ? FILL_COST : ACTIONS[action].cost;
+  return isExtraAction(action) ? EXTRAS[action] : ACTIONS[action].cost;
 }
 
 /** Times and the month come from the database's clock. Only queue() calls this, because a job must be charged. */
@@ -166,10 +167,11 @@ export async function wasSubmitted(workspaceId: WorkspaceId, chatId: string, sub
 export type ClaimedJob = {
   id: string;
   action: JobAction;
-  /** Empty for a fill. */
+  /** Empty for a fill or an upscale. */
   prompt: string;
   /** The image to work from: the product photo for Generate, the chosen version otherwise. */
   sourcePublicId: string;
+  sourceWidth: number;
   sourceHeight: number;
   productPublicId: string;
   /** Cloudinary's own ids for the two. Null on images from before plan 14. */
@@ -188,17 +190,18 @@ export async function claimJob(workspaceId: WorkspaceId, id: string): Promise<Cl
     );
     if (affectedRows !== 1) return null;
     const job = await tx.orm.public.Generation.where({ id, workspaceId }).select("chatId", "action", "prompt", "sourceAssetId").first();
-    const source = job && (await tx.orm.public.Asset.where({ id: job.sourceAssetId, workspaceId }).select("publicId", "height", "providerAssetId").first());
+    const source = job && (await tx.orm.public.Asset.where({ id: job.sourceAssetId, workspaceId }).select("publicId", "width", "height", "providerAssetId").first());
     const product = job && (await tx.orm.public.Asset.where({ chatId: job.chatId, workspaceId, kind: "product" }).select("publicId", "providerAssetId").first());
     if (!job || !source || !product) throw new Error("A queued job has no source or product photo.");
     const { action } = job;
-    if (action !== "fill" && !isPillAction(action)) throw new Error("Nothing runs this kind of job yet.");
-    if (action !== "fill" && !job.prompt) throw new Error("A queued job has no prompt.");
+    if (!isExtraAction(action) && !isPillAction(action)) throw new Error("Nothing runs this kind of job yet.");
+    if (!isExtraAction(action) && !job.prompt) throw new Error("A queued job has no prompt.");
     return {
       id,
       action,
       prompt: job.prompt ?? "",
       sourcePublicId: source.publicId,
+      sourceWidth: source.width,
       sourceHeight: source.height,
       productPublicId: product.publicId,
       sourceProviderId: source.providerAssetId,
@@ -221,8 +224,8 @@ export async function saveTask(workspaceId: WorkspaceId, id: string, providerTas
  * one it was made from, and an ad made from the product starts its own. It is
  * selected only while nothing is, or while its source still is, so a user who
  * moved on keeps their choice. (The product itself is never selected.) A version
- * starts with its source's headline. A fill stays hidden under its ad: it is never
- * selected and is not a version.
+ * starts with its source's headline. A fill or an upscale stays hidden under the
+ * picture it was made from: it is never selected and is not a version.
  */
 export async function completeJob(workspaceId: WorkspaceId, id: string, image: ResultImage): Promise<boolean> {
   if (image.publicId !== resultPublicId(id)) throw new Error("That image belongs to another job.");
@@ -240,20 +243,20 @@ export async function completeJob(workspaceId: WorkspaceId, id: string, image: R
     const source = await tx.orm.public.Asset.where({ id: job.sourceAssetId, workspaceId }).select("rootId", "headline").first();
     if (!source) throw new Error("The job's source disappeared while it was finishing.");
 
-    const isFill = job.action === "fill";
+    const extra = isExtraAction(job.action) ? job.action : null;
     const assetId = randomUUID();
     await tx.orm.public.Asset.create({
       id: assetId,
       chatId: job.chatId,
       workspaceId,
-      kind: isFill ? "fill" : "variation",
+      kind: extra ?? "variation",
       parentId: job.sourceAssetId,
       rootId: source.rootId ?? assetId,
       generationId: id,
-      headline: isFill ? null : source.headline,
+      headline: extra ? null : source.headline,
       ...image,
     });
-    if (isFill) return true;
+    if (extra) return true;
     await tx.execute(
       tx.raw.sql`UPDATE "Chat" SET "selectedAssetId" = ${assetId}::uuid
         WHERE "id" = ${job.chatId}::uuid AND "workspaceId" = ${workspaceId}
@@ -337,17 +340,54 @@ export async function retryJob(workspaceId: WorkspaceId, chatId: string, failedI
  * once each. "missing": no such ad of the caller's that Cloudinary holds.
  */
 export async function queueFill(workspaceId: WorkspaceId, chatId: string, variationId: string, allowance: Allowance): Promise<{ queued: string } | TooMany | "already" | "missing"> {
+  return queueExtra("fill", workspaceId, chatId, allowance, (tx) => findAd(tx, workspaceId, chatId, variationId));
+}
+
+/**
+ * Queues the upscale of the picture that one size of a finished ad is cut from: the ad
+ * itself, or its finished fill for 16:9. Each picture gets one, on the same terms as a
+ * fill. "not included": the plan has no HD, so nothing is looked up or charged.
+ */
+export async function queueUpscale(
+  workspaceId: WorkspaceId,
+  chatId: string,
+  variationId: string,
+  ratio: AspectRatio,
+  { hdDownload, ...allowance }: Allowance & { hdDownload: boolean },
+): Promise<{ queued: string } | TooMany | "already" | "missing" | "not included"> {
+  if (!hdDownload) return "not included";
+  return queueExtra("upscale", workspaceId, chatId, allowance, async (tx) => {
+    const ad = await findAd(tx, workspaceId, chatId, variationId);
+    if (!ad || ratio !== "16:9") return ad;
+    return tx.orm.public.Asset.where({ chatId, workspaceId, kind: "fill", parentId: ad.id }).select("id", "publicId").first();
+  });
+}
+
+type SourceRow = { id: string; publicId: string } | null | undefined;
+
+async function findAd(tx: Tx, workspaceId: WorkspaceId, chatId: string, variationId: string): Promise<SourceRow> {
+  return tx.orm.public.Asset.where({ chatId, workspaceId, kind: "variation", generationId: variationId }).select("id", "publicId").first();
+}
+
+/** One paid job per picture and action. The unique index holds even when many ask at once. */
+async function queueExtra(
+  action: ExtraAction,
+  workspaceId: WorkspaceId,
+  chatId: string,
+  allowance: Allowance,
+  find: (tx: Tx) => Promise<SourceRow>,
+): Promise<{ queued: string } | TooMany | "already" | "missing"> {
   try {
     return await db.transaction(async (tx) => {
-      const ad = await tx.orm.public.Asset.where({ chatId, workspaceId, kind: "variation", generationId: variationId }).select("id", "publicId").first();
-      if (!ad || !isCloudinaryPublicId(ad.publicId)) return "missing";
-      const last = await tx.orm.public.Generation.where({ sourceAssetId: ad.id, workspaceId, action: "fill" })
+      const source = await find(tx);
+      if (!source || !isCloudinaryPublicId(source.publicId)) return "missing";
+      const last = await tx.orm.public.Generation.where({ sourceAssetId: source.id, workspaceId, action })
         .select("id", "status")
         .orderBy((g) => g.createdAt.desc())
         .first();
       if (last && last.status !== "failed") return "already";
-      const key = last ? `retry:${last.id}` : `fill:${ad.id}`;
-      const [queued] = await queue(tx, workspaceId, [{ chatId, messageId: null, slot: 0, action: "fill", sourceAssetId: ad.id, prompt: null, key }], allowance);
+      const key = last ? `retry:${last.id}` : `${action}:${source.id}`;
+      const [queued] = await queue(tx, workspaceId, [{ chatId, messageId: null, slot: 0, action, sourceAssetId: source.id, prompt: null, key }], allowance);
       return { queued: queued! };
     });
   } catch (error) {
@@ -380,10 +420,10 @@ export async function replyStatus(
   return { jobs: [...newest.values()].map(({ id, status }) => ({ id, status })), overdue: overdueOf(rows) };
 }
 
-/** The same answer for one fill, which has no reply to ask about. */
-export async function fillStatus(workspaceId: WorkspaceId, chatId: string, jobId: string): Promise<{ jobs: JobStatus[]; overdue: string[] } | null> {
-  const row = await db.orm.public.Generation.where({ id: jobId, chatId, workspaceId, action: "fill" }).select("id", "status", "deadlineAt").first();
-  return row && { jobs: [{ id: row.id, status: row.status }], overdue: overdueOf([row]) };
+/** The same answer for one fill or upscale, which has no reply to ask about. */
+export async function extraStatus(workspaceId: WorkspaceId, chatId: string, jobId: string): Promise<{ jobs: JobStatus[]; overdue: string[] } | null> {
+  const row = await db.orm.public.Generation.where({ id: jobId, chatId, workspaceId }).select("id", "action", "status", "deadlineAt").first();
+  return row && isExtraAction(row.action) ? { jobs: [{ id: row.id, status: row.status }], overdue: overdueOf([row]) } : null;
 }
 
 function overdueOf(rows: { id: string; status: VariationStatus; deadlineAt: string }[]): string[] {

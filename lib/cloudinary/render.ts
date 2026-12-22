@@ -7,7 +7,7 @@ import { signedUrl } from "@/lib/cloudinary/delivery";
 // The 16:9 picture is the exception: it must already be a stored fill.
 
 type Source = { publicId: string; width: number; height: number };
-type Frame = { width: number; height: number };
+export type Frame = { width: number; height: number };
 
 const RATIO: Record<AspectRatio, number> = { "1:1": 1, "4:5": 4 / 5, "16:9": 16 / 9 };
 
@@ -61,9 +61,14 @@ function shrinkTo({ width, height }: Frame, longest: number): Frame {
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
+/** The longest side of a picture on screen: twice the size it is shown. */
+const SCREEN_SIZE = 1600;
+
 /**
  * The same picture twice: to look at, and as a JPG that saves under the given name.
  * Both stop at `longest`, because a bigger picture on screen could just be saved from there.
+ * The returned size is the download's. The screen's is made from the finished download and
+ * shrunk last, so both show the same cut and the same lines of text.
  */
 export function renderAd(source: Source, ratio: AspectRatio, headline: string | null, fileName: string, longest = Infinity): { src: string; download: string } & Frame {
   if (!/^[a-z0-9-]+$/.test(fileName)) throw new Error("A download's name may only have a-z, 0-9 and hyphens.");
@@ -71,7 +76,7 @@ export function renderAd(source: Source, ratio: AspectRatio, headline: string | 
   const picture = [`c_fill,g_auto,h_${frame.height},w_${frame.width}`, ...(headline ? [headlineLayer(headline, frame)] : [])].join("/");
   return {
     ...frame,
-    src: signedUrl(source.publicId, `${picture}/f_auto,q_auto`),
+    src: signedUrl(source.publicId, `${picture}/${Math.max(frame.width, frame.height) > SCREEN_SIZE ? `c_limit,h_${SCREEN_SIZE},w_${SCREEN_SIZE}/` : ""}f_auto,q_auto`),
     download: signedUrl(source.publicId, `${picture}/f_jpg,fl_attachment:${fileName},q_auto:best`),
   };
 }

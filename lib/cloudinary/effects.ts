@@ -4,9 +4,10 @@ import { cloudinary, credentials, withTimeout } from "@/lib/cloudinary/client";
 import { originalImageUrl } from "@/lib/cloudinary/delivery";
 import { GenerationRefused, resultPublicId } from "@/lib/cloudinary/generate";
 import { ownerOf } from "@/lib/cloudinary/owner";
+import { upscaledSize } from "@/lib/upscale";
 import type { WorkspaceId } from "@/lib/workspace";
 
-// Background, Remove and the 16:9 fill: Cloudinary's own AI effects. The source is uploaded
+// Background, Remove, the 16:9 fill and Upscale: Cloudinary's own AI effects. The source is uploaded
 // again through the effect, so the effect runs once and its result is stored as
 // a new private image at generations/<generationId>. It is never public.
 
@@ -27,16 +28,34 @@ type Target = { workspaceId: WorkspaceId; generationId: string; sourcePublicId: 
 
 /** Background or Remove. Never call it twice for one generation: a second run is a second bill. */
 export async function runEffect({ effect, text, ...target }: Target & { effect: EffectName; text: string }): Promise<void> {
-  await store(target, { effect: effectOf(effect, text) });
+  await store(target, [{ effect: effectOf(effect, text) }]);
 }
 
 /** Extends an ad to 16:9, keeping its height. Never call it twice for one generation either. */
 export async function runFill({ height, ...target }: Target & { height: number }): Promise<void> {
-  await store(target, { aspect_ratio: "16:9", background: "gen_fill", crop: "pad", height });
+  await store(target, [{ aspect_ratio: "16:9", background: "gen_fill", crop: "pad", height }]);
 }
 
-/** Runs one step and waits for it. claimResult() then finds what it stored. */
-async function store(input: Target, step: TransformationOptions): Promise<void> {
+/** The effect makes 16 times the pixels, and the account takes pictures of up to 25 megapixels. */
+const UPSCALE_FROM_PIXELS = 1_500_000;
+
+/**
+ * Redraws an ad or its 16:9 fill with more pixels, as large as upscaledSize() says. It
+ * always makes each side 4 times longer, so a big source is shrunk first and the result
+ * after. Never call it twice for one generation either.
+ */
+export async function runUpscale({ width, height, ...target }: Target & { width: number; height: number }): Promise<void> {
+  const shrink = Math.min(1, Math.sqrt(UPSCALE_FROM_PIXELS / (width * height)));
+  const size = upscaledSize({ width, height });
+  await store(target, [
+    ...(shrink < 1 ? [{ crop: "scale", width: Math.floor(width * shrink) }] : []),
+    { effect: "upscale" },
+    { crop: "scale", ...size },
+  ]);
+}
+
+/** Runs the steps in order and waits for them. claimResult() then finds what they stored. */
+async function store(input: Target, steps: TransformationOptions[]): Promise<void> {
   try {
     await withTimeout(
       cloudinary.uploader.upload(originalImageUrl(input.sourcePublicId), {
@@ -48,7 +67,7 @@ async function store(input: Target, step: TransformationOptions): Promise<void> 
         overwrite: false,
         tags: ownerOf(input.workspaceId).tag,
         // Saved near full quality, because the next edit starts from this file.
-        transformation: [step, { quality: "auto:best" }],
+        transformation: [...steps, { quality: "auto:best" }],
       }),
       EFFECT_TIMEOUT_MS,
     );

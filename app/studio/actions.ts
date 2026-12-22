@@ -5,9 +5,10 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { ACTIONS } from "@/lib/actions";
+import { ASPECT_RATIOS, type AspectRatio } from "@/lib/aspect";
 import { requireWorkspace } from "@/lib/auth";
 import { findUpload, signUpload } from "@/lib/cloudinary/uploads";
-import { queueFill, retryJob } from "@/lib/data/generations";
+import { queueFill, queueUpscale, retryJob } from "@/lib/data/generations";
 import { take } from "@/lib/data/rate-limits";
 import { createChat, getUsage, saveHeadline, selectVariation, sendMessage } from "@/lib/data/studio";
 import { deleteChat } from "@/lib/deletion";
@@ -146,6 +147,25 @@ export async function fillAction(chatId: string, variationId: string): Promise<A
   if (fill === "missing") return { error: "That ad can't be extended." };
   if (typeof fill === "object" && "left" in fill) return refusal(session, fill, 1);
   if (fill !== "already") after(() => runJobs(workspaceId, [fill.queued]));
+  refresh();
+  return {};
+}
+
+/** Makes the picture behind one size of an ad larger with AI. 1:1 and 4:5 share a picture. Each picture gets one. */
+export async function upscaleAction(chatId: string, variationId: string, ratio: AspectRatio): Promise<ActionState> {
+  const session = await requireWorkspace();
+  const { workspaceId, entitlements } = session;
+  const parsed = adInput.extend({ ratio: z.enum(ASPECT_RATIOS) }).safeParse({ chatId, variationId, ratio });
+  if (!parsed.success) return { error: "That ad can't be upscaled." };
+  const refused = await tooFast(session);
+  if (refused) return refused;
+
+  const plan = { ...allowanceOf(entitlements), hdDownload: entitlements.hdDownload };
+  const upscale = await queueUpscale(workspaceId, parsed.data.chatId, parsed.data.variationId, parsed.data.ratio, plan);
+  if (upscale === "not included") return { error: "Upscaling comes with a paid plan." };
+  if (upscale === "missing") return { error: "That ad can't be upscaled." };
+  if (typeof upscale === "object" && "left" in upscale) return refusal(session, upscale, 1);
+  if (upscale !== "already") after(() => runJobs(workspaceId, [upscale.queued]));
   refresh();
   return {};
 }

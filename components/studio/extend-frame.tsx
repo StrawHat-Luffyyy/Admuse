@@ -1,8 +1,7 @@
 "use client";
 
 import { LoaderCircle, RotateCcw, Sparkles } from "lucide-react";
-import { unstable_rethrow } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useStart } from "@/components/studio/use-start";
 import { Button } from "@/components/ui/button";
 import { ImageTile } from "@/components/ui/image-tile";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,23 +18,9 @@ type ExtendFrameProps = {
 
 /** The 16:9 size before its picture exists: not made yet, being made, or failed. */
 export function ExtendFrame({ image, view, onExtend }: ExtendFrameProps) {
-  const [error, setError] = useState<string>();
-  const [starting, startExtend] = useTransition();
+  const { start, starting, error } = useStart(onExtend);
   const working = starting || view.status === "queued" || view.status === "running";
   const failed = view.status === "failed";
-
-  function extend() {
-    if (!onExtend) return;
-    setError(undefined);
-    startExtend(async () => {
-      try {
-        setError((await onExtend()).error);
-      } catch (failure) {
-        unstable_rethrow(failure);
-        setError("That didn't go through. Try again.");
-      }
-    });
-  }
 
   return (
     <div className="grid w-full gap-4">
@@ -54,7 +39,7 @@ export function ExtendFrame({ image, view, onExtend }: ExtendFrameProps) {
             <p className="min-w-40 flex-1 text-body-sm text-muted">
               {error ?? (failed ? view.error : "AI paints more of the scene on both sides. Uses 1 generation, once.")}
             </p>
-            <Button variant="action" icon={failed ? RotateCcw : Sparkles} onClick={extend} disabled={!onExtend} className="px-4">
+            <Button variant="action" icon={failed ? RotateCcw : Sparkles} onClick={start} disabled={!onExtend} className="px-4">
               {failed ? "Try again" : "Extend to 16:9"}
             </Button>
           </>

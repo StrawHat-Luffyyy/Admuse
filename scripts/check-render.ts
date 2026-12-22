@@ -87,6 +87,16 @@ async function renders(source: { publicId: string; width: number; height: number
       check(`${ratio} without HD stops at ${STANDARD_SIZE} px, on screen too`, size === `${ad.width}x${ad.height}` && longest <= STANDARD_SIZE && shown, `${size} ${saved.error}`);
       await save(`standard-${ratio.replace(":", "x")}`, saved.bytes);
     }),
+    // The size of a stored upscale. Cloudinary enlarges the test photo first, without AI.
+    ...ASPECT_RATIOS.map(async (ratio) => {
+      const big = renderAd(ratio === "16:9" ? { ...source, width: 3840, height: 2160 } : { ...source, width: 4096, height: 4096 }, ratio, HEADLINES.short!, "check");
+      const [shown, saved] = await Promise.all([open(big.src), open(big.download)]);
+      const size = jpegSize(saved.bytes);
+      const wanted = { "1:1": "4096x4096", "4:5": "3277x4096", "16:9": "3840x2160" }[ratio];
+      check(`${ratio} downloads at ${wanted} with a headline once upscaled`, saved.status === 200 && size === wanted, `${size} ${saved.error}`);
+      check(`${ratio} is shrunk for the screen after its headline is drawn`, shown.status === 200 && /fl_layer_apply[^/]*\/c_limit,h_1600,w_1600\//.test(big.src) && !big.download.includes("c_limit"), `${shown.status} ${shown.error}`);
+      await save(`upscaled-${ratio.replace(":", "x")}`, saved.bytes);
+    }),
     ...Object.entries(HEADLINES).flatMap(([name, text]) =>
       (["4:5", "16:9"] as const).map(async (ratio) => {
         const [plain, drawn] = await Promise.all([open(renderAd(source, ratio, null, "check").download), open(renderAd(source, ratio, text, "check").download)]);
@@ -106,6 +116,7 @@ async function renders(source: { publicId: string; width: number; height: number
 
 async function main() {
   rules();
+  check("a paid 16:9 download keeps every pixel of its picture", renderAd({ publicId: "x", width: 1820, height: 1024 }, "16:9", null, "x").download.includes("h_1024,w_1820/"));
   check("a wide image is cut, never enlarged", JSON.stringify(frameOf({ width: 1820, height: 1024 }, "4:5")) === '{"width":819,"height":1024}');
   const photo = signUpload(workspaceId);
   try {

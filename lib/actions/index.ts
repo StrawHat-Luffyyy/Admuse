@@ -21,11 +21,21 @@ export const ACTIONS: Record<PillAction, ActionSpec> = {
   remove: { cost: 1, prompt: thingToRemove },
 };
 
-/** The 16:9 fill. It isn't a pill: it adds no message, and each ad gets one. */
-export const FILL_COST = 1;
+/**
+ * What else each picture can get, once, and what it costs: an ad its 16:9 fill, and an ad
+ * or a fill its upscale. They aren't pills: they add no message, and their result stays
+ * hidden under the picture it was made from.
+ */
+export const EXTRAS = { fill: 1, upscale: 1 } as const;
+
+export type ExtraAction = keyof typeof EXTRAS;
 
 /** Everything the queue can run. */
-export type JobAction = PillAction | "fill";
+export type JobAction = PillAction | ExtraAction;
+
+export function isExtraAction(action: string): action is ExtraAction {
+  return Object.hasOwn(EXTRAS, action);
+}
 
 export function isPillAction(action: string): action is PillAction {
   return (PILL_ACTIONS as readonly string[]).includes(action);

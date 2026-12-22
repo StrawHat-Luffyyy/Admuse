@@ -10,16 +10,17 @@ import { HeadlineForm } from "@/components/studio/headline-form";
 import { ImageTile } from "@/components/ui/image-tile";
 import { VariationTile } from "@/components/studio/variation-tile";
 import { PREVIEW_ACTIONS } from "@/components/studio/modes";
+import { UpscaleRow } from "@/components/studio/upscale-row";
 import { VersionStrip } from "@/components/studio/version-strip";
 import type { ActionState } from "@/lib/action-state";
 import { cn } from "@/lib/cn";
 import type { AspectRatio, ImageRef, Variation } from "@/lib/data/types";
 
-// On desktop a tall picture also shrinks to what the controls leave of the window (--controls), so
-// the headline at its top stays in view while it is being typed.
+// On desktop a tall picture also shrinks to what the controls (--controls) and the
+// upscale row (--upscale) leave of the window, so the headline at its top stays in view while it is being typed.
 const ASPECT_CLASS: Record<AspectRatio, string> = {
-  "1:1": "aspect-square lg:max-w-[max(16rem,calc(100dvh-var(--controls)))]",
-  "4:5": "aspect-[4/5] lg:max-w-[max(16rem,calc((100dvh-var(--controls))*0.8))]",
+  "1:1": "aspect-square lg:max-w-[max(16rem,calc(100dvh-var(--controls)-var(--upscale)))]",
+  "4:5": "aspect-[4/5] lg:max-w-[max(16rem,calc((100dvh-var(--controls)-var(--upscale))*0.8))]",
   "16:9": "aspect-video",
 };
 
@@ -38,6 +39,10 @@ type PreviewPanelProps = {
   onEdit?: () => void;
   /** Makes the 16:9 version of the ad shown large. */
   onExtend?: () => Promise<ActionState>;
+  /** Upscales the picture shown large. Left out when the plan doesn't include it. */
+  onUpscale?: () => Promise<ActionState>;
+  /** Whether the reader may buy a plan that does. */
+  canUpgrade?: boolean;
   /** Saves the headline of the ad shown large. */
   onHeadline?: (text: string) => Promise<ActionState>;
   ratio: AspectRatio;
@@ -56,6 +61,8 @@ export function PreviewPanel({
   onRetry,
   onEdit,
   onExtend,
+  onUpscale,
+  canUpgrade,
   onHeadline,
   ratio,
   onRatioChange,
@@ -65,12 +72,14 @@ export function PreviewPanel({
   const ready = current?.status === "succeeded";
   const [headlineOpen, setHeadlineOpen] = useState(false);
   const view = ready ? current.sizes?.[ratio] : undefined;
+  const upscale = view?.status === "ready" ? view.upscale : undefined;
 
   return (
     <div
       className={cn(
         "flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto",
         headlineOpen && resizeOpen ? "[--controls:36rem]" : headlineOpen || resizeOpen ? "[--controls:32.5rem]" : "[--controls:28rem]",
+        upscale ? "[--upscale:4.25rem]" : "[--upscale:0rem]",
       )}
     >
       <div className="flex items-start gap-3">
@@ -124,6 +133,8 @@ export function PreviewPanel({
       {resizeOpen && (
         <AspectToggle value={ratio} onChange={onRatioChange} label="Ad size" disabled={!ready} className="shrink-0 pr-7 max-sm:pr-0" />
       )}
+
+      {upscale && <UpscaleRow key={`${current?.id}:${ratio}`} view={upscale} onUpscale={onUpscale} canUpgrade={canUpgrade} />}
 
       <div className={PREVIEW_ACTIONS}>
         <Button variant="secondary" icon={Pencil} onClick={onEdit} disabled={!ready || !onEdit}>

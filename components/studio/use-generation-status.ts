@@ -19,7 +19,7 @@ function fingerprint(jobs: { id: string; status: string }[]): string {
 }
 
 /**
- * While a reply has unfinished ads, or an ad is being extended, asks for the statuses
+ * While a reply has unfinished ads, or an ad is being extended or upscaled, asks for the statuses
  * and refreshes the page when one changed. The server's render stays the only source of what is shown.
  *
  * Another tab may have put its own team in the shared session cookie, and then this
@@ -32,10 +32,16 @@ export function useGenerationStatus(chat: Chat) {
   const replies = chat.messages
     .filter((message) => message.variations.some(isLive))
     .map((message) => ({ path: `messages/${message.id}`, shown: fingerprint(message.variations) }));
-  const fills = chat.messages
-    .flatMap((message) => message.variations.map((variation) => variation.sizes?.["16:9"]))
-    .flatMap((size) => (size && "jobId" in size ? [{ path: `fills/${size.jobId}`, shown: fingerprint([{ id: size.jobId, status: size.status }]) }] : []));
-  const live = JSON.stringify([...replies, ...fills]);
+  // Two sizes can wait for the same upscale, so each job is asked about once.
+  const extras = new Map(
+    chat.messages
+      .flatMap((message) => message.variations.flatMap((variation) => Object.values(variation.sizes ?? {})))
+      .flatMap((size) => {
+        const job = size.status === "ready" ? size.upscale : size;
+        return job && "jobId" in job ? [[job.jobId, { path: `jobs/${job.jobId}`, shown: fingerprint([{ id: job.jobId, status: job.status }]) }] as const] : [];
+      }),
+  );
+  const live = JSON.stringify([...replies, ...extras.values()]);
 
   useEffect(() => {
     const controller = new AbortController();
