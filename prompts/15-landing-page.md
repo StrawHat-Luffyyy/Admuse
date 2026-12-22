@@ -115,7 +115,7 @@ Visitors spend nothing. The build spends one 16:9 fill on Ada's account: 1 of he
 ## Steps
 
 - [x] 1. Make the fill in the studio as Ada, on Version 2 of the chat. Save the nine pictures with a throwaway script that is not committed. (check: open each file; the headphones match the photo, no headline word is cut, and the files have no metadata)
-- [ ] 2. `proxy.ts`: `/` is public and redirects to `/studio` when signed in; `/robots.txt` and `/sitemap.xml` are public. All three match exactly, not as prefixes. (check: status and target of `/`, `/robots.txt`, `/sitemap.xml`, `/pricing`, `/studio`, `/profile` and `/design-system`, signed out and signed in)
+- [x] 2. `proxy.ts`: `/` is public and redirects to `/studio` when signed in; `/robots.txt` and `/sitemap.xml` are public. All three match exactly, not as prefixes. (check: status and target of `/`, `/robots.txt`, `/sitemap.xml`, `/pricing`, `/studio`, `/profile` and `/design-system`, signed out and signed in)
 - [ ] 3. `AppHeader` gets `visitor`. Add it to `/design-system`. (check: 1440 and 390 px; studio and pricing headers look the same as before)
 - [ ] 4. The hero, plans, closing and footer in `app/page.tsx`. (check: 1440 and 390 px; a changed number in `lib/plans.ts` reaches the page)
 - [ ] 5. The chain (`components/landing/scenes.tsx`) and the sizes. (check: mouse, touch and arrow keys; reduced motion; JavaScript off)
