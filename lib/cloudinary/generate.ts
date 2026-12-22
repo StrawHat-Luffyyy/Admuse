@@ -3,6 +3,7 @@ import { z } from "zod";
 import { cloudinary, credentials, isNotFound, withTimeout } from "@/lib/cloudinary/client";
 import { imageModel } from "@/lib/cloudinary/image-models";
 import { ownerOf } from "@/lib/cloudinary/owner";
+import { reasonOf } from "@/lib/log";
 import type { WorkspaceId } from "@/lib/workspace";
 
 // One ad, made by Cloudinary Image Generation. Results live at
@@ -77,13 +78,14 @@ export async function startGeneration(input: { generationId: string; references:
     async: true,
     target: { target_type: "managed_asset", public_id: resultPublicId(input.generationId), upload_preset: RESULTS_PRESET },
   });
-  if (status >= 400 && status < 500 && status !== 408) throw new GenerationRefused(status, JSON.stringify(json).slice(0, 500));
+  if (status >= 400 && status < 500 && status !== 408) throw new GenerationRefused(status, reasonOf(json));
   const parsed = started.safeParse(json);
   if (!parsed.success) throw new Error(`Cloudinary's answer to a start was not a task (${status}).`);
   return parsed.data.data.task_id;
 }
 
-const task = z.object({ data: z.object({ status: z.string() }) });
+/** The docs don't show a failed task, so its reason is looked for beside the status and on top. */
+const task = z.object({ data: z.object({ status: z.string(), error: z.unknown().optional() }) });
 
 export type TaskState = "running" | "completed" | "failed";
 
@@ -93,7 +95,7 @@ export async function checkGeneration(taskId: string): Promise<TaskState> {
   const parsed = task.safeParse(json);
   if (!parsed.success) throw new Error(`Cloudinary's answer about a task wasn't readable (${status}).`);
   const state = parsed.data.data.status;
-  if (state === "failed") console.error("Cloudinary failed a generation task:", JSON.stringify(json).slice(0, 500));
+  if (state === "failed") console.error(`Cloudinary failed a generation task (${status}): ${reasonOf(parsed.data.data.error ? parsed.data.data : json)}`);
   return state === "completed" || state === "failed" ? state : "running";
 }
 

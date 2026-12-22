@@ -11,6 +11,7 @@ import { ImageTile } from "@/components/ui/image-tile";
 import { Pill } from "@/components/ui/pill";
 import { getWorkspace } from "@/lib/auth";
 import { getUsage } from "@/lib/data/studio";
+import { reasonOf } from "@/lib/log";
 import { PLANS, type Plan, type PlanKey } from "@/lib/plans";
 
 export const metadata: Metadata = {
@@ -26,7 +27,7 @@ async function PricingHeader() {
   if (!workspace) return <AppHeader active="pricing" className="shrink-0" />;
   // Prices must show even when the database doesn't answer.
   const usage = await getUsage(workspace.workspaceId, workspace.entitlements.generations).catch((error: unknown) => {
-    console.error("Pricing: could not read usage", error);
+    console.error(`Pricing: could not read usage: ${reasonOf(error)}`);
     return undefined;
   });
   return (

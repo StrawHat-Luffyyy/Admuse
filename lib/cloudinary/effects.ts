@@ -4,6 +4,7 @@ import { cloudinary, credentials, withTimeout } from "@/lib/cloudinary/client";
 import { originalImageUrl } from "@/lib/cloudinary/delivery";
 import { GenerationRefused, resultPublicId } from "@/lib/cloudinary/generate";
 import { ownerOf } from "@/lib/cloudinary/owner";
+import { reasonOf } from "@/lib/log";
 import { upscaledSize } from "@/lib/upscale";
 import type { WorkspaceId } from "@/lib/workspace";
 
@@ -72,10 +73,9 @@ async function store(input: Target, steps: TransformationOptions[]): Promise<voi
       EFFECT_TIMEOUT_MS,
     );
   } catch (error) {
-    const { http_code: status, message: raw } = (error ?? {}) as { http_code?: number; message?: string };
-    // Cloudinary repeats the source's signed URL, which opens a private image for good. Keep it out of logs.
-    const message = raw?.replace(/https?:\S+/g, "(url)");
-    if (status && status >= 400 && status < 500 && !UNKNOWN.includes(status)) throw new GenerationRefused(status, message ?? "no reason given");
-    throw new Error(`Cloudinary didn't confirm the effect (${status ?? "no status"}): ${message ?? "unknown error"}`);
+    const { http_code: status } = (error ?? {}) as { http_code?: number };
+    // Cloudinary repeats the source's signed URL, which opens a private image for good. reasonOf() keeps it out.
+    if (status && status >= 400 && status < 500 && !UNKNOWN.includes(status)) throw new GenerationRefused(status, reasonOf(error));
+    throw new Error(`Cloudinary didn't confirm the effect (${status ?? "no status"}): ${reasonOf(error)}`);
   }
 }

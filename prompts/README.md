@@ -21,3 +21,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 15 | [Landing page](15-landing-page.md) | done |
 | 16 | [Upscaling](16-upscaling.md) | done |
 | 17 | [Launch as a free beta](17-launch.md) | approved |
+| 19 | [The rest of the security audit](19-audit-fixes.md) | approved |

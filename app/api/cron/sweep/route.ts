@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { sweep } from "@/lib/jobs/sweep";
+import { reasonOf } from "@/lib/log";
 
 // The daily cleanup. Vercel calls it on the schedule in vercel.json and sends
 // CRON_SECRET as a bearer token. A timer has no user, so this is the one route
@@ -21,9 +22,7 @@ export async function GET(request: Request) {
   try {
     return Response.json(await sweep(), { headers: { "cache-control": "no-store" } });
   } catch (error) {
-    // Cloudinary's errors carry the request options, so log the message only.
-    const { message, error: inner } = (error ?? {}) as { message?: string; error?: { message?: string } };
-    console.error(`The sweep stopped: ${message ?? inner?.message ?? "unknown error"}`);
+    console.error(`The sweep stopped: ${reasonOf(error)}`);
     return Response.json({ error: "The sweep stopped early" }, { status: 500 });
   }
 }

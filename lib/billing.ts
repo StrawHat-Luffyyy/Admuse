@@ -3,6 +3,7 @@ import { createClerkClient } from "@clerk/nextjs/server";
 import { cacheLife } from "next/cache";
 import { type PlanIds, readPlanIds } from "@/lib/clerk-plans";
 import { withTimeout } from "@/lib/cloudinary/client";
+import { reasonOf } from "@/lib/log";
 
 const TIMEOUT_MS = 5_000;
 
@@ -18,7 +19,7 @@ export async function planIds(): Promise<PlanIds | null> {
   try {
     return await cachedPlanIds();
   } catch (error) {
-    console.error(`Clerk's plans couldn't be read: ${error instanceof Error ? error.message : "unknown error"}`);
+    console.error(`Clerk's plans couldn't be read: ${reasonOf(error)}`);
     return null;
   }
 }

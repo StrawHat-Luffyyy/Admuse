@@ -4,6 +4,7 @@ import { checkGeneration, claimResult, GenerationRefused, startGeneration } from
 import { runEffect, runFill, runUpscale } from "@/lib/cloudinary/effects";
 import { claimJob, type ClaimedJob, completeJob, DEADLINE_SECONDS, failJob, NO_ANSWER_SECONDS, saveTask } from "@/lib/data/generations";
 import { take } from "@/lib/data/rate-limits";
+import { reasonOf } from "@/lib/log";
 import type { WorkspaceId } from "@/lib/workspace";
 
 // Runs queued ads. The database row is the job: this process may die at any
@@ -23,11 +24,8 @@ const REASON = {
   late: "This one took too long.",
 };
 
-/** Errors can carry request options, so log the message only, without URLs: a signed one opens a private image. */
 function log(what: string, id: string, error: unknown) {
-  // Cloudinary rejects with plain objects: the Upload API puts the message on top, the Admin API under "error".
-  const { message, error: inner } = (error ?? {}) as { message?: string; error?: { message?: string } };
-  console.error(`${what} (generation ${id}): ${(message ?? inner?.message)?.replace(/https?:\S+/g, "(url)") ?? "unknown error"}`);
+  console.error(`${what} (generation ${id}): ${reasonOf(error)}`);
 }
 
 /** Runs these jobs side by side. Never throws, because it runs after the response. */
