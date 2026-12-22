@@ -6,10 +6,10 @@ Updated 2026-12-22. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `main`, up to date with GitHub. Pull requests #1 to #18 are merged, and their branches are deleted.
-- **Active plan:** none. Plans 01 to 14 are done. Plan 14 is [abuse limits and database connections](../prompts/14-abuse-limits.md), and its migration is already applied to the database.
+- **Branch:** `feat/15-landing-page`, cut from `main`. It holds only the approved plan and this block, and isn't pushed. Pull requests #1 to #18 are merged, and their branches are deleted.
+- **Active plan:** 15, [landing page](../prompts/15-landing-page.md), approved and not started. Plans 01 to 14 are done.
 - **Uncommitted work:** none.
-- **Next step:** when image credits renew, make one new chat and one Edit (about 22 credits) and check that their `Asset` rows have a `providerAssetId`. Then the user picks the next feature: there is no landing page yet, and production isn't set up.
+- **Next step:** "build plan 15", from step 1. The user approved its one real 16:9 fill on Ada's account and making its nine pictures public. Ask before pushing. Separately, when image credits renew, make one new chat and one Edit (about 22 credits) and check that their `Asset` rows have a `providerAssetId`.
 - **Waiting on the user:** a random `CRON_SECRET` (16 characters or more) in `.env`, and in Vercel at deploy. Until then the sweep route refuses every call, and `npm run sweep` does the same work by hand.
 - **At deploy:** the timer in `vercel.json` runs daily, because Vercel's free plan allows no more. Change it to every 10 minutes on the paid plan, and look at the first run in Vercel's logs.
 - **Billing:** the user tried it and confirmed it works, on Clerk's dev instance with test payments. Production is not set up.
