@@ -6,10 +6,10 @@ Updated 2026-12-22. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `fix/tar-override`, not pushed yet. Pull requests #1 to #23 are merged.
+- **Branch:** `fix/tar-override`, in pull request #24. Pull requests #1 to #23 are merged.
 - **Last plan:** [Ad ideas and the 9:16 size](../prompts/20-ad-ideas-and-9x16.md), done on 2026-12-22. Its migration is applied to the development database, so run `main` from #23 on against it.
 - **`main` is protected.** Every change needs a pull request with a green `check`, for the owner too. Put handoff notes in the feature's pull request.
-- **Next step:** open the pull request for `fix/tar-override`, when the user says so. After the image credits reset, try each of the six ideas in `lib/ad-ideas.ts` once (14 credits each) and rewrite any that disappoint. "In hand" is the riskiest. The user hasn't reviewed the texts yet.
+- **Next step:** the user merges #24 once its `check` is green. After the image credits reset, try each of the six ideas in `lib/ad-ideas.ts` once (14 credits each) and rewrite any that disappoint. "In hand" is the riskiest. The user hasn't reviewed the texts yet.
 - **Browser pane:** last signed in as Ada.
 - **Paused:** [Launching as a free beta](../prompts/17-launch.md), because the user will buy the domain later. Don't press for it. Steps 2 and 4 are done, and step 3 is built and waits for the user's review. To go on, use a new branch: fill in `OPERATOR` in `lib/site.ts`, get the texts approved, then step 5. Creating Clerk's production instance can't be undone, so ask first.
 - **Waiting on the user, for the launch only:** a domain. The legal name, contact address and country. A review of `/privacy` and `/terms`. Later, Google credentials, a new Cloudinary account, `.env.launch` and a Vercel project, as steps 5 to 7 say.
