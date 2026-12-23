@@ -6,10 +6,10 @@ Updated 2026-12-22. It is for a chat that has not seen this project. A fresh ses
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `feat/20-ideas-and-9x16`, built, in pull request #23. Pull requests #1 to #22 are merged.
-- **Last plan:** [Ad ideas and the 9:16 size](../prompts/20-ad-ideas-and-9x16.md), done on 2026-12-22. Its migration is applied to the development database, so run this branch or a later `main` against it.
+- **Branch:** `fix/tar-override`, in pull request #24. Pull requests #1 to #23 are merged.
+- **Last plan:** [Ad ideas and the 9:16 size](../prompts/20-ad-ideas-and-9x16.md), done on 2026-12-22. Its migration is applied to the development database, so run `main` from #23 on against it.
 - **`main` is protected.** Every change needs a pull request with a green `check`, for the owner too. Put handoff notes in the feature's pull request.
-- **Next step:** the user merges #23 once its `check` is green. After the image credits reset, try each of the six ideas in `lib/ad-ideas.ts` once (14 credits each) and rewrite any that disappoint. "In hand" is the riskiest. The user hasn't reviewed the texts yet.
+- **Next step:** the user merges #24 once its `check` is green. After the image credits reset, try each of the six ideas in `lib/ad-ideas.ts` once (14 credits each) and rewrite any that disappoint. "In hand" is the riskiest. The user hasn't reviewed the texts yet.
 - **Browser pane:** last signed in as Ada.
 - **Paused:** [Launching as a free beta](../prompts/17-launch.md), because the user will buy the domain later. Don't press for it. Steps 2 and 4 are done, and step 3 is built and waits for the user's review. To go on, use a new branch: fill in `OPERATOR` in `lib/site.ts`, get the texts approved, then step 5. Creating Clerk's production instance can't be undone, so ask first.
 - **Waiting on the user, for the launch only:** a domain. The legal name, contact address and country. A review of `/privacy` and `/terms`. Later, Google credentials, a new Cloudinary account, `.env.launch` and a Vercel project, as steps 5 to 7 say.
@@ -26,7 +26,7 @@ Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
 AdMuse is an AI product ad studio. A signed-in user uploads a product photo, describes an ad, and gets AI-made variations to pick from.
 
-**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5, 16:9 or 9:16, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Visitors get a landing page at `/`. On Pro and Team, an ad can also be upscaled to 4096×4096, or to 3840 px on the long side at 16:9 and 9:16. A new chat offers six ideas that fill the prompt box. Plans 01 to 16 and 19 are merged, and plan 20 is built on its branch. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
+**Working today:** sign in, upload a product photo, send a prompt, get real ads from Cloudinary (2 on Free, 4 on Pro and Team), retry a failed one, and choose one. The user can then edit it, replace its background or remove something from it. Each change saves a new version, and the user can go back to any version and continue from there. Chats are saved. An ad can carry a headline, be shown at 1:1, 4:5, 16:9 or 9:16, and be downloaded at each size. Anyone can compare the plans on `/pricing`, a person can buy Pro and a team's admin can buy Team, and the open workspace's plan sets its limits. Payments are still test payments. Visitors get a landing page at `/`. On Pro and Team, an ad can also be upscaled to 4096×4096, or to 3840 px on the long side at 16:9 and 9:16. A new chat offers six ideas that fill the prompt box. Plans 01 to 16, 19 and 20 are merged. Ads whose server died are finished or refunded on the next studio visit, or by a daily timer once deployed. In a team, people share chats, and each prompt shows who sent it.
 
 **Not built yet:** the launch itself. Plan 17 is under way. See "Not finished" for smaller gaps.
 
@@ -36,7 +36,7 @@ AdMuse is an AI product ad studio. A signed-in user uploads a product photo, des
 
 - Repository: https://github.com/StrawHat-Luffyyy/Admuse
 - Local folder: `D:\Projects\Admuse\muse`. The parent `D:\Projects\Admuse` is not a git repository.
-- Pull requests #1 to #22 are merged.
+- Pull requests #1 to #23 are merged.
 
 If you can open the repository, these hold the detail:
 
@@ -140,6 +140,7 @@ Image credits and plan credits are separate monthly quotas. Effect results are s
 - **Shared Cloudinary account.** Other projects use it, so do not rely on or change account-wide settings.
 - **Cloudinary allows 500 admin calls an hour, for every project on the account.** Deleting a chat uses 2 and an account about 5. Past the limit, deletions fail and ask the user to try again. Four runs of `npm run check:delete` in an hour can reach it.
 - **Prisma 8 is a release candidate.** Keep the versions pinned.
+- **`tar` is forced to version 8** by `overrides` in `package.json`, because Prisma's command line tool brings in version 7, which has known security problems. Nothing here runs it. It breaks `node-pre-gyp install` ("extract needs input or file"), so a new package that installs that way would fail. Remove the override once `@mapbox/node-pre-gyp` asks for `tar` 8 itself.
 
 ## Checks
 
