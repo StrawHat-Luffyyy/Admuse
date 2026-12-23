@@ -23,3 +23,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 17 | [Launch as a free beta](17-launch.md) | approved |
 | 19 | [The rest of the security audit](19-audit-fixes.md) | done |
 | 20 | [Ad ideas and the 9:16 size](20-ad-ideas-and-9x16.md) | done |
+| 21 | [Security audit (hostile pass)](21-security-audit.md) | done |
