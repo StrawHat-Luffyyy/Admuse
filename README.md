@@ -281,4 +281,4 @@ Set the `SITE_URL` variable and the `CRON_SECRET` secret in GitHub to turn on th
 
 ## License
 
-No license has been chosen yet, so all rights are reserved.
+Released under the [MIT License](LICENSE).
