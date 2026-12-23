@@ -1,15 +1,15 @@
 # AdMuse handoff report
 
-Updated 2026-12-22. It is for a chat that has not seen this project. A fresh session needs only the first block, then the active plan.
+Updated 2026-12-23. It is for a chat that has not seen this project. A fresh session needs only the first block, then the active plan.
 
 ## Next session
 
 Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 
-- **Branch:** `fix/tar-override`, in pull request #24. Pull requests #1 to #23 are merged.
+- **Branch:** start a new one from `main`. No feature is in progress, and pull requests #1 to #24 are merged.
 - **Last plan:** [Ad ideas and the 9:16 size](../prompts/20-ad-ideas-and-9x16.md), done on 2026-12-22. Its migration is applied to the development database, so run `main` from #23 on against it.
 - **`main` is protected.** Every change needs a pull request with a green `check`, for the owner too. Put handoff notes in the feature's pull request.
-- **Next step:** the user merges #24 once its `check` is green. After the image credits reset, try each of the six ideas in `lib/ad-ideas.ts` once (14 credits each) and rewrite any that disappoint. "In hand" is the riskiest. The user hasn't reviewed the texts yet.
+- **Next step:** after the image credits reset, try each of the six ideas in `lib/ad-ideas.ts` once (14 credits each) and rewrite any that disappoint. "In hand" is the riskiest. The user hasn't reviewed the texts yet.
 - **Browser pane:** last signed in as Ada.
 - **Paused:** [Launching as a free beta](../prompts/17-launch.md), because the user will buy the domain later. Don't press for it. Steps 2 and 4 are done, and step 3 is built and waits for the user's review. To go on, use a new branch: fill in `OPERATOR` in `lib/site.ts`, get the texts approved, then step 5. Creating Clerk's production instance can't be undone, so ask first.
 - **Waiting on the user, for the launch only:** a domain. The legal name, contact address and country. A review of `/privacy` and `/terms`. Later, Google credentials, a new Cloudinary account, `.env.launch` and a Vercel project, as steps 5 to 7 say.
@@ -18,7 +18,7 @@ Rewrite this block at each handoff (see "Handing off" in `AGENTS.md`).
 - **Trying it closed:** start the app with `SALES_OPEN=false` to see the beta's "Coming soon". On Clerk's test keys selling is open by default. The landing page reads the setting when it is built, so changing it needs a new deploy.
 - **Test accounts:** Ada is on Pro (test card, bought 2026-12-22), Nia is on Free, and "Sole Studio" is unpaid. Buy again with "Pay with test card" in the checkout window.
 - **Failed approaches:** for headlines, built-in Montserrat for Cyrillic, Noto Sans SC, and a raw `@` in a font name. See plan 09's Result.
-- **Checks not yet run:** see "Not tested" in plans 08 to 16. Run the database checks at most two or three at a time, because five at once use up its connections.
+- **Checks not yet run:** see "Not tested" in plans 08 to 16, 19 and 20. Run the database checks at most two or three at a time, because five at once use up its connections.
 - **If the account menu shows a huge picture and icons:** the dev server is serving an old `globals.css` without Clerk's styles (see "Stale dev CSS" in `AGENTS.md`). Production builds were never affected.
 - **Budget:** 4 Cloudinary image credits are left this month on the development account, too few for an Edit (8) or a prompt (14). Plan 17's 5 real images are for the new production account.
 
@@ -36,7 +36,7 @@ AdMuse is an AI product ad studio. A signed-in user uploads a product photo, des
 
 - Repository: https://github.com/StrawHat-Luffyyy/Admuse
 - Local folder: `D:\Projects\Admuse\muse`. The parent `D:\Projects\Admuse` is not a git repository.
-- Pull requests #1 to #23 are merged.
+- Pull requests #1 to #24 are merged.
 
 If you can open the repository, these hold the detail:
 
