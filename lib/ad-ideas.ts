@@ -6,6 +6,6 @@ export const AD_IDEAS = [
   { name: "Studio color", brief: "On a plain backdrop in one bold color that suits the product, with crisp studio light and a clean shadow." },
   { name: "Outdoors", brief: "Outdoors on natural stone in warm afternoon sun, with green leaves softly blurred behind it." },
   { name: "Evening glow", brief: "On a dark wooden table at night, lit by one warm lamp, with a rich and quiet mood." },
-  { name: "In hand", brief: "Held in one hand in front of a bright, softly blurred home, natural and relaxed." },
+  { name: "At home", brief: "On a light wooden shelf in a bright, softly blurred living room, with a small plant beside it, natural and relaxed." },
   { name: "Gift", brief: "Beside a simple gift box with a ribbon, on a light table in warm, soft light." },
 ] as const;
