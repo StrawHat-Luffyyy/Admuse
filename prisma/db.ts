@@ -14,6 +14,12 @@ const MAX_CONNECTIONS = 5;
 /** Postgres cancels a query that takes longer, so a stuck one can't keep its connection. */
 const QUERY_LIMIT_MS = 15_000;
 
+/**
+ * A new connection takes over half a second, so dev keeps idle ones through a pause.
+ * Deployed servers let go sooner, because all of them share the direct URL's 45.
+ */
+const IDLE_MS = process.env.NODE_ENV === "production" ? 30_000 : 5 * 60_000;
+
 function connectionUrl(): string {
   // The pooler, once it is chosen (see .env.example). It refuses every connection that asks for a query limit.
   const pooled = process.env["DATABASE_URL_POOLED"];
@@ -31,7 +37,7 @@ function createDb() {
   return postgres({
     contract: contractFromJson<Contract>(contractJson),
     url: connectionUrl(),
-    poolOptions: { connectionTimeoutMillis: 10_000, idleTimeoutMillis: 30_000, max: MAX_CONNECTIONS },
+    poolOptions: { connectionTimeoutMillis: 10_000, idleTimeoutMillis: IDLE_MS, max: MAX_CONNECTIONS },
   });
 }
 

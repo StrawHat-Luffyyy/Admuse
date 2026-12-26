@@ -1,5 +1,6 @@
 import "server-only";
 import { createClerkClient } from "@clerk/nextjs/server";
+import { connection } from "next/server";
 import { type PlanIds, readPlanIds } from "@/lib/clerk-plans";
 import { withTimeout } from "@/lib/cloudinary/client";
 import { reasonOf } from "@/lib/log";
@@ -18,6 +19,8 @@ let plans: { at: number; value: Promise<PlanIds> } | undefined;
 
 /** What checkout needs to sell each plan. Null when they can't be sold right now. Never throws, so prices still show. */
 export async function planIds(): Promise<PlanIds | null> {
+  // Before the clock is read, and outside the try, which would catch the signal that stops a prerender here.
+  await connection();
   try {
     const now = Date.now();
     if (!plans || now - plans.at > PLANS_TTL_MS) {
