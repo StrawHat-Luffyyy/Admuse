@@ -130,18 +130,24 @@ function Person({ profile }: { profile: Profile }) {
   );
 }
 
+/** Asks Clerk about every team, so it streams in and the rest of the page doesn't wait for it. */
+async function DeleteSection({ teams }: { teams: ReturnType<typeof getTeamsLeft> }) {
+  return <DeleteAccount teams={await teams} remove={deleteAccountAction} />;
+}
+
 async function ProfileContent() {
   const session = await requireWorkspace();
   const { workspaceId, userId, entitlements, isAdmin } = session;
   await settleVisit(workspaceId);
   const paid = entitlements.plan === "pro" || entitlements.plan === "team";
   const inTeam = isTeam(workspaceId);
-  const [profile, teamName, billing, usage, teams] = await Promise.all([
+  // Started now and awaited in DeleteSection. It never throws.
+  const teams = getTeamsLeft(userId);
+  const [profile, teamName, billing, usage] = await Promise.all([
     getProfile(userId),
     getTeamName(session),
     paid ? getBillingDate(session) : null,
     getUsage(workspaceId, entitlements.generations),
-    getTeamsLeft(userId),
   ]);
   if (!profile) return <p className="py-20 text-center text-nav">This account has been deleted.</p>;
 
@@ -222,7 +228,9 @@ async function ProfileContent() {
           </AccountRow>
         </dl>
         <div className="mt-6">
-          <DeleteAccount teams={teams} remove={deleteAccountAction} />
+          <Suspense fallback={<Skeleton className="h-12 rounded-md" />}>
+            <DeleteSection teams={teams} />
+          </Suspense>
         </div>
       </CornerFrame>
 

@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { fillAction, retryAction, saveHeadlineAction, selectVariationAction, sendMessageAction, upscaleAction } from "@/app/studio/actions";
 import { WorkspaceFallback } from "@/app/studio/_workspace-fallback";
 import { ChatNotFound, ChatTooOld } from "@/components/studio/chat-not-found";
@@ -14,9 +14,16 @@ import { isTeam } from "@/lib/workspace";
 // Ads are made in after(), inside the request's time limit (lib/jobs/run.ts gives up at 120 s).
 export const maxDuration = 150;
 
-export async function generateMetadata({ params }: PageProps<"/studio/[chatId]">) {
+/** The title and the page both need the chat, so one render reads it once, after late jobs are settled. */
+const openChat = cache(async (chatId: string) => {
   const { workspaceId, entitlements } = await requireWorkspace();
-  const chat = await getChat(workspaceId, (await params).chatId, entitlements);
+  await settleVisit(workspaceId);
+  return getChat(workspaceId, chatId, entitlements);
+});
+
+export async function generateMetadata({ params }: PageProps<"/studio/[chatId]">) {
+  await requireWorkspace();
+  const chat = await openChat((await params).chatId);
   return chat && chat !== "hidden" ? { title: `${chat.title} · AdMuse` } : { title: "AdMuse", robots: { index: false } };
 }
 
@@ -25,12 +32,12 @@ async function ChatContent({ params }: { params: PageProps<"/studio/[chatId]">["
   const { workspaceId, userId, entitlements } = session;
   const { chatId } = await params;
   await settleVisit(workspaceId);
-  const chat = await getChat(workspaceId, chatId, entitlements);
+  const [chat, limits] = await Promise.all([openChat(chatId), studioLimits(session)]);
   // Not yours and not found look the same.
   if (!chat) return <ChatNotFound />;
   if (chat === "hidden") return <ChatTooOld days={entitlements.historyDays ?? 0} canUpgrade={salesOpen()} />;
   const senderIds = chat.messages.flatMap((message) => message.senderId ?? []);
-  const [senders, limits] = await Promise.all([isTeam(workspaceId) ? senderNames(senderIds, userId) : undefined, studioLimits(session)]);
+  const senders = isTeam(workspaceId) ? await senderNames(senderIds, userId) : undefined;
 
   return (
     <ChatWorkspace

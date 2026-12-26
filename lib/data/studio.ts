@@ -9,6 +9,7 @@
 // UI ids: a variation's id is its Generation id. The chat's selected asset and
 // an edit's parent are Assets, found through their generationId.
 
+import { cache } from "react";
 import { connection } from "next/server";
 import { z } from "zod";
 import { db } from "@/prisma/db";
@@ -109,8 +110,8 @@ export async function listChats(workspaceId: WorkspaceId, historyDays: number | 
   await connection();
   const all = db.orm.public.Chat.where({ workspaceId });
   const oldest = oldestShown(historyDays);
-  const hidden = oldest === null ? 0 : (await all.where((c) => c.updatedAt.lt(oldest)).aggregate((a) => ({ count: a.count() }))).count;
-  const chats = await (oldest === null ? all : all.where((c) => c.updatedAt.gte(oldest)))
+  const hiddenRead = oldest === null ? { count: 0 } : all.where((c) => c.updatedAt.lt(oldest)).aggregate((a) => ({ count: a.count() }));
+  const chatsRead = (oldest === null ? all : all.where((c) => c.updatedAt.gte(oldest)))
     .select("id", "title", "updatedAt")
     .include("assets", (assets) =>
       assets.where({ kind: "product" }).select("id", "kind", "publicId", "format", "width", "height", "generationId").limit(1),
@@ -118,6 +119,7 @@ export async function listChats(workspaceId: WorkspaceId, historyDays: number | 
     .include("messages", (messages) => messages.where({ seq: 1 }).select("senderId").limit(1))
     .orderBy((c) => c.updatedAt.desc())
     .all();
+  const [{ count: hidden }, chats] = await Promise.all([hiddenRead, chatsRead]);
 
   return {
     hidden,
@@ -247,9 +249,12 @@ export async function getChat(
   };
 }
 
+/** The header and the page both show this, so one render reads it once. Actions and routes always read it again. */
+const usedInRender = cache(usedThisMonth);
+
 export async function getUsage(workspaceId: WorkspaceId, limit: number): Promise<Usage> {
   await connection();
-  const used = await usedThisMonth(workspaceId);
+  const used = await usedInRender(workspaceId);
   return { used, limit, left: Math.max(0, limit - used) };
 }
 
